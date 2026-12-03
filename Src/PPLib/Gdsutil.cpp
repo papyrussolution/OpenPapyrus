@@ -1577,7 +1577,7 @@ int PPObjGoods::Helper_GetRetailGoodsInfo(PPID goodsID, PPID locID, const Retail
 	const double code_qtty = pInfo->Qtty;
 	const double outer_price = pInfo->OuterPrice;
 	pInfo->Z();
-	pInfo->ID = goodsID;
+	pInfo->GoodsID = goodsID;
 	pInfo->LocID = loc_id;
 	if(goodsID && Fetch(goodsID, &goods_rec) > 0) {
 		pInfo->UnitID = goods_rec.UnitID; // @v12.6.1

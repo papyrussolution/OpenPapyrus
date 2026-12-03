@@ -129,38 +129,28 @@ static void ExecTestDialog(DlContext * pCtx, uint dlgId) // @v12.8.4
 {
 	class TestDialog : public TDialog {
 	public:
-		TestDialog(uint dlgId) : TDialog(dlgId), P_Fb(0)
+		TestDialog(uint dlgId) : TDialog(dlgId)
 		{
 		}
 		~TestDialog()
 		{
-			delete P_Fb;
 		}
 	private:
 		DECL_HANDLE_EVENT
 		{
-			bool   debug_mark = false;
 			TDialog::handleEvent(event);
 			if(event.isCmd(cmMouseHoverCtrl)) {
 				if(event.isCtlEvent(CTL_TEST_COMBO01)) {
-					if(!P_Fb) {
-						P_Fb = new TFloatButton(/*PPDV_MENU*/PPDV_ADDFILE02);
-						if(P_Fb) {
-							TView * p_v = getCtrlView(CTL_TEST_COMBO01);
-							if(p_v) {
-								P_Fb->Create(this->H(), p_v->getHandle(), L"+");
-							}
+					{
+						TView * p_v = getCtrlView(CTLSEL_TEST_COMBO01);
+						if(p_v) {
+							TFloatButton::Open(this, p_v, /*PPDV_MENU*/PPDV_ADDFILE02, cmCBActivate, 3000);
 						}
 					}
-					if(P_Fb) {
-						P_Fb->Show(true, 3000);
-					}
-					debug_mark = true;
 					clearEvent(event);
 				}
 			}
 		}
-		TFloatButton * P_Fb;
 	};
 	TestDialog * dlg = 0;
 	if(dlgId == DLG_TEST) {

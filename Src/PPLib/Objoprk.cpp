@@ -1952,7 +1952,7 @@ static int AddGenOpItems(ObjRestrictArray & rList)
 		for(i = 0; i < rList.getCount(); i++) {
 			dd_list.add(rList.at(i).ObjID);
 		}
-		ListToListData  ll_data(p_src_list, PPOBJ_OPRKIND, &dd_list);
+		ListToListParam  ll_data(p_src_list, PPOBJ_OPRKIND, &dd_list);
 		ll_data.TitleStrID = PPTXT_SELECTOPRKIND;
 		THROW(ListToListDialog(&ll_data));
 		dd_list.sortAndUndup();
@@ -2523,8 +2523,8 @@ void OprKindDialog::moreDialog()
 
 void OprKindDialog::exAmountList()
 {
-	ListToListData lld(PPOBJ_AMOUNTTYPE, 0, &P_Data->Amounts);
-	lld.Flags |= ListToListData::fCanInsertNewItem;
+	ListToListParam lld(PPOBJ_AMOUNTTYPE, 0, &P_Data->Amounts);
+	lld.Flags |= ListToListParam::fCanInsertNewItem;
 	lld.TitleStrID = PPTXT_SELOPAMOUNTS;
 	if(!ListToListDialog(&lld))
 		PPError();

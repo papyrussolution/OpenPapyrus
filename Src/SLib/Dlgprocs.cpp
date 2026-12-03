@@ -375,13 +375,22 @@ void TDialog::InitControls(HWND hwndDlg, WPARAM wParam, LPARAM lParam)
 		case WM_MOUSEMOVE:
 			p_dlg = static_cast<TDialog *>(TView::GetWindowUserData(hwndDlg));
 			if(p_dlg) {
+				p_dlg->RegisterMouseTracking(1, 500); // @v12.8.6
 				event.what = TEvent::evMouseMove;
 				event.mouse.buttons = static_cast<uchar>(wParam);
 				event.mouse.WhereX = LOWORD(lParam);
 				event.mouse.WhereY = HIWORD(lParam);
-				p_dlg->handleEvent(event);
+				//p_dlg->handleEvent(event); // @v12.8.6 @construction
 			}
 			break;
+		/*case WM_MOUSEHOVER: // @v12.8.6 @construction
+			p_dlg = static_cast<TDialog *>(TView::GetWindowUserData(hwndDlg));
+			if(p_dlg) {
+				SPoint2S tp;
+				tp.setwparam(static_cast<uint32>(lParam));
+				TView::messageBroadcast(p_dlg, cmMouseHover, &tp);
+			}
+			break;*/
 		case WM_VKEYTOITEM:
 			if(PassMsgToCtrl(hwndDlg, uMsg, wParam, lParam) == -1) {
 				p_dlg = static_cast<TDialog *>(TView::GetWindowUserData(hwndDlg));

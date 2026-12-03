@@ -54,7 +54,7 @@ bool PPOptiModule::CuttingStock2D::ExecutionBlock::SetConfig(const Config & rCfg
 	TaskCfg.Flags = rCfg.Flags;
 	TaskCfg.GuillotineLevels = oneof3(rCfg.GuillotineLevels, 0, 2, 3) ? rCfg.GuillotineLevels : 2;
 	TaskCfg.KerfWidth = rCfg.KerfWidth;
-	TaskCfg.Spacing = rCfg.Spacing;
+	//TaskCfg.Spacing = rCfg.Spacing;
 	TaskCfg.MinUsefulWaste = rCfg.MinUsefulWaste;
 	TaskCfg.Objv = rCfg.Objv;
 	return ok;
@@ -80,7 +80,7 @@ bool PPOptiModule::CuttingStock2D::ExecutionBlock::GetSheetSize(uint64 sheetId, 
 bool PPOptiModule::CuttingStock2D::ExecutionBlock::AddSheet(const RawSheet & rSheet)
 {
 	bool   ok = true;
-	if(!rSheet.UedID || rSheet.Size.GetMinDim() <= 0 || rSheet.Qtty <= 1.0) {
+	if(!rSheet.UedID || rSheet.Size.GetMinDim() <= 0 || rSheet.Qtty < 1.0) {
 		ok = false;
 	}
 	else if(SearchSheetId(rSheet.UedID, 0)) {
@@ -95,7 +95,7 @@ bool PPOptiModule::CuttingStock2D::ExecutionBlock::AddSheet(const RawSheet & rSh
 bool PPOptiModule::CuttingStock2D::ExecutionBlock::AddBomItem(const BomItem & rItem)
 {
 	bool   ok = true;
-	if(!rItem.UedID || rItem.Size.GetMinDim() <= 0 || rItem.Qtty <= 1.0) {
+	if(!rItem.UedID || rItem.Size.GetMinDim() <= 0 || rItem.Qtty < 1.0) {
 		ok = false;
 	}
 	else if(SearchBomItemId(rItem.UedID, 0)) {
@@ -146,7 +146,7 @@ int PPOptiModule::Config::Serialize(int dir, SBuffer & rBuf, SSerializeContext *
 	return ok;
 }
 
-PPOptiModule::CuttingStock2D::Config::Config() : Flags(0), GuillotineLevels(0), KerfWidth(0), Spacing(0), MinUsefulWaste(0), Objv(objvUndef)
+PPOptiModule::CuttingStock2D::Config::Config() : Flags(0), GuillotineLevels(0), KerfWidth(0), /*Spacing(0),*/MinUsefulWaste(0), Objv(objvUndef)
 {
 }
 
@@ -156,7 +156,7 @@ int PPOptiModule::CuttingStock2D::Config::Serialize(int dir, SBuffer & rBuf, SSe
 	THROW(pSCtx->Serialize(dir, Flags, rBuf));
 	THROW(pSCtx->Serialize(dir, GuillotineLevels, rBuf));
 	THROW(pSCtx->Serialize(dir, KerfWidth, rBuf));
-	THROW(pSCtx->Serialize(dir, Spacing, rBuf));
+	//THROW(pSCtx->Serialize(dir, Spacing, rBuf));
 	THROW(pSCtx->Serialize(dir, MinUsefulWaste, rBuf));
 	THROW(pSCtx->Serialize(dir, Objv, rBuf));
 	CATCHZOK
@@ -240,6 +240,117 @@ bool PPOptiModule::CuttingStock2D::ExecutionBlock::GetItemSizeListInDirection(in
 	}
 	rList.sortAndUndup();
 	return ok;
+}
+
+IMPL_CMPFUNC(SPoint2I_yx_desc, i1, i2)
+{
+	RET_CMPCASCADE2(static_cast<const SPoint2I *>(i2), static_cast<const SPoint2I *>(i1), y, x);
+}
+
+uint PPOptiModule::CuttingStock2D::ExecutionBlock::EstimateUpperBoundSheetCount(const SPoint2I & rSheetSize) const // @v12.8.6
+{
+	uint   result = 0;
+	const  int sheet_len = rSheetSize.x; 
+	const  int sheet_cross_len = rSheetSize.y;
+	if(sheet_len > 0 && sheet_cross_len > 0 && BomList.getCount()) {
+		const  int _kerf = static_cast<int>(TaskCfg.KerfWidth);
+		TSVector <SPoint2I> size_list;
+		for(uint i = 0; i < BomList.getCount(); i++) {
+			const  BomItem & r_item = BomList.at(i);
+			if(r_item.Qtty) {
+				const int  pc_len = r_item.Size.x;
+				const int  pc_cross_len = r_item.Size.y;
+				const bool can_rotate = LOGIC(r_item.Flags & PPOptiModule::CuttingStock2D::BomItem::fCanRotate90);
+				const bool fit_normal = (pc_len <= sheet_len && pc_cross_len <= sheet_cross_len);
+				const bool fit_rotated = (can_rotate && (pc_len <= sheet_cross_len && pc_cross_len <= sheet_len));
+				if(fit_normal || fit_rotated) { 
+					int   best_len = pc_len;
+					int   best_cross_len = pc_cross_len;
+					if(fit_normal && fit_rotated) {
+						// Если помещается в обеих ориентациях:
+						// Для FFDH лучше ориентировать так, чтобы минимизировать высоту полки (h <= w)
+						// либо наоборот (h >= w). Обычно h = min(orig_w, orig_h) дает больше уровней.
+						if(pc_cross_len > pc_len) {
+							best_len = pc_cross_len;
+							best_cross_len = pc_len;
+						}
+					}
+					else if(!fit_normal && fit_rotated) {
+						best_len = pc_cross_len;
+						best_cross_len = pc_len;
+					}
+					for(uint q = 0; q < r_item.Qtty; q++) {
+						const  SPoint2I sz(best_len, best_cross_len);
+						size_list.insert(&sz);
+					}
+				}
+				else {
+					// Детали, которые не помещаются на лист игнорируем - с этим будут разбираться другие уровни модуля.
+				}
+			}
+		}
+		if(size_list.getCount()) {
+			size_list.sort2(PTR_CMPFUNC(SPoint2I_yx_desc)); // Сортировка размеров по убыванию высоты
+			//
+			// FFDH Упаковка по уровням (Shelves / Уровням)
+			//
+			struct Shelf { // @flat 
+				Shelf(int h, int rw) : Height(h), RemWidth(rw)
+				{
+				}
+				int    Height;      // Высота полки (определяется первой деталью)
+				int    RemWidth;    // Оставшаяся свободная ширина на полке
+			};
+
+			struct SheetBin {
+				SheetBin(int rh) : RemHeight(rh)
+				{
+				}
+				int    RemHeight;            // Оставшаяся свободная высота на листе
+				TSVector <Shelf> ShelfList;  // Список открытых полок на листе
+			};
+			TSCollection <SheetBin> bin_list;
+			for(uint szi = 0; szi < size_list.getCount(); szi++) {
+				const  SPoint2I & r_sz = size_list.at(szi);
+				bool   placed = false;
+				// Пытаемся разместить на существующих полках существующих листов (First Fit)
+				for(uint bi = 0; !placed && bi < bin_list.getCount(); bi++) {
+					SheetBin * p_bin = bin_list.at(bi);
+					for(uint shi = 0; !placed && shi < p_bin->ShelfList.getCount(); shi++) {
+						Shelf & r_sh = p_bin->ShelfList.at(shi);
+						// Высота детали должна помещаться в высоту полки
+						if(r_sz.y <= r_sh.Height) {
+							// Учитываем рез между деталями на полке
+							const  int required_w = (r_sz.x + _kerf); // Как минимум одна деталь на полке уже есть (see below), так что рез обязателен
+							if(required_w <= r_sh.RemWidth) {
+								r_sh.RemWidth -= required_w;
+								placed = true;
+							}
+						}
+					}
+					if(!placed) {
+						// Если не влезло в открытые полки листа, пробуем открыть новую полку на этом листе
+						const  int required_h = (r_sz.y + _kerf); // Как минимум одна деталь на полке уже есть (see below), так что рез обязателен
+						if(required_h <= p_bin->RemHeight) {
+							Shelf new_shelf(r_sz.y, sheet_len - r_sz.x/*заняли ширину первой детали*/);
+							p_bin->ShelfList.insert(&new_shelf);
+							p_bin->RemHeight -= required_h;
+							placed = true;
+						}
+					}
+				}
+				// Если ни на один лист не влезло — открываем новый лист
+				if(!placed) {
+					SheetBin * p_new_bin = new SheetBin(sheet_cross_len - r_sz.y);
+					Shelf new_shelf(r_sz.y, sheet_len - r_sz.x);
+					p_new_bin->ShelfList.insert(&new_shelf);
+					bin_list.insert(p_new_bin);
+				}
+			}
+			result = bin_list.getCount();
+		}
+	}
+	return result;
 }
 
 int PPOptiModule::CuttingStock2D::BomItem::Serialize(int dir, SBuffer & rBuf, SSerializeContext * pSCtx)
@@ -541,13 +652,13 @@ int PPOptiModule::CuttingStock2D::UsedSheet::Serialize(int dir, SBuffer & rBuf, 
 	int    ok = 1;
 	{
 		PPOptiModule::Config mod_cfg;
-		mod_cfg.TimeLimitMSec = 60000;
+		mod_cfg.TimeLimitMSec = 120000;
 		mod_cfg.ThreadCount   = 8;
 		THROW(rEb.SetModuleConfig(mod_cfg));
 	}
 	{
 		PPOptiModule::CuttingStock2D::Config cfg;
-		cfg.Flags = 0|PPOptiModule::CuttingStock2D::Config::fGuillotineCut|PPOptiModule::CuttingStock2D::Config::fTexturedMaterial;
+		cfg.Flags = 0|PPOptiModule::CuttingStock2D::Config::fGuillotineCut;
 		cfg.GuillotineLevels = 3;
 		cfg.KerfWidth        = 4;
 		cfg.Objv = PPOptiModule::CuttingStock2D::objvMinWaste;

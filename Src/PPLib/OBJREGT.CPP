@@ -1,5 +1,6 @@
 // OBJREGT.CPP
 // Copyright (c) A.Sobolev 1998, 1999, 2000, 2001, 2002, 2003, 2004, 2005, 2007, 2009, 2010, 2012, 2013, 2014, 2016, 2018, 2019, 2020, 2021, 2024, 2025, 2026
+// @codepage UTF-8
 //
 #include <pp.h>
 #pragma hdrstop
@@ -115,8 +116,8 @@ int PPObjRegisterType::PutPacket(PPID * pID, PPRegisterTypePacket * pPack, int u
 					pPack->CntrPack.Head.OwnerObjID = *pID;
 					THROW(opc_obj.PutPacket(&pPack->Rec.CounterID, &pPack->CntrPack, 0));
 					//
-					// Для того, чтобы запись типа регистрационного документа знала идентификатор
-					// счетчика, обновляем ее
+					// Р”Р»СЏ С‚РѕРіРѕ, С‡С‚РѕР±С‹ Р·Р°РїРёСЃСЊ С‚РёРїР° СЂРµРіРёСЃС‚СЂР°С†РёРѕРЅРЅРѕРіРѕ РґРѕРєСѓРјРµРЅС‚Р° Р·РЅР°Р»Р° РёРґРµРЅС‚РёС„РёРєР°С‚РѕСЂ
+					// СЃС‡РµС‚С‡РёРєР°, РѕР±РЅРѕРІР»СЏРµРј РµРµ
 					//
 					THROW(P_Ref->UpdateItem(Obj, *pID, &pPack->Rec, 1, 0));
 				}
@@ -248,8 +249,8 @@ int PPObjRegisterType::Edit(PPID * pID, void * extraPtr)
 	bool   is_new = false;
 	ushort flags = 0;
 	PPRegisterTypePacket pack;
-	RegisterTypeDialog * p_dlg = 0;
-	THROW(CheckDialogPtr(&(p_dlg = new RegisterTypeDialog())));
+	RegisterTypeDialog * p_dlg = new RegisterTypeDialog();
+	THROW(CheckDialogPtr(&p_dlg));
 	THROW(EditPrereq(pID, p_dlg, &is_new));
 	if(!is_new)
 		THROW(GetPacket(*pID, &pack) > 0);
@@ -332,7 +333,7 @@ public:
 		PPID   RegOrgKind;
 		PPID   CounterID;
 		long   Flags;
-		int16  ExpiryPeriod;       // Период истечения срока годности в днях от даты ввода регистра
+		int16  ExpiryPeriod;       // РџРµСЂРёРѕРґ РёСЃС‚РµС‡РµРЅРёСЏ СЃСЂРѕРєР° РіРѕРґРЅРѕСЃС‚Рё РІ РґРЅСЏС… РѕС‚ РґР°С‚С‹ РІРІРѕРґР° СЂРµРіРёСЃС‚СЂР°
 		int16  RestrictGoodsKind;
 		PPID   RestrictGoodsGrpID;
 	};

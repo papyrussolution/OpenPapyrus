@@ -231,8 +231,7 @@ void CurTransBillDialog::editExtAmounts()
 		P_Pack->Amounts.Remove(PPAMT_CRATE, Data.OutCurID);
 		P_Pack->Amounts.Put(PPAMT_CRATE, Data.InCurID,  Data.InCRate,  0, 1);
 		P_Pack->Amounts.Put(PPAMT_CRATE, Data.OutCurID, Data.OutCRate, 0, 1);
-		if(AmountListDialog(&P_Pack->Amounts, &ExtAmtIDList,
-			bill_date, 0, OLW_CANEDIT | OLW_CANDELETE | OLW_CANINSERT) > 0) {
+		if(AmountListDialog(&P_Pack->Amounts, &ExtAmtIDList, bill_date, 0, OLW_CANEDIT|OLW_CANDELETE|OLW_CANINSERT) > 0) {
 			Data.InCRate  = P_Pack->Amounts.Get(PPAMT_CRATE, Data.InCurID);
 			Data.OutCRate = P_Pack->Amounts.Get(PPAMT_CRATE, Data.OutCurID);
 			setCurGroupData(ctlgroupInCurAmt);

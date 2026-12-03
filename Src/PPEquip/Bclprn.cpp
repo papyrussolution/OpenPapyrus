@@ -651,7 +651,7 @@ int BarcodeLabel::SubstVar(char ** ppSrc, char ** ppDest)
 				case bcvsGoodsGrpName:
 					{
 						Goods2Tbl::Rec goods_rec;
-						if(goods_obj.Fetch(RGI.ID, &goods_rec) > 0 && goods_rec.ParentID) {
+						if(goods_obj.Fetch(RGI.GoodsID, &goods_rec) > 0 && goods_rec.ParentID) {
 							if(GetGoodsNameR(goods_rec.ParentID, temp_str) > 0)
 								d = stpcpy(d, temp_str);
 						}
@@ -711,7 +711,7 @@ int BarcodeLabel::SubstVar(char ** ppSrc, char ** ppDest)
 					temp_str.Z();
 					if(P_GPack == 0) {
 						P_GPack = new PPGoodsPacket;
-						goods_obj.GetPacket(RGI.ID, P_GPack, PPObjGoods::gpoSkipQuot); // @v8.3.7 PPObjGoods::gpoSkipQuot
+						goods_obj.GetPacket(RGI.GoodsID, P_GPack, PPObjGoods::gpoSkipQuot);
 					}
 					if(i >= bcvsGcDimX && i <= bcvsGcAddProp) {
 						if(P_GcPack == 0 && P_GPack->Rec.GdsClsID) {
@@ -786,7 +786,7 @@ int BarcodeLabel::SubstVar(char ** ppSrc, char ** ppDest)
 								double cost_ = NZOR(RGI.LineCost, RGI.Cost);
 								double price_ = NZOR(RGI.LinePrice, RGI.Price);
 								const QuotIdent qi(QIDATE(getcurdate_()), RGI.LocID, qk_id, 0L/*@curID*/);
-								goods_obj.GetQuotExt(RGI.ID, qi, cost_, price_, &quot, 1);
+								goods_obj.GetQuotExt(RGI.GoodsID, qi, cost_, price_, &quot, 1);
 								d = stpcpy(d, realfmt(quot, MKSFMTD(0, 2, NMBF_NOZERO), temp));
 								var_len += (ss_+1);
 								break;
@@ -1309,7 +1309,7 @@ static int EditBarcodeLabelPrintParam(BarcodeLabelPrinter::BarcodeLabelPrintPara
 		if(pRgi->LocID != bclpp.LocID) {
 			RetailGoodsInfo temp_rgi;
 			PPObjGoods gobj;
-			if(gobj.GetRetailGoodsInfo(pRgi->ID, bclpp.LocID, &temp_rgi) > 0) {
+			if(gobj.GetRetailGoodsInfo(pRgi->GoodsID, bclpp.LocID, &temp_rgi) > 0) {
 				pRgi->Price = temp_rgi.Price;
 				pRgi->Expiry = temp_rgi.Expiry;
 			}
@@ -1369,7 +1369,7 @@ static int EditBarcodeLabelPrintParam(BarcodeLabelPrinter::BarcodeLabelPrintPara
 		if(pRgi->LocID != bclpp.LocID) {
 			RetailGoodsInfo temp_rgi;
 			PPObjGoods gobj;
-			if(gobj.GetRetailGoodsInfo(pRgi->ID, bclpp.LocID, &temp_rgi) > 0) {
+			if(gobj.GetRetailGoodsInfo(pRgi->GoodsID, bclpp.LocID, &temp_rgi) > 0) {
 				pRgi->Price = temp_rgi.Price;
 				pRgi->Expiry = temp_rgi.Expiry;
 			}
@@ -1558,7 +1558,7 @@ int BarcodeLabelPrinter::Helper_PrintRgiCollection(const BarcodeLabelPrintParam 
 				p_rgi->LabelCount = num_copies;
 				if(p_rgi->LocID != bclpp.LocID) {
 					RetailGoodsInfo temp_rgi;
-					if(gobj.GetRetailGoodsInfo(p_rgi->ID, bclpp.LocID, &temp_rgi) > 0) {
+					if(gobj.GetRetailGoodsInfo(p_rgi->GoodsID, bclpp.LocID, &temp_rgi) > 0) {
 						p_rgi->Price  = temp_rgi.Price;
 						p_rgi->Expiry = temp_rgi.Expiry;
 					}
@@ -1663,7 +1663,7 @@ int BarcodeLabelPrinter::Helper_PrintRgiCollection(const BarcodeLabelPrintParam 
 					BarcodeLabel label;
 					if(rgi.LocID != bclpp.LocID) {
 						RetailGoodsInfo temp_rgi;
-						if(gobj.GetRetailGoodsInfo(rgi.ID, bclpp.LocID, &temp_rgi) > 0) {
+						if(gobj.GetRetailGoodsInfo(rgi.GoodsID, bclpp.LocID, &temp_rgi) > 0) {
 							rgi.Price  = temp_rgi.Price;
 							rgi.Expiry = temp_rgi.Expiry;
 						}
@@ -2385,7 +2385,7 @@ int PPALDD_BarcodeLabelList::NextIteration(long iterId)
 	if(p_blk && p_blk->P_RgiList && p_blk->N < p_blk->P_RgiList->getCount()) {
 		const  RetailGoodsInfo * p_rgi = p_blk->P_RgiList->at(p_blk->N);
         const  uint num_copies = (p_rgi->LabelCount > 1 && p_rgi->LabelCount < 1000) ? p_rgi->LabelCount : 1;
-		I.GoodsID = p_rgi->ID;
+		I.GoodsID = p_rgi->GoodsID;
 		I.BillDate = p_rgi->BillDate;
 		STRNSCPY(I.BillNo, p_rgi->BillCode);
 		I.Expiry = p_rgi->Expiry;

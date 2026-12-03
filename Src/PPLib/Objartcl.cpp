@@ -922,7 +922,7 @@ int PPObjArticle::EditGrpArticle(PPID * pID, PPID sheetID)
 			}
 		}
 		ArticleTbl::Rec Rec;
-		ListToListData  Data;
+		ListToListParam  Data;
 	};
 	int    ok = -1;
 	int    valid = 0;
@@ -2659,7 +2659,7 @@ int DebtDimDialog::editItem(long pos, long id)
 		ArticleFilt ar_filt;
 		ar_filt.AccSheetID = GetAgentAccSheet();
 		ar_filt.Ft_Closed = -1;
-		ListToListData list_data(PPOBJ_ARTICLE, &ar_filt, &agent_list);
+		ListToListParam list_data(PPOBJ_ARTICLE, &ar_filt, &agent_list);
 		for(int valid_data = 0; !valid_data && ListToListDialog(&list_data) > 0;) {
 			int    intersect = 0;
 			PPDebtDim dd_rec;

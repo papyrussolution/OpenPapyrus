@@ -2677,7 +2677,7 @@ int PPObjGoods::SupplyAddingToAltGrp(PPID id, int use_ta)
 				grp_txt_list.GetIdList(sel_list);
 			}
 			else {
-				ListToListData ll_data(&grp_txt_list, 0, &sel_list);
+				ListToListParam ll_data(&grp_txt_list, 0, &sel_list);
 				ll_data.TitleStrID = PPTXT_SELALTGOODSGRPS;
 				if(ListToListDialog(&ll_data) > 0) {
 					;

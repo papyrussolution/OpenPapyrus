@@ -34,9 +34,19 @@ public:
 	~CentrigoNavBlock()
 	{
 	}
+	CentrigoNavBlock & Z()
+	{
+		LastId = 0;
+		L.freeAll();
+		return *this;
+	}
 	Entry * SearchEntry(int id)
 	{
 		return Helper_SearchEntry(L, id);
+	}
+	Entry * SearchEntryByOid(const SObjID & rOid)
+	{
+		return Helper_SearchEntryByOid(L, rOid);
 	}
 	int    AddEntry(int parentId, int category)
 	{
@@ -86,8 +96,19 @@ private:
 		}
 		return p_result;
 	}
+	Entry * Helper_SearchEntryByOid(TSCollection <Entry> & rL, const SObjID & rOid)
+	{
+		Entry * p_result = 0;
+		if(rOid.Obj) {
+			for(uint i = 0; !p_result && i < rL.getCount(); i++) {
+				Entry * p_entry = rL.at(i);
+				p_result = (p_entry->Oid == rOid) ? p_entry : Helper_SearchEntryByOid(p_entry->Children, rOid); // @recursion
+			}
+		}
+		return p_result;		
+	}
 	//
-	// Descr: Реализуе создание нового элемента в иерархии навигации.
+	// Descr: Реализует создание нового элемента в иерархии навигации.
 	// Returns:
 	//   0 - error
 	//  >0 - внутрений идентификатор созданного элемента
@@ -129,12 +150,14 @@ private:
 	int    WMHCreate();
 	void   InitLayout();
 	int    InsertWorkWindow(int ppviewId, const PPBaseFilt * pFilt); // @debug
-	int    MakeNavList(CentrigoNavBlock & rBlk);
+	int    MakeNavEntries(CentrigoNavBlock & rBlk, StrAssocArray & rList, LongArray & rParentList);
+	int    MakeNavList(CentrigoNavBlock & rBlk, const SObjID * pOidToFocus);
 	int    DoNote(SObjID & rOid);
 	int    DoContacts(const PersonFilt * pFilt);
 	int    DoTasks(const PrjTaskFilt * pFilt);
 	int    DoWallet(const AccAnlzFilt * pFilt); // @v12.8.0
 	int    DoSecrets();
+	int    DeleteNote(const SObjID & rOid); // @v12.8.6
 	int    HandleInputEnter(const SString & rInput);
 	int    RemoveWorkingPanel();
 	int    DrawNavTreeItem(void * pCustomDrawDescriptor);
@@ -188,11 +211,13 @@ private:
 	SmartListBox * P_Box;
 };
 
-int TFacadeWindow::MakeNavList(CentrigoNavBlock & rBlk)
+int TFacadeWindow::MakeNavEntries(CentrigoNavBlock & rBlk, StrAssocArray & rList, LongArray & rParentList)
 {
+	rList.Z();
+	rParentList.Z();
+	rBlk.Z();
 	int    ok = 1;
 	SString temp_buf;
-	LongArray parent_list;
 	{
 		int    parent_id = 0;
 		PPLoadStringUtf8("cmd_pl", temp_buf);
@@ -210,7 +235,7 @@ int TFacadeWindow::MakeNavList(CentrigoNavBlock & rBlk)
 				PPLoadStringUtf8(cmd_list[i].P_Symb, temp_buf);
 				rBlk.AddEntry(parent_id, CentrigoNavBlock::ccatCommand, SObjID(PPOBJ_UXCMD, cmd_list[i].Id), temp_buf);
 			}
-			parent_list.add(parent_id);
+			rParentList.add(parent_id);
 		}
 	}
 	{
@@ -254,40 +279,62 @@ int TFacadeWindow::MakeNavList(CentrigoNavBlock & rBlk)
 					const IterNoteItem * p_item = static_cast<const IterNoteItem *>(note_list.at(i));
 					rBlk.AddEntry(parent_id, CentrigoNavBlock::ccatNotes, SObjID(PPOBJ_WORKBOOK, p_item->ID), p_item->Name);
 				}
-				parent_list.add(parent_id);
+				rParentList.add(parent_id);
 			}
 		}
 	}
-	{
-		SmartListBox * p_lb = static_cast<SmartListBox *>(getCtrlView(CTL_FACADEWINDOW_NAVPANE));
-		if(p_lb) {
-			StrAssocArray * p_list = new StrAssocArray();
-			if(p_list) {
-				rBlk.MakeStrAssocArray(*p_list);
+	rBlk.MakeStrAssocArray(rList);
+	return ok;
+}
+
+int TFacadeWindow::MakeNavList(CentrigoNavBlock & rBlk, const SObjID * pOidToFocus)
+{
+	int    ok = 1;
+	SmartListBox * p_lb = static_cast<SmartListBox *>(getCtrlView(CTL_FACADEWINDOW_NAVPANE));
+	if(p_lb) {
+		StrAssocArray * p_list = new StrAssocArray();
+		if(p_list) {
+			TWindow::RedrawLocker rl(H(), true);
+			LongArray parent_list;
+			MakeNavEntries(rBlk, *p_list, parent_list);
+			/*if(p_lb->P_Def) {
+				static_cast<StdTreeListBoxDef *>(p_lb->P_Def)->setArray(p_list);
+			}
+			else*/
+			{
 				StdTreeListBoxDef * p_lb_def = new StdTreeListBoxDef(p_list, lbtDisposeData|lbtDblClkNotify|lbtTextUtf8);
 				if(p_lb_def) {
 					p_lb->setDef(p_lb_def);
-					{
-						for(uint ii = 0; ii < p_list->getCount(); ii++) {
-							StrAssocArray::Item item = p_list->at_WithoutParent(ii);
-							CentrigoNavBlock::Entry * p_entry = rBlk.SearchEntry(item.Id);
-							if(p_entry && p_entry->Oid.Obj == PPOBJ_WORKBOOK && p_entry->Oid.Id) {
-								p_lb_def->AddVecImageAssoc(item.Id, PPDV_DOCUMENT_TEXT01);
-							}
+				}
+			}
+			if(p_lb->P_Def) {
+				{
+					p_lb->P_Def->ClearImageAssocList();
+					for(uint ii = 0; ii < p_list->getCount(); ii++) {
+						StrAssocArray::Item item = p_list->at_WithoutParent(ii);
+						CentrigoNavBlock::Entry * p_entry = rBlk.SearchEntry(item.Id);
+						if(p_entry && p_entry->Oid.Obj == PPOBJ_WORKBOOK && p_entry->Oid.Id) {
+							p_lb->P_Def->AddVecImageAssoc(item.Id, PPDV_DOCUMENT_TEXT01);
 						}
 					}
-					p_lb->SetExpandedTreeBranchList(&parent_list);
-					if(P_Lo_NavItem) {
-						float  height = 0.0f;
-						const  int gfhr = P_Lo_NavItem->GetFullHeight(&height);
-						if(gfhr) {
-							HWND h_wnd_list = p_lb->getHandle();
-							if(h_wnd_list) {
-								::SendMessageW(h_wnd_list, TVM_SETITEMHEIGHT, static_cast<int>(height), 0);
-							}
+				}
+				if(P_Lo_NavItem) {
+					float  height = 0.0f;
+					const  int gfhr = P_Lo_NavItem->GetFullHeight(&height);
+					if(gfhr) {
+						HWND h_wnd_list = p_lb->getHandle();
+						if(h_wnd_list) {
+							::SendMessageW(h_wnd_list, TVM_SETITEMHEIGHT, static_cast<int>(height), 0);
 						}
 					}
-					p_lb->Draw_();
+				}
+				p_lb->SetExpandedTreeBranchList(&parent_list);
+				p_lb->Draw_();
+				if(pOidToFocus) {
+					const  CentrigoNavBlock::Entry * p_entry = rBlk.SearchEntryByOid(*pOidToFocus);
+					if(p_entry) {
+						p_lb->SearchID(p_entry->Id);
+					}
 				}
 			}
 		}
@@ -379,7 +426,6 @@ int TFacadeWindow::DoSecrets()
 		dlg = new CentrigoSecretsDialog(H(), SecPool, file_path);
 		//ExecView(dlg);
 		//
-		///*
 		{
 			RemoveWorkingPanel();
 			{
@@ -417,9 +463,30 @@ int TFacadeWindow::DoSecrets()
 	return ok;
 }
 
+int TFacadeWindow::DeleteNote(const SObjID & rOid) // @v12.8.6
+{
+	int    ok = -1;
+	if(rOid.Obj == PPOBJ_WORKBOOK) {
+		WorkbookTbl::Rec rec;
+		PPID   _id = rOid.Id;
+		if(WbObj.Search(_id, &rec) > 0) {
+			if(WbObj.PutPacket(&_id, 0, 1)) {
+				const  SObjID oid_to_focus(PPOBJ_WORKBOOK, 0);
+				MakeNavList(NavBlk, &oid_to_focus);
+				ok = 1;
+			}
+			else {
+				ok = PPErrorZ();
+			}
+		}
+	}
+	return ok;
+}
+
 int TFacadeWindow::DoNote(SObjID & rOid)
 {
 	int    ok = -1;
+	bool   do_update_list = false;
 	const  LDATETIME now_dtm = getcurdatetime_();
 	SString temp_buf;
 	if(rOid.Obj == PPOBJ_WORKBOOK) {
@@ -440,6 +507,7 @@ int TFacadeWindow::DoNote(SObjID & rOid)
 			THROW(WbObj.PutPacket(&new_id, &new_pack, 0/*use_ta*/));
 			THROW(tra.Commit());
 			rOid.Id = new_id;
+			do_update_list = true;
 		}
 		{
 			WorkbookTbl::Rec rec;
@@ -482,6 +550,9 @@ int TFacadeWindow::DoNote(SObjID & rOid)
 					}
 				}
 			}
+		}
+		if(do_update_list) {
+			MakeNavList(NavBlk, &rOid);
 		}
 	}
 	CATCH
@@ -588,7 +659,7 @@ int TFacadeWindow::WMHCreate()
 			if(p_lo_left) {
 				{
 					StdTreeListBoxDef * p_lb_def = new StdTreeListBoxDef(0, lbtDisposeData|lbtDblClkNotify/*|lbtOwnerDraw*/);
-					SmartListBox * p_lb = new SmartListBox(TRect::_defr_, p_lb_def, true/*is_tree*/);
+					SmartListBox * p_lb = new SmartListBox(TRect::_defr_, p_lb_def, SmartListBox::spcfTreeList, 0);
 					//p_lb->SetOwnerDrawState();
 					/*if(p_lb->P_Def) {
 						p_lb->P_Def->addItem(1, "The first tree-list item!");
@@ -641,7 +712,7 @@ int TFacadeWindow::WMHCreate()
 		}
 		//InsertWorkWindow(0); // @debug
 		{
-			MakeNavList(NavBlk);
+			MakeNavList(NavBlk, 0);
 		}
 	}
 	return 1;
@@ -1220,15 +1291,39 @@ IMPL_HANDLE_EVENT(TFacadeWindow)
 					if(_id) {
 						const CentrigoNavBlock::Entry * p_entry = NavBlk.SearchEntry(_id);
 						if(p_entry) {
-							debug_mark = true; // @debug
 							if(p_entry->Oid.Obj == PPOBJ_WORKBOOK) {
-								
+								TMenuPopup menu;
+								SString item_text;
+								SLS.LoadString_("edit", item_text);
+								menu.Add(item_text.Transf(CTRANSF_INNER_TO_OUTER).Tab().Cat("F11"), cmaEdit);
+								SLS.LoadString_("delete", item_text);
+								menu.Add(item_text.Transf(CTRANSF_INNER_TO_OUTER).Tab().Cat("Delete"), cmaDelete);
+								uint   cmd = 0;
+								if(menu.Execute(H(), TMenuPopup::efRet, &cmd, 0) && cmd) {
+									TView::messageCommand(this, cmd, this, _id);
+								}
 							}
 						}
 					}
 				}
 				clearEvent(event);
 			}
+		}
+		else if(event.isCmd(cmaEdit)) {
+			// @todo
+		}
+		else if(event.isCmd(cmaDelete)) {
+			const  int _id = event.message.infoLong;
+			if(_id) {
+				const CentrigoNavBlock::Entry * p_entry = NavBlk.SearchEntry(_id);
+				if(p_entry) {
+					if(p_entry->Oid.Obj == PPOBJ_WORKBOOK) {
+						SObjID oid(p_entry->Oid);
+						DeleteNote(oid);
+					}
+				}
+			}
+			clearEvent(event);
 		}
 		else if(event.isCmd(cmLBDblClk)) {
 			TView * p_view = static_cast<TView *>(TVINFOPTR);

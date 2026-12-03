@@ -3138,7 +3138,7 @@ public:
 		int    ok = -1;
 		size_t sav_offs = 0;
 		PPIDArray dev_list;
-		ListToListData l2_data(PPOBJ_RFIDDEVICE, 0, &dev_list);
+		ListToListParam l2_data(PPOBJ_RFIDDEVICE, 0, &dev_list);
 		THROW_INVARG(pParam);
 		sav_offs = pParam->GetRdOffs();
 		if(pParam->GetAvailableSize() != 0)

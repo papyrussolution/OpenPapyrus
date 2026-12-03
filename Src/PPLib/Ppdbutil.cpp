@@ -1252,10 +1252,7 @@ int ConfigBackupDialog::editEntry(int isNewEntry, PPBackupScen * pEntry)
 int ConfigBackup()
 {
 	int    ok = 1;
-	//ConfigBackupDialog * dlg = 0;
-	//PPIniFile ini_file;
-	//THROW_SL(ini_file.IsValid());
-	ConfigBackupDialog * dlg = new ConfigBackupDialog(/*&ini_file*/);
+	ConfigBackupDialog * dlg = new ConfigBackupDialog();
 	THROW(CheckDialogPtr(&dlg));
 	ExecViewAndDestroy(dlg);
 	CATCHZOKPPERR
@@ -2283,8 +2280,9 @@ int BackupDialog::getScenData()
 
 void BackupDialog::setupCopyList()
 {
-	SString text;
-	BCopyData * bcdata = 0;
+	int    ok = 1;
+	SString temp_buf;
+	//BCopyData * bcdata = 0;
 	getScenData();
 	SmartListBox * p_list = static_cast<SmartListBox *>(getCtrlView(CTL_BU_BACKUP_LIST));
 	if(p_list) {
@@ -2292,21 +2290,39 @@ void BackupDialog::setupCopyList()
 		BCopySet bcset(Data.Scen.Name);
 		PPB->GetCopySet(&bcset);
 		bcset.Sort(BCopySet::ordByDateDesc);
+		StringSet ss(SLBColumnDelim);
 		if(AsBackup) {
-			text = "<New copy>";
-			p_list->addItem(0, text);
+			ss.Z();
+			//temp_buf = "<New copy>";
+			//p_list->addItem(0, text);
+			ss.add(temp_buf.Z());
+			ss.add(temp_buf.Z());
+			temp_buf.Z().Cat("<New copy>");
+			ss.add(temp_buf);
+			//text.Cat(bcdata->Dtm, MKSFMT(12, ALIGN_LEFT | DATF_DMY), MKSFMT(12, ALIGN_LEFT | TIMF_HMS));
+			//text.Cat(bcdata->Set);
+			THROW_SL(p_list->addItem(0, ss.getBuf()));
 		}
-		for(uint i = 0; bcset.enumItems(&i, (void **)&bcdata);) {
-			text.Z();
-			text.Cat(bcdata->Dtm, MKSFMT(12, ALIGN_LEFT | DATF_DMY), MKSFMT(12, ALIGN_LEFT | TIMF_HMS));
-			text.Cat(bcdata->Set);
-			if(!p_list->addItem(bcdata->ID, text)) {
-				PPError(PPERR_SLIB, 0);
-				break;
+		//for(uint i = 0; bcset.enumItems(&i, (void **)&bcdata);) {
+		for(uint i = 0; i < bcset.getCount(); i++) {
+			const  BCopyData * p_item = bcset.at(i);
+			if(p_item) {
+				ss.Z();
+				temp_buf.Z().Cat(p_item->Dtm.d, MKSFMT(0, DATF_DMY|DATF_CENTURY));
+				ss.add(temp_buf);
+				temp_buf.Z().Cat(p_item->Dtm.t, MKSFMT(0, TIMF_HMS));
+				ss.add(temp_buf);
+				temp_buf.Z().Cat(p_item->Set);
+				ss.add(temp_buf);
+				//text.Cat(bcdata->Dtm, MKSFMT(12, ALIGN_LEFT | DATF_DMY), MKSFMT(12, ALIGN_LEFT | TIMF_HMS));
+				//text.Cat(bcdata->Set);
+				THROW_SL(p_list->addItem(p_item->ID, ss.getBuf()));
 			}
 		}
+		p_list->Draw_();
 		p_list->focusItem(0);
 	}
+	CATCHZOK
 }
 //
 //
@@ -2847,7 +2863,6 @@ static int PPRecoverDialog(PPDbEntrySet2 * pDbes, BTBLID * pTblID, SString & rDe
 			setCtrlString(CTL_RECOVER_LOG,  rLog);
 			return 1;
 		}
-
 		int    getDTS(PPDbEntrySet2 * dbes, BTBLID * tblID, SString & rDest, SString & rLog)
 		{
 			dbes->SetSelection(getCtrlLong(CTLSEL_RECOVER_DB));
@@ -2873,13 +2888,15 @@ static int PPRecoverDialog(PPDbEntrySet2 * pDbes, BTBLID * pTblID, SString & rDe
 	RecoverDialog * dlg = new RecoverDialog;
 	if(CheckDialogPtr(&dlg)) {
 		dlg->setDTS(pDbes, *pTblID, rDestPath, rLogFileName);
-		if(pTblID)
-			dlg->disableCtrl(CTLSEL_RECOVER_DB, true);
-		while(ok < 0 && ExecView(dlg) == cmOK)
+		if(pTblID) {
+			dlg->setCtrlReadOnly(CTLSEL_RECOVER_DB, true); // @v12.8.6 disableCtrl-->setCtrlReadOnly
+		}
+		while(ok < 0 && ExecView(dlg) == cmOK) {
 			if(dlg->getDTS(pDbes, pTblID, rDestPath, rLogFileName))
 				ok = 1;
 			else
 				PPError();
+		}
 	}
 	else
 		ok = 0;
@@ -3078,9 +3095,9 @@ int CheckBuCopy(PPBackup * pPB, BackupDlgData * pBDD, bool showDialog)
 		else
 			ok = 1;
 		if(showDialog) {
-			TDialog * p_dlg = 0;
-			THROW(p_dlg = new TDialog(DLG_BUCHECK));
-			p_dlg->disableCtrls(1, CTL_BUCHECK_LASTMODIF, CTL_BUCHECK_SIZE, CTL_BUCHECK_DIR, 0L);
+			TDialog * p_dlg = new TDialog(DLG_BUCHECK);
+			THROW(CheckDialogPtr(&p_dlg));
+			// @v12.8.6 (readonly) p_dlg->disableCtrls(1, CTL_BUCHECK_LASTMODIF, CTL_BUCHECK_SIZE, CTL_BUCHECK_DIR, 0L);
 			p_dlg->setCtrlData(CTL_BUCHECK_LASTMODIF, &copy_dt);
 			p_dlg->setCtrlString(CTL_BUCHECK_SIZE, temp_buf.Z().Cat(copy_size));
 			p_dlg->setCtrlString(CTL_BUCHECK_DIR, copy_dir);

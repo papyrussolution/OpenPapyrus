@@ -3792,8 +3792,8 @@ void GoodsFiltDialog::GroupList()
 	Data.GrpIDList.InitEmpty();
 	Data.GrpIDList.Add(prev_grp_id);
 	PPIDArray temp_list = Data.GrpIDList.Get();
-	ListToListData data(PPOBJ_GOODSGROUP, reinterpret_cast<void *>(GGRTYP_SEL_NORMAL), &temp_list);
-	data.Flags |= ListToListData::fIsTreeList;
+	ListToListParam data(PPOBJ_GOODSGROUP, reinterpret_cast<void *>(GGRTYP_SEL_NORMAL), &temp_list);
+	data.Flags |= ListToListParam::fIsTreeList;
 	data.TitleStrID = PPTXT_SELGOODSGRPS;
 	if(!ListToListDialog(&data))
 		PPError();

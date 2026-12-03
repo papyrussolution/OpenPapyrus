@@ -95,7 +95,7 @@ private:
 void ObjReceiveParamDialog::addItem()
 {
 	PPID   id = 0;
-	ListToListData  ll_data(PPOBJ_DBDIV, 0, &Data.SenderDbDivList);
+	ListToListParam  ll_data(PPOBJ_DBDIV, 0, &Data.SenderDbDivList);
 	ll_data.TitleStrID = PPTXT_SELECTDBDIV;
 	if(!ListToListDialog(&ll_data))
 		PPError();

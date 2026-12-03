@@ -154,7 +154,7 @@ int PPViewCheckOpJrnl::EditBaseFilt(PPBaseFilt * pBaseFilt)
 		{
 			TDialog::handleEvent(event);
 			if(event.isCmd(cmChkOpJActionList)) {
-				ListToListData data(&ActionList, 0, &Data.ActionIDList);
+				ListToListParam data(&ActionList, 0, &Data.ActionIDList);
 				data.TitleStrID = PPTXT_TITLE_CHKOPACTIONLIST;
 				if(ListToListDialog(&data) > 0) {
 					if(Data.ActionIDList.isList()) {

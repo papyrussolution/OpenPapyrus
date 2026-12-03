@@ -3468,7 +3468,7 @@ int SaGiftItem::IsSaleListSuitable(const TSVector <PPBTE_QP> & rSaleList, RAssoc
 					const PPBTE_QP & r_sa_item = rSaleList.at(j);
 					if(r_sa_item.Qtty > total_iq && !check_list.Has(r_sa_item.GoodsID) && p_entry->GoodsList.lsearch(r_sa_item.GoodsID)) {
 						total_iq = r_sa_item.Qtty;
-						total_amt = (r_sa_item.Qtty * r_sa_item.Price);
+						total_amt = r_sa_item.GetAmount();
 						max_iq_idx = (int)j;
 					}
 				}
@@ -3491,7 +3491,7 @@ int SaGiftItem::IsSaleListSuitable(const TSVector <PPBTE_QP> & rSaleList, RAssoc
 					if(!check_list.Search(sale_goods_id, 0, 0) && rSaleList.lsearch(&sale_goods_id, &p, CMPF_LONG)) {
 						const PPBTE_QP & r_sa_item = rSaleList.at(p);
 						total_iq += r_sa_item.Qtty;
-						total_amt += (r_sa_item.Qtty * r_sa_item.Price);
+						total_amt += r_sa_item.GetAmount();
 						goods_list.Add(sale_goods_id, p_entry->MinQtty);
 					}
 				}
@@ -3559,7 +3559,7 @@ int SaGiftItem::CalcPotential(const TSVector <PPBTE_QP> & rSaleList, PPID * pPot
 					if(!check_list.lsearch(sale_goods_id) && rSaleList.lsearch(&sale_goods_id, &p, CMPF_LONG)) {
 						const PPBTE_QP & r_sa_item = rSaleList.at(p);
 						total_iq += r_sa_item.Qtty;
-						total_amt += (r_sa_item.Qtty * r_sa_item.Price);
+						total_amt += r_sa_item.GetAmount();
 						goods_list.addUnique(sale_goods_id);
 						found = 1;
 					}
@@ -3740,8 +3740,9 @@ int SaGiftArray::SelectGift(const TSVector <PPBTE_QP> & rSaleList, const RAssocA
 							if(p_item->AmtRestrict > max_amt_restr)
 								use = 1;
 						}
-						else if(qtty > rGift.Qtty)
+						else if(qtty > rGift.Qtty) {
 							use = 1;
+						}
 						if(use) {
 							rGift.ID = struc_id;
 							rGift.Qtty = qtty;
@@ -3784,7 +3785,8 @@ int PPObjGoodsStruc::LoadGiftList(SaGiftArray * pList)
 {
 	int    ok = -1;
 	uint   i;
-	PPIDArray owner_goods_list, temp_goods_list;
+	PPIDArray owner_goods_list;
+	PPIDArray temp_goods_list;
 	PPIDArray antirecur_trace; // След извлечения родительских структур, хранимый во избежании зацикливания //
 	SaGiftItem * p_item = 0;
 	SaGiftItem::Entry * p_entry = 0;
@@ -3830,7 +3832,7 @@ int PPObjGoodsStruc::LoadGiftList(SaGiftArray * pList)
 				}
 			}
 			if(p_item->OrgStrucID) {
-				for(i = 0; gs.EnumItemsExt(&i, &gs_item, 0, 1.0, &qtty) > 0;)
+				for(i = 0; gs.EnumItemsExt(&i, &gs_item, 0, 1.0, &qtty) > 0;) {
 					if(goods_obj.Fetch(gs_item.GoodsID, &goods_rec) > 0) {
 						THROW_MEM(p_entry = new SaGiftItem::Entry);
 						p_entry->OrgGoodsID = gs_item.GoodsID;
@@ -3852,6 +3854,7 @@ int PPObjGoodsStruc::LoadGiftList(SaGiftArray * pList)
 							ZDELETE(p_entry);
 						p_entry = 0;
 					}
+				}
 				if(p_item->List.getCount()) {
 					THROW_SL(pList->insert(p_item));
 				}

@@ -3758,8 +3758,7 @@ int PPObjBill::ViewBillInfo(PPID billID)
 				if(P_Pack)
 					ViewObjSyncTab(SObjID(PPOBJ_BILL, P_Pack->Rec.ID));
 			}
-			// @v11.8.3 {
-			else if(event.isKeyDown(kbCtrlF12)) {
+			else if(event.isKeyDown(kbCtrlF12)) { // @v11.8.3 
 				if(!P_Pack->Rec.EdiOp && isCurrCtlID(CTL_BILLINFO_EDIOP)) {
 					ListWindow * p_lw = CreateListWindow_Simple(lbtDblClkNotify);
 					if(p_lw) {
@@ -3794,7 +3793,6 @@ int PPObjBill::ViewBillInfo(PPID billID)
 					clearEvent(event);
 				}
 			}
-			// } @v11.8.3 
 			else
 				return;
 			clearEvent(event);

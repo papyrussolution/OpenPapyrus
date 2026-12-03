@@ -45,7 +45,7 @@ IMPL_HANDLE_EVENT(SysJFiltDialog)
 {
 	TDialog::handleEvent(event);
 	if(event.isCmd(cmSysJActionList)) {
-		ListToListData l2l_data(PPOBJ_ACTION, reinterpret_cast<void *>(-1), &Data.ActionIDList);
+		ListToListParam l2l_data(PPOBJ_ACTION, reinterpret_cast<void *>(-1), &Data.ActionIDList);
 		l2l_data.TitleStrID = 0; // PPTXT_XXX;
 		if(ListToListDialog(&l2l_data) > 0) {
 			if(Data.ActionIDList.isList()) {
@@ -1338,7 +1338,7 @@ int PPViewGtaJournal::EditBaseFilt(PPBaseFilt * pBaseFilt)
 		{
 			TDialog::handleEvent(event);
 			if(event.isCmd(cmSysJActionList)) {
-				ListToListData l2l_data(PPOBJ_GTACTION, reinterpret_cast<void *>(-1), &Data.ActionIDList);
+				ListToListParam l2l_data(PPOBJ_GTACTION, reinterpret_cast<void *>(-1), &Data.ActionIDList);
 				l2l_data.TitleStrID = 0; // PPTXT_XXX;
 				if(ListToListDialog(&l2l_data) > 0) {
 					if(Data.ActionIDList.isList()) {

@@ -5610,7 +5610,7 @@ IMPL_HANDLE_EVENT(PersonDialog)
 			case cmaInsert:
 				{
 					PPIDArray kind_list;
-					ListToListData l2l(PPOBJ_PERSONKIND, 0, &kind_list);
+					ListToListParam l2l(PPOBJ_PERSONKIND, 0, &kind_list);
 					if(ListToListDialog(&l2l) > 0) {
 						SmartListBox * p_box = static_cast<SmartListBox *>(getCtrlView(CTL_PERSON_KIND));
 						for(uint i = 0; i < kind_list.getCount(); i++) {

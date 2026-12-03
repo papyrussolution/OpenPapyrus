@@ -942,7 +942,7 @@ private:
 			for(SEnum en = WbObj.P_Tbl->EnumByType(PPWBTYP_KEYWORD, WorkbookCore::eoIdName); en.Next(&kw_rec) > 0;) {
 				src_list.AddFast(kw_rec.ID, kw_rec.Name);
 			}
-			ListToListData lst(&src_list, PPOBJ_WORKBOOK, &id_list);
+			ListToListParam lst(&src_list, PPOBJ_WORKBOOK, &id_list);
 			lst.TitleStrID = 0; // PPTXT_XXX;
 			if(ListToListDialog(&lst) > 0) {
 				rList.Z();
@@ -3820,8 +3820,11 @@ int PPWorkbookExporter::ExportPacket(PPID topLevelID, const PPWorkbookPacket & r
 											---
 										*/ 
 										result_content.CatCharN('-', 3).CR();
-										(temp_buf = rPack.Rec.Name).Transf(CTRANSF_INNER_TO_UTF8);
-										result_content.Cat("title").CatDiv(':', 2).Cat(temp_buf).CR();
+										{
+											temp_buf.Z().Cat(rPack.Rec.Name).Transf(CTRANSF_INNER_TO_UTF8);
+											temp_buf.ReplaceStr("\"", "\\\"", 0).Insert(0, "\"").Cat("\"");
+											result_content.Cat("title").CatDiv(':', 2).Cat(temp_buf).CR();
+										}
 										{
 											LDATE  eff_date = ZERODATE;
 											if(checkdate(rPack.Rec.Dt)) 
@@ -3846,6 +3849,8 @@ int PPWorkbookExporter::ExportPacket(PPID topLevelID, const PPWorkbookPacket & r
 										{
 											rPack.GetExtStrData(PPWorkbookPacket::extssDescription, temp_buf);
 											if(temp_buf.NotEmptyS()) {
+												temp_buf.ReplaceCR().ReplaceChar('\t', ' ').ElimDblSpaces();
+												temp_buf.ReplaceStr("\"", "\\\"", 0).Insert(0, "\"").Cat("\"");
 												temp_buf.Transf(CTRANSF_INNER_TO_UTF8);
 											}
 											else {

@@ -2481,6 +2481,7 @@
 	#define CTL_OPRKIND_CMD_OPRKINDCOUNTER  (33 + WINDOWS_ID_BIAS)
 	#define CTL_OPRKIND_CMD_OPRKINDEXAMT    (34 + WINDOWS_ID_BIAS) 
 	#define CTL_OPRKIND_CMD_OPRKINDEXT      (35 + WINDOWS_ID_BIAS)  
+	#define CTL_OPRKIND_CMD_EDITOP          (36 + WINDOWS_ID_BIAS)  
 #define DLG_AMOUNTTYPE             62 // Тип суммы документа
 	#define cmDistribCost             101
 	#define CTL_AMOUNTTYPE_NAME          (1 + WINDOWS_ID_BIAS)
@@ -4611,6 +4612,7 @@
 	#define CTL_QUOTKIND_RNDGDIR         (15 + WINDOWS_ID_BIAS)
 	#define CTL_QUOTKIND_RNDGPREC        (16 + WINDOWS_ID_BIAS)
 	#define CTL_QUOTKIND_FORMULA         (17 + WINDOWS_ID_BIAS) // @v12.0.10
+	#define CTL_QUOTKIND_CMD_RESTR       (18 + WINDOWS_ID_BIAS) // @v12.8.6 
 #define DLG_GQUOT                 318 // GQUOT   Котировки товара
 #define DLG_GQUOTSC               682 // GQUOTSC Контрактные цены и отклонения по поставщикам
 #define DLG_GQUOTPC              1112 // GQUOTPC Поправочные коэффициенты прогноза продаж
@@ -6834,6 +6836,10 @@
 	#define CTL_BU_BACKUP_SCEN           (1 + WINDOWS_ID_BIAS)
 	#define CTLSEL_BU_BACKUP_SCEN        (2 + WINDOWS_ID_BIAS)
 	#define CTL_BU_BACKUP_LIST           (3 + WINDOWS_ID_BIAS)
+	#define CTL_BU_CMD_BURESTORE         (4 + WINDOWS_ID_BIAS)
+	#define CTL_BU_CMD_BUREMOVE          (5 + WINDOWS_ID_BIAS)
+	#define CTL_BU_CMD_BUCHECK           (6 + WINDOWS_ID_BIAS)
+	#define CTL_BU_CMD_BUBACKUP          (7 + WINDOWS_ID_BIAS)
 // @v11.0.2 #define DLG_MAIN_CONFIG           605 // Конфигурирование баз данных
 	// @v11.0.2 #define CTLSLC_CONFIG                (1 + WINDOWS_ID_BIAS)
 #define DLG_MAKEDB_CONFIG         606 // Создание базы данных
@@ -11352,6 +11358,8 @@
 	#define CTL_GSFILT_HRFLAGS        (12 + WINDOWS_ID_BIAS)
 	#define CTL_GSFILT_ISFLAGS        (13 + WINDOWS_ID_BIAS)
 	#define CTL_GSFILT_IRFLAGS        (14 + WINDOWS_ID_BIAS)
+	#define CTL_GSFILT_CMD_PGOODSFILT (15 + WINDOWS_ID_BIAS)
+	#define CTL_GSFILT_CMD_SGOODSFILT (16 + WINDOWS_ID_BIAS)
 #define DLG_SELOBJBYPHN           1336
 	#define CTL_SELOBJBYPHN_WHAT      (1 + WINDOWS_ID_BIAS)
 	#define CTL_SELOBJBYPHN_INFO      (2 + WINDOWS_ID_BIAS)
@@ -12364,6 +12372,7 @@
 	#define CTL_PRCRCHZNMCLLTR_LOC              (7 + WINDOWS_ID_BIAS)
 	#define CTLSEL_PRCRCHZNMCLLTR_LOC           (8 + WINDOWS_ID_BIAS)
 	#define CTL_PRCRCHZNMCLLTR_LIMSTOREDAYS     (9 + WINDOWS_ID_BIAS)
+	#define CTL_PRCRCHZNMCLLTR_FLAGS            (10 + WINDOWS_ID_BIAS)
 #define DLG_PERSONALACCOUNT      1601 // Персональный счет
 	// Ctrls CTL_ACCOUNT_XXX
 #define DLG_ATURNPERSONAL        1602 // @v12.7.5 Проводка в персональных финансах

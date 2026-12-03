@@ -714,7 +714,7 @@ IMPL_HANDLE_EVENT(TButton)
 					}
 					break;
 				case cmSearchSupplementButton: // @v12.7.0
-					if(SupplementLinkCtrlId && event.message.infoInt == SupplementLinkCtrlId) {
+					if(SupplementLinkCtrlId && event.message.infoLong == SupplementLinkCtrlId) { // @v12.8.6 event.message.infoInt-->event.message.infoLong
 						clearEvent(event);
 					}
 					break;
@@ -922,11 +922,9 @@ void TInputLine::InputStat::CheckIn()
 	switch(uMsg) {
 		case WM_DESTROY: 
 			if(p_view) {
-				// @v12.6.5 {
-				if(p_view->Format & STRF_PASSWORD) {
+				if(p_view->Format & STRF_PASSWORD) { // @v12.6.5
 					p_view->Data.Obfuscate(); 
 				}
-				// } @v12.6.5 
 				p_view->OnDestroy(hWnd);
 			}
 			return 0;
@@ -3001,17 +2999,22 @@ int TToolTip::RemoveAllTools()
 //
 // @v12.8.3 @construction {
 //
-TFloatButton::TFloatButton(uint iconDvId) : H(0), IconDvId(iconDvId), ShowTimeoutMs(0)
+TFloatButton::TFloatButton(TWindow * pParent, TView * pTarget, uint iconDvId, uint cmdToTarget) : 
+	Signature(SlConst::Signature_TFloatButton), H(0), IconDvId(iconDvId), ShowTimeoutMs(0), P_Parent(pParent), P_Target(pTarget), CmdToTarget(cmdToTarget)
 {
+	Create();
 }
 	
 TFloatButton::~TFloatButton()
 {
+	Signature = 0;
 	if(H) {
 		::DestroyWindow(H);
 		H = 0;
 	}
 }
+
+bool TFloatButton::IsConsistent() const { return (Signature == SlConst::Signature_TFloatButton); }
 
 /*static*/LRESULT CALLBACK TFloatButton::WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -3025,11 +3028,14 @@ TFloatButton::~TFloatButton()
 			}
 		case WM_DESTROY:
 			{
-				HFONT h_font = (HFONT)::SendMessageW(hWnd, WM_GETFONT, 0, 0);
-				if(h_font)
-					::DeleteObject(h_font);
+				//HFONT h_font = (HFONT)::SendMessageW(hWnd, WM_GETFONT, 0, 0);
+				//if(h_font)
+					//::DeleteObject(h_font);
 				if(p_this) {
-					p_this->H = 0;
+					if(p_this->IsConsistent()) {
+						p_this->H = 0;
+						delete p_this;
+					}
 				}
 				return 0;
 			}
@@ -3053,7 +3059,7 @@ TFloatButton::~TFloatButton()
 				HDC  hdc = ::BeginPaint(hWnd, &ps);
 				RECT rc;
 				::GetClientRect(hWnd, &rc);
-				if(true) {
+				{
 					const  TRect rect_elem_i(rc);
 					APPL->InitUiToolBox();
 					SPaintToolBox * p_tb = APPL->GetUiToolBox();
@@ -3089,35 +3095,6 @@ TFloatButton::~TFloatButton()
 						}
 					}
 				}
-				else {
-					// Фон
-					HBRUSH hBrush = CreateSolidBrush(RGB(240, 240, 240));
-					FillRect(hdc, &rc, hBrush);
-					DeleteObject(hBrush);
-
-					// Рамка
-					HPEN hPen = CreatePen(PS_SOLID, 1, RGB(128, 128, 128));
-					HPEN hOldPen = (HPEN)SelectObject(hdc, hPen);
-					HBRUSH hOldBrush = (HBRUSH)SelectObject(hdc, GetStockObject(NULL_BRUSH));
-					//::Rectangle(hdc, rc.left, rc.top, rc.right, rc.bottom);
-					::Ellipse(hdc, rc.left, rc.top, rc.right, rc.bottom);
-					SelectObject(hdc, hOldPen);
-					SelectObject(hdc, hOldBrush);
-					DeleteObject(hPen);
-
-					// Текст
-					SetBkMode(hdc, TRANSPARENT);
-					SetTextColor(hdc, RGB(0, 100, 200));
-					HFONT hFont = (HFONT)SendMessageW(hWnd, WM_GETFONT, 0, 0);
-					HFONT hOldFont = hFont ? (HFONT)SelectObject(hdc, hFont) : NULL;
-
-					wchar_t text[256];
-					text[0] = 0;
-					GetWindowTextW(hWnd, text, SIZEOFARRAY(text));
-					DrawTextW(hdc, text, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-					if(hOldFont) 
-						SelectObject(hdc, hOldFont);
-				}
 				::EndPaint(hWnd, &ps);
 			}
 			return 0;
@@ -3126,8 +3103,11 @@ TFloatButton::~TFloatButton()
 				//return p_this->OnLButtonDown();
 				// Отправляем сообщение родителю о нажатии
 				HWND h_parent = ::GetParent(hWnd);
-				if(h_parent)
+				if(h_parent) 
 					::SendMessageW(h_parent, WM_COMMAND, MAKEWPARAM(1001, BN_CLICKED), (LPARAM)hWnd);
+				if(p_this->P_Target && p_this->CmdToTarget) {
+					TView::messageCommand(p_this->P_Target, p_this->CmdToTarget);
+				}
 				return 0;
 			}
 			break;
@@ -3161,42 +3141,74 @@ TFloatButton::~TFloatButton()
 
 const wchar_t * P_TFloatButton_ClsName = L"TFloatButton";
 const SPoint2I TFloatButton_Size(36, 36); // Размер кнопки
+
+/*static*/void * TFloatButton::Open(TWindow * pParent, TView * pTarget, uint iconDvId, uint cmdToTarget, uint showTimeoutMs)
+{
+	void * p_result = 0;
+	TFloatButton * p_inst = new TFloatButton(pParent, pTarget, iconDvId, cmdToTarget);
+	if(p_inst) {
+		p_inst->Show(true, 0);
+		::SetTimer(p_inst->H, tmrClose, showTimeoutMs, static_cast<TIMERPROC>(0));
+	}
+	return p_result;
+}
+
+/*static*/int TFloatButton::Close(void * h)
+{
+	int    ok = 0;
+	if(h) {
+		TFloatButton * p_inst = static_cast<TFloatButton *>(h);
+		if(p_inst->IsConsistent()) {
+			delete p_inst;
+			ok = 1;
+		}
+	}
+	return ok;
+}
+
+/*static*/bool TFloatButton::RegisterWindowClass()
+{
+	bool  ok = true;
+	WNDCLASSEXW ex_wc;
+	if(::GetClassInfoExW(SLS.GetHInst(), P_TFloatButton_ClsName, &ex_wc)) {
+		;
+	}
+	else {
+		WNDCLASSEXW wc;
+		INITWINAPISTRUCT(wc);
+		wc.style = CS_HREDRAW|CS_VREDRAW;
+		wc.lpfnWndProc = WindowProc;
+		wc.hInstance = SLS.GetHInst();
+		wc.hCursor = ::LoadCursorW(NULL, IDC_ARROW);
+		wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+		wc.lpszClassName = P_TFloatButton_ClsName;
+		::RegisterClassExW(&wc);
+	}
+	return ok;
+}
 	
-int TFloatButton::Create(HWND hParent, HWND hTarget, const wchar_t * pText)
+int TFloatButton::Create()
 {
 	int    ok = TRUE;
-	if(!hParent/*|| !hTargetControl*/)
+	if(!P_Parent || !P_Parent->H())
 		ok = FALSE;
 	else {
-		// Регистрируем класс окна если нужно
-		WNDCLASSEXW wcex = {0};
-		wcex.cbSize = sizeof(WNDCLASSEX);
-		wcex.style = CS_HREDRAW|CS_VREDRAW;
-		wcex.lpfnWndProc = WindowProc;
-		wcex.hInstance = GetModuleHandle(NULL);
-		wcex.hCursor = LoadCursor(NULL, IDC_ARROW);
-		wcex.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
-		wcex.lpszClassName = P_TFloatButton_ClsName;
-    
-		::RegisterClassExW(&wcex);
-
+		TFloatButton::RegisterWindowClass();
 		//m_hParent = hParent;
 		//m_hTarget = hTargetControl;
-
 		// Создаем кнопку как popup окно
-		
 		H = ::CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_NOACTIVATE, P_TFloatButton_ClsName,
-			pText, WS_POPUP|WS_VISIBLE, 0, 0, TFloatButton_Size.x, TFloatButton_Size.y, hParent, NULL, GetModuleHandle(NULL), this);
+			L"", WS_POPUP|WS_VISIBLE, 0, 0, TFloatButton_Size.x, TFloatButton_Size.y, P_Parent->H(), NULL, SLS.GetHInst(), this);
 		if(!H)
 			ok = FALSE;
 		else {
 			// Сохраняем указатель на объект в окне
 			::SetWindowLongPtrW(H, GWLP_USERDATA, (LONG_PTR)this);
-			UpdatePosition(hTarget); // Позиционируем кнопку
+			UpdatePosition(); // Позиционируем кнопку
 			// Устанавливаем шрифт (жирный для "+")
-			HFONT hFont = ::CreateFontW(20, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
-				DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH|FF_DONTCARE, L"Segoe UI");
-			::SendMessageW(H, WM_SETFONT, (WPARAM)hFont, TRUE);
+			//HFONT hFont = ::CreateFontW(20, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+				//DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH|FF_DONTCARE, L"Segoe UI");
+			//::SendMessageW(H, WM_SETFONT, (WPARAM)hFont, TRUE);
 		}
 	}
 	return ok;
@@ -3213,32 +3225,36 @@ void TFloatButton::Show(bool doShow, uint showTimeoutMs)
 	}
 }
 
-void TFloatButton::UpdatePosition(HWND hTarget)
+void TFloatButton::UpdatePosition()
 {
-    if(H && hTarget)
-		PositionButton(hTarget);
+    if(H && P_Target && P_Target->getHandle()) {
+		PositionButton();
+	}
 }
 
-void TFloatButton::PositionButton(HWND hTarget)
+void TFloatButton::PositionButton()
 {
-	if(H && hTarget) {
-		RECT rc_target;
-		::GetWindowRect(hTarget, &rc_target);
-		// Экранные координаты для WS_POPUP
-		int x = rc_target.right - TFloatButton_Size.x - 2;
-		int y = rc_target.top + 2;
-		// Опционально: ограничиваем экраном
-		RECT rc_work;
-		SystemParametersInfoW(SPI_GETWORKAREA, 0, &rc_work, 0);
-		if(x + TFloatButton_Size.x > rc_work.right)
-			x = rc_work.right - TFloatButton_Size.x;
-		if(y + TFloatButton_Size.y > rc_work.bottom)
-			y = rc_work.bottom - TFloatButton_Size.y;
-		if(x < rc_work.left) 
-			x = rc_work.left;
-		if(y < rc_work.top)  
-			y = rc_work.top;
-		::SetWindowPos(H, HWND_TOP, x, y, TFloatButton_Size.x, TFloatButton_Size.y, SWP_SHOWWINDOW | SWP_NOACTIVATE);
+	if(H && P_Target) {
+		HWND h_target = P_Target->getHandle();
+		if(h_target) {
+			RECT rc_target;
+			::GetWindowRect(h_target, &rc_target);
+			// Экранные координаты для WS_POPUP
+			int x = rc_target.right - TFloatButton_Size.x - 2;
+			int y = rc_target.top + 2;
+			// Опционально: ограничиваем экраном
+			RECT rc_work;
+			SystemParametersInfoW(SPI_GETWORKAREA, 0, &rc_work, 0);
+			if(x + TFloatButton_Size.x > rc_work.right)
+				x = rc_work.right - TFloatButton_Size.x;
+			if(y + TFloatButton_Size.y > rc_work.bottom)
+				y = rc_work.bottom - TFloatButton_Size.y;
+			if(x < rc_work.left) 
+				x = rc_work.left;
+			if(y < rc_work.top)  
+				y = rc_work.top;
+			::SetWindowPos(H, HWND_TOP, x, y, TFloatButton_Size.x, TFloatButton_Size.y, SWP_SHOWWINDOW|SWP_NOACTIVATE);
+		}
 	}
 }
 //

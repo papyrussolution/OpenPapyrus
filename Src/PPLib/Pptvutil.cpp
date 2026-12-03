@@ -1086,12 +1086,11 @@ int SetupTreeListBox(TDialog * dlg, uint ctl, StrAssocArray * pData, uint fl, ui
 //
 // Lst2LstDialogUI
 //
-ListToListUIData::ListToListUIData()
+ListToListParamBase::ListToListParamBase() : LeftCtlId(0), RightCtlId(0), Flags(0), TitleStrID(0), P_Title(0)
 {
-	THISZERO();
 }
 
-Lst2LstDialogUI::Lst2LstDialogUI(uint rezID, ListToListUIData * pData) : TDialog(rezID), Data(*pData)
+Lst2LstDialogUI::Lst2LstDialogUI(uint rezID, ListToListParamBase * pData) : TDialog(rezID), Data(*pData)
 {
 	setup();
 }
@@ -1126,7 +1125,7 @@ int Lst2LstDialogUI::setup()
 	SETIFZ(Data.RightCtlId, CTL_LST2LST_LST2);
 	enableCommand(cmForward, true);
 	enableCommand(cmAllForward, true);
-	enableCommand(cmaInsert, LOGIC(Data.Flags & ListToListUIData::fCanInsertNewItem));
+	enableCommand(cmaInsert, LOGIC(Data.Flags & ListToListParamBase::fCanInsertNewItem));
 	SetDefaultButton(CTL_LST2LST_FW, true);
 	SetDefaultButton(CTL_LST2LST_BW, false);
 	return 1;
@@ -1218,11 +1217,11 @@ IMPL_HANDLE_EVENT(Lst2LstDialogUI)
 //
 // Lst2LstAryDialog
 //
-ListToListAryData::ListToListAryData(uint rezID, SArray * pLList, SArray * pRList) : ListToListUIData(), RezID(rezID), P_LList(pLList), P_RList(pRList)
+ListToListArrayParam::ListToListArrayParam(uint rezID, SArray * pLList, SArray * pRList) : ListToListParamBase(), RezID(rezID), P_LList(pLList), P_RList(pRList)
 {
 }
 
-Lst2LstAryDialog::Lst2LstAryDialog(uint rezID, ListToListUIData * pData, SArray * pLeft, SArray * pRight) : Lst2LstDialogUI(rezID, pData)
+Lst2LstAryDialog::Lst2LstAryDialog(uint rezID, ListToListParamBase * pData, SArray * pLeft, SArray * pRight) : Lst2LstDialogUI(rezID, pData)
 {
 	P_Right = new SArray(pRight->getItemSize()/*sizeof(TaggedString)*/);
 	P_Right->copy(*pRight);
@@ -1296,16 +1295,16 @@ int Lst2LstAryDialog::removeAll()
 //
 // Lst2LstObjDialog
 //
-ListToListData::ListToListData(PPID objType, void * extraPtr, PPIDArray * pList) : ListToListUIData(), ObjType(objType), ExtraPtr(extraPtr), P_SrcList(0), P_List(pList)
+ListToListParam::ListToListParam(PPID objType, void * extraPtr, PPIDArray * pList) : ListToListParamBase(), ObjType(objType), ExtraPtr(extraPtr), P_SrcList(0), P_List(pList)
 {
 }
 
-ListToListData::ListToListData(const StrAssocArray * pSrcList, PPID objType, PPIDArray * pList) :
+ListToListParam::ListToListParam(const StrAssocArray * pSrcList, PPID objType, PPIDArray * pList) :
 	ObjType(objType), ExtraPtr(0), P_SrcList(pSrcList), P_List(pList)
 {
 }
 
-Lst2LstObjDialog::Lst2LstObjDialog(uint rezID, ListToListData * aData) : Lst2LstDialogUI(rezID, aData), Data(*aData), P_Object(0)
+Lst2LstObjDialog::Lst2LstObjDialog(uint rezID, ListToListParam * aData) : Lst2LstDialogUI(rezID, aData), Data(*aData), P_Object(0)
 {
 	Data.P_List = new PPIDArray(*aData->P_List);
 	setup();
@@ -1388,7 +1387,7 @@ int Lst2LstObjDialog::setupRightList()
 	StrAssocListBoxDef * p_def = 0;
 	StrAssocArray * p_ary = 0;
 	setCtrlLong(CTL_LST2LST_CT2, Data.P_List ? Data.P_List->getCountI() : 0);
-	if(Data.Flags & ListToListData::fIsTreeList) {
+	if(Data.Flags & ListToListParam::fIsTreeList) {
 		return setupRightTList();
 	}
 	else {
@@ -1406,7 +1405,7 @@ int Lst2LstObjDialog::setupRightList()
 			//
 			uint   lbd_options = lbtDisposeData|lbtDblClkNotify;
 			// @v12.7.0 {
-			if(Data.Flags & ListToListData::fUtf8) {
+			if(Data.Flags & ListToListParam::fUtf8) {
 				lbd_options |= lbtTextUtf8;
 			}
 			// } @v12.7.0 
@@ -1435,11 +1434,11 @@ int Lst2LstObjDialog::setupLeftList()
 		StrAssocArray * p_data = new StrAssocArray(*Data.P_SrcList);
 		uint   lbd_options = lbtDblClkNotify|lbtFocNotify|lbtDisposeData;
 		// @v12.7.0 {
-		if(Data.Flags & ListToListData::fUtf8) {
+		if(Data.Flags & ListToListParam::fUtf8) {
 			lbd_options |= lbtTextUtf8;
 		}
 		// } @v12.7.0 
-		if(Data.Flags & ListToListData::fIsTreeList)
+		if(Data.Flags & ListToListParam::fIsTreeList)
 			p_def = new StdTreeListBoxDef(p_data, lbd_options);
 		else
 			p_def = new StrAssocListBoxDef(p_data, lbd_options);
@@ -1564,7 +1563,7 @@ int Lst2LstObjDialog::SelectByTag()
 int Lst2LstObjDialog::addNewItem()
 {
 	int    ok = -1;
-	if(Data.Flags & ListToListData::fCanInsertNewItem && P_Object ) {
+	if(Data.Flags & ListToListParam::fCanInsertNewItem && P_Object ) {
 		SmartListBox * p_view = GetLeftList();
 		PPID   obj_id = 0;
 		if(p_view && P_Object->Edit(&obj_id, Data.ExtraPtr) > 0) {
@@ -1580,41 +1579,50 @@ int Lst2LstObjDialog::addNewItem()
 int FASTCALL Lst2LstObjDialog::Helper_AddItemRecursive(PPID id, StdTreeListBoxDef * pDef)
 {
 	int    ok = 1;
-	if(pDef) {
-		if(Data.P_List->addUnique(id) > 0) {
-			LongArray child_list;
-			THROW_SL(pDef->GetListByParent(id, child_list));
-			for(uint i = 0; i < child_list.getCount(); i++) {
-				THROW(Helper_AddItemRecursive(child_list.get(i), pDef)); // @recursion
-			}
+	if(pDef && Data.P_List->addUnique(id) > 0) {
+		LongArray child_list;
+		THROW_SL(pDef->GetListByParent(id, child_list));
+		for(uint i = 0; i < child_list.getCount(); i++) {
+			THROW(Helper_AddItemRecursive(child_list.get(i), pDef)); // @recursion
 		}
 	}
+	else
+		ok = -1;
 	CATCHZOK
 	return ok;
 }
 
 int Lst2LstObjDialog::addItem()
 {
-	int    ok = 1;
+	int    ok = -1;
 	SmartListBox * p_view = GetLeftList();
 	LongArray sel_list;
+	bool   is_there_something_new = false;
 	const  uint sc = p_view ? GetLeftSelectionList(&sel_list) : 0;
 	if(sel_list.getCount()) {
 		for(uint i = 0; i < sel_list.getCount(); i++) {
 			const  PPID id = sel_list.get(i);
 			if(id > 0) {
-				if(Data.Flags & ListToListData::fIsTreeList) {
-					THROW(Helper_AddItemRecursive(id, static_cast<StdTreeListBoxDef *>(p_view->P_Def)));
+				if(Data.Flags & ListToListParam::fIsTreeList) {
+					const   int airr = Helper_AddItemRecursive(id, static_cast<StdTreeListBoxDef *>(p_view->P_Def));
+					THROW(airr);
+					if(airr > 0)
+						is_there_something_new = true;
 				}
 				else {
-					THROW(Data.P_List->add(id));
+					if(!Data.P_List->lsearch(id)) {
+						THROW(Data.P_List->add(id));
+						is_there_something_new = true;
+					}
 				}
 			}
 		}
-		THROW(setupRightList());
+		if(is_there_something_new) {
+			THROW(setupRightList());
+		}
 	}
-	else
-		ok = -1;
+	if(is_there_something_new)
+		ok = 1;
 	CATCHZOKPPERR
 	return ok;
 }
@@ -1663,7 +1671,7 @@ int Lst2LstObjDialog::addAll()
 	if(SmartListBox::IsValidS(p_l)) {
 		LongArray id_list;
 		if(p_l->P_Def->getIdList(id_list) > 0) {
-			Data.P_List->freeAll();
+			Data.P_List->Z();
 			Data.P_List->addUnique(&id_list);
 			THROW(setupRightList());
 			ok = 1;
@@ -1675,14 +1683,14 @@ int Lst2LstObjDialog::addAll()
 
 int Lst2LstObjDialog::removeAll()
 {
-	Data.P_List->freeAll();
+	Data.P_List->Z();
 	return setupRightList() ? 1 : PPErrorZ();
 }
 
-int FASTCALL ListToListDialog(ListToListData * pData)
+int FASTCALL ListToListDialog(ListToListParam * pData)
 {
 	int    r;
-	Lst2LstObjDialog * dlg = new Lst2LstObjDialog((pData && (pData->Flags & ListToListData::fIsTreeList)) ? DLG_TLST2TLST : DLG_LST2LST, pData);
+	Lst2LstObjDialog * dlg = new Lst2LstObjDialog((pData && (pData->Flags & ListToListParam::fIsTreeList)) ? DLG_TLST2TLST : DLG_LST2LST, pData);
 	if(CheckDialogPtr(&dlg)) {
 		if(pData && pData->ObjType) {
 			SString obj_type_symb;
@@ -3149,9 +3157,9 @@ int  AdvComboBoxSelDialog(const StrAssocArray & rAry, SString & rTitle, SString 
 /*static*/int STDCALL ListBoxSelDialog::Run(StrAssocArray * pAry, const char * pTitle, PPIDArray * pIdList) // @construction
 {
 	int    ok = -1;
-	ListBoxSelDialog * p_dlg = 0;
 	ListBoxDef * p_def = pAry ? new StrAssocListBoxDef(pAry, lbtDblClkNotify|lbtFocNotify) : 0;
-	if(p_def && CheckDialogPtrErr(&(p_dlg = new ListBoxSelDialog(p_def, 0, PPListDialog::fMultiselect)))) {
+	ListBoxSelDialog * p_dlg = new ListBoxSelDialog(p_def, 0, PPListDialog::fMultiselect);
+	if(p_def && CheckDialogPtrErr(&p_dlg)) {
 		{
 			SString title_buf;
 			if(pTitle && pTitle[0] == '@') {
@@ -3612,8 +3620,8 @@ int LocationCtrlGroup::EditLocList(TDialog * pDlg, uint ctlID, ObjIdListFilt * p
 			loc_filt.ExtLocList.Set(&ExtLocList);
 		THROW(p_src_list = LocObj.MakeList_(&loc_filt, 0));
 		{
-			ListToListData ltld(p_src_list, PPOBJ_LOCATION, &ary);
-			ltld.Flags |= ListToListData::fIsTreeList;
+			ListToListParam ltld(p_src_list, PPOBJ_LOCATION, &ary);
+			ltld.Flags |= ListToListParam::fIsTreeList;
 			ltld.TitleStrID = 0; // PPTXT_XXX;
 			if(ListToListDialog(&ltld) > 0) {
 				pLocList->Set(ary.getCount() ? &ary : 0);
@@ -4731,7 +4739,7 @@ void PersonListCtrlGroup::handleEvent(TDialog * pDlg, TEvent & event)
 			PPID   id = pDlg->getCtrlLong(Ctlsel);
 			if(id)
 				result_list.addUnique(id);
-			ListToListData data(PPOBJ_PERSON, reinterpret_cast<void *>(Data.PsnKindID), &result_list);
+			ListToListParam data(PPOBJ_PERSON, reinterpret_cast<void *>(Data.PsnKindID), &result_list);
 			data.TitleStrID = PPTXT_SELPERSONLIST;
 			if(ListToListDialog(&data) > 0) {
 				Data.List = result_list;
@@ -4839,8 +4847,8 @@ void SCardCtrlGroup::handleEvent(TDialog * pDlg, TEvent & event)
 		pDlg->getCtrlData(CtlselSCardSer, &ser_id);
 		if(ser_id)
 			list.addUnique(ser_id);
-		ListToListData data(PPOBJ_SCARDSERIES, 0, &list);
-		data.Flags |= ListToListData::fIsTreeList;
+		ListToListParam data(PPOBJ_SCARDSERIES, 0, &list);
+		data.Flags |= ListToListParam::fIsTreeList;
 		data.TitleStrID = PPTXT_SELSCARDSERLIST;
 		if(ListToListDialog(&data) > 0) {
 			Data.SCardSerList = list;
@@ -4998,9 +5006,9 @@ void PosNodeCtrlGroup::handleEvent(TDialog * pDlg, TEvent & event)
 		PPObjCashNode::SelFilt sf;
 		sf.Flags |= sf.fSkipPassive;
 		// } @v12.6.5 
-		ListToListData ll_data(PPOBJ_CASHNODE, &sf, &node_list); // @v12.6.5 0-->&sf
+		ListToListParam ll_data(PPOBJ_CASHNODE, &sf, &node_list); // @v12.6.5 0-->&sf
 		ll_data.TitleStrID = PPTXT_SELCASHNODES;
-		ll_data.Flags |= ListToListData::fIsTreeList;
+		ll_data.Flags |= ListToListParam::fIsTreeList;
 		int    r = ListToListDialog(&ll_data);
 		if(r > 0) {
 			Data.List.Set(&node_list);
@@ -5052,7 +5060,7 @@ void QuotKindCtrlGroup::handleEvent(TDialog * pDlg, TEvent & event)
 			ary = Data.List.Get();
 		if(!ary.getCount())
 			ary.setSingleNZ(pDlg->getCtrlLong(Ctlsel));
-		ListToListData lst(PPOBJ_QUOTKIND, 0, &ary);
+		ListToListParam lst(PPOBJ_QUOTKIND, 0, &ary);
 		lst.TitleStrID = 0; // PPTXT_XXX;
 		if(ListToListDialog(&lst) > 0) {
 			Data.List.Set(&ary);
@@ -5114,7 +5122,7 @@ void StaffCalCtrlGroup::handleEvent(TDialog * pDlg, TEvent & event)
 			ary = Data.List.Get();
 		if(!ary.getCount())
 			ary.setSingleNZ(pDlg->getCtrlLong(Ctlsel));
-		ListToListData lst(PPOBJ_STAFFCAL, 0, &ary);
+		ListToListParam lst(PPOBJ_STAFFCAL, 0, &ary);
 		lst.TitleStrID = 0; // PPTXT_XXX;
 		if(ListToListDialog(&lst) > 0) {
 			Data.List.Set(&ary);
@@ -5181,8 +5189,8 @@ int PersonOpCtrlGroup::EditList(TDialog * pDlg)
 			if(temp_id)
 				ary.insert(&temp_id);
 		}
-		ListToListData lst(PPOBJ_PERSONOPKIND, 0, &ary);
-		lst.Flags |= ListToListData::fIsTreeList;
+		ListToListParam lst(PPOBJ_PERSONOPKIND, 0, &ary);
+		lst.Flags |= ListToListParam::fIsTreeList;
 		lst.TitleStrID = 0; // PPTXT_XXX;
 		if(ListToListDialog(&lst) > 0) {
 			Data.PsnOpList.Set(&ary);
@@ -5411,7 +5419,7 @@ int BrandCtrlGroup::Setup(TDialog * pDlg)
 			pDlg->getCtrlData(Ctlsel, &id);
 			if(id)
 				brand_list.addUnique(id);
-			ListToListData data(PPOBJ_BRAND, 0, &brand_list);
+			ListToListParam data(PPOBJ_BRAND, 0, &brand_list);
 			data.TitleStrID = PPTXT_SELBRANDLIST;
 			if(ListToListDialog(&data) > 0) {
 				Data.List = brand_list;
@@ -8671,13 +8679,23 @@ void PPDialogConstructor::InsertControlItems(TWindow * pW, DlContext & rCtx, con
 						const  uint gnrr = SUiLayoutParam::GetNominalRectWithDefaults(&lp, rc, 60.0f, 60.0f);
 						SString column_description;
 						ListBoxDef * p_lb_def = 0;
+						uint   spc_flags = 0; // @v12.8.6
 						uint32 owner_draw_prop = 0;
 						rCtx.GetConst_String(p_scope, DlScope::cuifListBoxColumns, column_description);
 						rCtx.GetConst_Uint32(p_scope, DlScope::cuifOwnerDraw, owner_draw_prop);
+						if(ui_flags & UiItemKind::fLbMultiSel) { // @v12.8.6
+							spc_flags |= SmartListBox::spcfMultisel;
+						}
 						if(column_description.NotEmpty()) {
 							PPExpandString(column_description, CTRANSF_UTF8_TO_INNER);
 						}
-						SmartListBox * p_lb = column_description.NotEmpty() ? new SmartListBox(rc, p_lb_def, column_description) : new SmartListBox(rc, p_lb_def, false/*is_tree*/);
+						SmartListBox * p_lb = 0;
+						if(column_description.NotEmpty()) {
+							p_lb = new SmartListBox(rc, p_lb_def, spc_flags, column_description);
+						}
+						else {
+							p_lb = new SmartListBox(rc, p_lb_def, spc_flags, 0);
+						}
 						if(p_lb) {
 							// @v12.6.4 {
 							if(oneof2(owner_draw_prop, DlScope::ownerdrawYes, DlScope::ownerdrawListFixed)) {
@@ -8711,7 +8729,7 @@ void PPDialogConstructor::InsertControlItems(TWindow * pW, DlContext & rCtx, con
 						const  uint gnrr = SUiLayoutParam::GetNominalRectWithDefaults(&lp, rc, 60.0f, 60.0f);
 						SString column_description;
 						StdTreeListBoxDef * p_lb_def = new StdTreeListBoxDef(0, lbtDisposeData|lbtDblClkNotify);
-						SmartListBox * p_lb = new SmartListBox(rc, p_lb_def, true/*is_tree*/);
+						SmartListBox * p_lb = new SmartListBox(rc, p_lb_def, SmartListBox::spcfTreeList, 0);
 						if(p_lb) {
 							//LldState |= lldsDefBailed;
 							if(ui_flags & UiItemKind::fTabStop) {

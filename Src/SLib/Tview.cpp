@@ -36,7 +36,7 @@
 	return p_ret;
 }
 
-/*static*/void * STDCALL TView::messageCommand(TView * pReceiver, uint command, void * pInfoPtr, int infoInt) // @v12.7.0
+/*static*/void * STDCALL TView::messageCommand(TView * pReceiver, uint command, void * pInfoPtr, int _intVal) // @v12.7.0
 {
 	void * p_ret = 0;
 	if(pReceiver && pReceiver->IsConsistent()) {
@@ -44,7 +44,7 @@
 		event.what = TEvent::evCommand;
 		event.message.command = command;
 		event.message.infoPtr = pInfoPtr;
-		event.message.infoLong = infoInt;
+		event.message.infoLong = _intVal;
 		pReceiver->handleEvent(event);
 		if(event.what == TEvent::evNothing)
 			p_ret = event.message.infoPtr;
@@ -66,7 +66,7 @@
 	return p_ret;
 }
 
-/*static*/void * STDCALL TView::messageBroadcast(TView * pReceiver, uint command, void * pInfoPtr, int infoInt) // @v12.7.0
+/*static*/void * STDCALL TView::messageBroadcast(TView * pReceiver, uint command, void * pInfoPtr, int _intVal) // @v12.7.0
 {
 	void * p_ret = 0;
 	if(pReceiver && pReceiver->IsConsistent()) {
@@ -74,7 +74,7 @@
 		event.what = TEvent::evBroadcast;
 		event.message.command = command;
 		event.message.infoPtr = pInfoPtr;
-		event.message.infoLong = infoInt;
+		event.message.infoLong = _intVal;
 		pReceiver->handleEvent(event);
 		if(event.what == TEvent::evNothing)
 			p_ret = event.message.infoPtr;
@@ -707,6 +707,9 @@ static HMENU _CtlIdForCreateWindow(uint ctlId) { return reinterpret_cast<HMENU>(
 								style |= LBS_OWNERDRAWFIXED;
 							}
 							// } @v12.5.6 
+							if(p_lb->GetSpcFlags() & SmartListBox::spcfMultisel) { // @v12.8.6 
+								style |= LBS_EXTENDEDSEL;
+							}
 							hw = ::CreateWindowExW(WS_EX_LEFT|WS_EX_LTRREADING|WS_EX_RIGHTSCROLLBAR|WS_EX_NOPARENTNOTIFY|WS_EX_CLIENTEDGE, L"ListBox", 0, style,
 								pV->ViewOrigin.x, pV->ViewOrigin.y, pV->ViewSize.x, pV->ViewSize.y, hw_parent, _CtlIdForCreateWindow(ctl_id), TProgram::GetInst(), 0);
 						}

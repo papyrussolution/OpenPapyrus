@@ -607,7 +607,7 @@ int PrcssrOrtCuttingStock2D::Run()
 		eblk.SetModuleConfig(opti_cfg);
 	}
 	{
-		model_cfg.Flags |= PPOptiModule::CuttingStock2D::Config::fGuillotineCut/*|PPOptiModule::CuttingStock2D::Config::fTexturedMaterial*/;
+		model_cfg.Flags |= PPOptiModule::CuttingStock2D::Config::fGuillotineCut;
 		model_cfg.GuillotineLevels = 3;
 		model_cfg.KerfWidth = 4; // mm
 		model_cfg.Objv = PPOptiModule::CuttingStock2D::objvMinWaste;
@@ -762,7 +762,7 @@ int PrcssrOrtCuttingStock2D::Run()
 							//
 							const  PPObjGoodsStruc::ComplPathEntry & r_cpe = p_path->at(--pidx);
 							bool   local_ok = false;
-							if(GObj.Fetch(r_cpe.GoodsID, &goods_rec) > 0) {
+							if(pidx != 0 && GObj.Fetch(r_cpe.GoodsID, &goods_rec) > 0) { // (pidx == 0) - конечный продукт
 								if(gc_obj.Fetch(goods_rec.GdsClsID, &gc_pack) > 0 && GObj.P_Tbl->GetExt(r_cpe.GoodsID, &goodsext_rec) > 0) {
 									SPoint2R raw_size;
 									raw_size.Z();

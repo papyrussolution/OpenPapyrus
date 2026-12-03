@@ -2366,7 +2366,9 @@ int GoodsCore::GetGenericList(PPID genID, PPIDArray * pList)
 
 int GoodsCore::AssignGoodsToGen(PPID goodsID, PPID genID, int abbr, int use_ta)
 {
+	const  bool enable_assignment_one_goods_to_several_generics = true; // @v12.8.6
 	int    ok = 1;
+	bool   done = false;
 	PPID   id = 0;
 	Goods2Tbl::Rec rec;
 	Goods2Tbl::Rec gen_rec;
@@ -2378,13 +2380,20 @@ int GoodsCore::AssignGoodsToGen(PPID goodsID, PPID genID, int abbr, int use_ta)
 		THROW(Search(goodsID, &rec) > 0);
 		THROW(Fetch(genID, &gen_rec) > 0);
 		THROW_PP(gen_rec.Flags & GF_GENERIC, PPERR_NOTGENGOODS);
+		// @v12.8.6 Следующий участок модифицирован так, чтобы не запрещать одному товару принадлежать нескольким обобщениям.
+		// Честно сказать, я не помню зачем такое ограничение было введено (возможно, для того чтобы избежать неоднозначности при подстановке товаров по обобщениям).
 		if(BelongsToGen(goodsID, &(id = 0), &assc_rec) > 0) {
-			Goods2Tbl::Rec gen2_rec;
-			if(Fetch(id, &gen2_rec) > 0)
-				PPSetAddedMsgString(gen2_rec.Name);
-			THROW_PP(id == genID, PPERR_TOOGENGOODS);
+			if(id == genID) {
+				done = true;
+				ok = -1;
+			}
+			else if(!enable_assignment_one_goods_to_several_generics) {
+				Goods2Tbl::Rec gen2_rec;
+				const  char * p_added_msg = (Fetch(id, &gen2_rec) > 0) ? gen2_rec.Name : 0;
+				CALLEXCEPT_PP_S(PPERR_TOOGENGOODS, p_added_msg);
+			}
 		}
-		else {
+		if(!done) {
 			assc_rec.Clear();
 			assc_rec.AsscType  = PPASS_GENGOODS;
 			assc_rec.PrmrObjID = genID;

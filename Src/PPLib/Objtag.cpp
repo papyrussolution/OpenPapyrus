@@ -2080,9 +2080,9 @@ private:
 			{
 				PPIDArray id_list;
 				TagFilt::GetRestrictionIdList(restrict_buf, &id_list);
-				ListToListData ltld(tag.TagEnumID, extra_ptr, &id_list);
+				ListToListParam ltld(tag.TagEnumID, extra_ptr, &id_list);
 				if(tag.Flags & OTF_HIERENUM)
-					ltld.Flags |= ListToListData::fIsTreeList;
+					ltld.Flags |= ListToListParam::fIsTreeList;
 				ltld.TitleStrID = 0; // PPTXT_XXX;
 				if(ListToListDialog(&ltld) > 0) {
 					TagFilt::SetRestrictionIdList(restrict_buf, id_list);

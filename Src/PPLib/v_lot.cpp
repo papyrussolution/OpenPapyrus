@@ -2923,7 +2923,7 @@ int PPViewLot::ExportGoodsLabelData()
 			RetailGoodsInfo rgi;
 			if(GObj.GetRetailGoodsInfo(goods_id, lv_item.LocID, &rgi) > 0) {
 				DbfRecord dbfr(out_tbl);
-				dbfr.put(1, rgi.ID);
+				dbfr.put(1, rgi.GoodsID);
 				dbfr.put(2, rgi.Name);
 				dbfr.put(3, rgi.BarCode);
 				dbfr.put(4, rgi.Price);

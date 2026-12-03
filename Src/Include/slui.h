@@ -325,10 +325,10 @@ struct TEvent {
 		};
 		union {
 			long    infoLong;
-			ushort  infoWord;
-			short   infoInt;
-			uchar   infoByte;
-			char    infoChar;
+			// @v12.8.6 ushort  infoWord_Obsolete;
+			// @v12.8.6 short   infoInt_Obsolete;
+			// @v12.8.6 uchar   infoByte_Obsolete;
+			// @v12.8.6 char    infoChar_Obsolete;
 			WPARAM  WP;
 		};
 	};
@@ -2479,10 +2479,10 @@ class TView {
 public:
 	static void * FASTCALL messageCommand(TView * pReceiver, uint command);
 	static void * STDCALL  messageCommand(TView * pReceiver, uint command, void * pInfoPtr);
-	static void * STDCALL  messageCommand(TView * pReceiver, uint command, void * pInfoPtr, int infoInt); // @v12.7.0
+	static void * STDCALL  messageCommand(TView * pReceiver, uint command, void * pInfoPtr, int _intVal); // @v12.7.0
 	static void * FASTCALL messageBroadcast(TView * pReceiver, uint command);
 	static void * STDCALL  messageBroadcast(TView * pReceiver, uint command, void * pInfoPtr);
-	static void * STDCALL  messageBroadcast(TView * pReceiver, uint command, void * pInfoPtr, int infoInt); // @v12.7.0
+	static void * STDCALL  messageBroadcast(TView * pReceiver, uint command, void * pInfoPtr, int _intVal); // @v12.7.0
 	static void * FASTCALL messageKeyDown(TView * pReceiver, uint keyCode);
 	static HFONT setFont(HWND hWnd, const char * pFontName, int height);
 	//
@@ -2767,19 +2767,28 @@ class TFloatButton { // @v12.8.3 @construction
 		tmrHide  = 2,
 	};
 public:
-	explicit TFloatButton(uint iconDvId);
+	static void * Open(TWindow * pParent, TView * pTarget, uint iconDvId, uint cmdToTarget, uint showTimeoutMs);
+	static int Close(void * h);
+
+	explicit TFloatButton(TWindow * pParent, TView * pTarget, uint iconDvId, uint cmdToTarget);
 	~TFloatButton();
+	bool  IsConsistent() const;
+	void   Show(bool doShow, uint showTimeoutMs);
+private:
+	static bool RegisterWindowClass();
+	static LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+	int    Create(/*HWND hParent, HWND hTarget, const wchar_t * pText*/);
 	//
 	// Descr: Обновить позицию (если target переместился)
 	//
-	void   UpdatePosition(HWND hTarget);
-	int    Create(HWND hParent, HWND hTarget, const wchar_t * pText);
-	void   Show(bool doShow, uint showTimeoutMs);
-private:
-	static LRESULT CALLBACK WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
-	void   PositionButton(HWND hTarget);
+	void   UpdatePosition();
+	void   PositionButton();
+	uint32 Signature;   // @firstmember
+	TWindow * P_Parent; // @notowned
+	TView * P_Target;
 	HWND   H;
 	uint   IconDvId;
+	uint   CmdToTarget;
 	uint   ShowTimeoutMs; // Таймаут отображения окна в миллисекундах (0 - не скрывать)
 };
 //
@@ -2899,6 +2908,14 @@ public:
 	};
 
 	static int IsMDIClientWindow(HWND);
+	
+	class RedrawLocker {
+	public:
+		RedrawLocker(void * handle, bool condition);
+		~RedrawLocker();
+	private:
+		void * Handle;
+	};
 
 	explicit TWindow(const TRect & rRect);
 	explicit TWindow(long wbCapability);
@@ -3833,6 +3850,7 @@ struct UiItemKind { // @transient
 		fTextAlignRight  = 0x0400, // @v12.5.3 for inputline текст выравнивается по правому краю
 		fTextAlignCenter = fTextAlignLeft|fTextAlignRight, // @v12.5.3 for inputline текст выравнивается по центру
 		fBitmap          = 0x0800, // @v12.7.7 SS_BITMAP
+		fLbMultiSel      = 0x1000, // @v12.8.6 for listbox LBS_EXTENDEDSEL
 	};
 
 	static int  GetTextList(StrAssocArray & rList);
@@ -4819,15 +4837,29 @@ public:
 		stLBIsLinkedUISrchTextBlock  = 0x0020,  // Окно поиска будет прилинковано непосредственно к списку. При уничтожении фокус будет попадать на список.
 		stOmitSearchByFirstChar      = 0x0040,  // Не обрабатывать ввод символа как сигнал к поиску
 	};
+
+	enum {
+		spcfTreeList         = 0x0001, // @v12.8.6 Древовидный список
+		spcfMultisel         = 0x0002, // @v12.8.6 Список допускает множественный выбор
+	};
 	
 	static bool IsValidS(const SmartListBox * pThis) { return (pThis && pThis->P_Def); }
-	SmartListBox(const TRect & rRect, ListBoxDef * pDef, bool isTree);
-	SmartListBox(const TRect & rRect, ListBoxDef * pDef, const char * pColumnsDeclaration);
+	// @v12.8.6 SmartListBox(const TRect & rRect, ListBoxDef * pDef, bool isTree);
+	// @v12.8.6 SmartListBox(const TRect & rRect, ListBoxDef * pDef, const char * pColumnsDeclaration);
+	SmartListBox(const TRect & rRect, ListBoxDef * pDef, uint spcFlags, const char * pColumnsDeclaration); // @v12.8.6 
 	~SmartListBox();
+	uint   GetSpcFlags() const { return SpcFlags; } // @v12.8.6
 	void   FASTCALL setDef(ListBoxDef * pDef);
 	bool   Search_(const void * pattern, CompFunc fcmp, int srchMode);
+	//
+	// Descr: Ищет в списке идентификатор id и, если находит, то перемещает текущую позицию на него.
+	// Returns:
+	//   true - идентификатор найден, позиция перемещена
+	//   false - идентификатор не найден
+	//
+	bool   SearchID(long id); // @v12.8.6
 	int    FASTCALL getCurID(long * pId);
-	int    FASTCALL getCurID(int * pId) { return getCurID(reinterpret_cast<long *>(pId)); } // @v11.7.10
+	int    FASTCALL getCurID(int * pId) { return getCurID(reinterpret_cast<long *>(pId)); }
 	int    FASTCALL getCurData(void * pData);
 	int    FASTCALL getCurString(SString & rBuf);
 	uint   GetSelectionList(LongArray * pList);
@@ -4939,6 +4971,7 @@ private:
 		long   Ident;    // Идентификатор столбца. Уникальность не проверяется.
 	};
 	long   State;
+	uint   SpcFlags;    // spcfXXX // @v12.8.6 
 	long   Range;
 	long   Top;
 	long   ItemHeight_; // @v12.2.4 Height-->ItemHeight
@@ -5009,7 +5042,6 @@ protected:
 	void   prepareForSearching(int firstLetter);
 	ListBoxDef * P_Def;
 	ListWindowSmartListBox * P_Lb; // box;
-	TFloatButton * P_HintButton; // @v12.8.3
 	int    PrepareSearchLetter;
 	uint   TbId;
 };

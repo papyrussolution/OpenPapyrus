@@ -682,6 +682,7 @@ enum PredefinedImpExpFormat { // @persistent
 // 
 struct PPBTE_Q { // @v12.8.5
 	PPBTE_Q();
+	PPBTE_Q(PPID goodsID, double qtty = 0.0);
 	PPID   GoodsID;
 	double Qtty;
 };
@@ -690,6 +691,8 @@ struct PPBTE_Q { // @v12.8.5
 // 
 struct PPBTE_QP : public PPBTE_Q { // @v12.8.5
 	PPBTE_QP();
+	PPBTE_QP(PPID goodsID, double qtty = 0.0, double price = 0.0);
+	double GetAmount() const { return (Qtty * Price); }
 	double Price;
 };
 //
@@ -25219,9 +25222,9 @@ private:
 #define GTCHZNPT_GROCERY            UED::GetRawValue32(UED_RUCHZNPRODTYPE_GROCERY)/*24*/    // @v12.7.0 Бакалея
 #define GTCHZNPT_CANNEDFOOD         UED::GetRawValue32(UED_RUCHZNPRODTYPE_CANNEDFOOD)/*25*/ // @v12.7.0 Консервированные продукты питания //
 #define GTCHZNPT_TOYS               UED::GetRawValue32(UED_RUCHZNPRODTYPE_TOYS)/*26*/       // @v12.7.0 Детские игрушки  
-#define GTCHZNPT_EDEVICES           UED::GetRawValue32(UED_RUCHZNPRODTYPE_EDEVICES)         // @v12.8.5 Электронные устройства
-#define GTCHZNPT_EDEVICES_NBSPH     UED::GetRawValue32(UED_RUCHZNPRODTYPE_EDEVICES_NBSPH)   // @v12.8.5 Электронные устройства (ноутбуки и смартфоны) 
-#define GTCHZNPT_EDEVICES_NICO      UED::GetRawValue32(UED_RUCHZNPRODTYPE_EDEVICES_NICO)    // @v12.8.5 Электронные устройства доставки никотина
+#define GTCHZNPT_EDEVICES           UED::GetRawValue32(UED_RUCHZNPRODTYPE_EDEVICES)/*27*/   // @v12.8.5 Электронные устройства
+#define GTCHZNPT_EDEVICES_NBSPH     UED::GetRawValue32(UED_RUCHZNPRODTYPE_EDEVICES_NBSPH)/*28*/ // @v12.8.5 Электронные устройства (ноутбуки и смартфоны) 
+#define GTCHZNPT_EDEVICES_NICO      UED::GetRawValue32(UED_RUCHZNPRODTYPE_EDEVICES_NICO)/*29*/  // @v12.8.5 Электронные устройства доставки никотина
 
 struct PPGoodsType2 {      // @persistent @store(Reference2Tbl+)
 	PPGoodsType2();
@@ -30854,11 +30857,11 @@ struct RetailGoodsInfo { // @transient
 		fDisabledExtQuot = 0x0002, // Котировка
 		//
 		fNoDiscount      = 0x0004, // OUT (устанавливается в результате вычислений) - на товар не распространяется скидка
-		fEgais           = 0x0008, // @v11.5.0 Товар является алкогольным, попадающим под маркировку егаис
-		fDontShowRest    = 0x0010  // @11.6.4 Специальный флаг, используемые при экспорте данных для индикации того, что блокировать 
+		fEgais           = 0x0008, // Товар является алкогольным, попадающим под маркировку егаис
+		fDontShowRest    = 0x0010  // Специальный флаг, используемые при экспорте данных для индикации того, что блокировать 
 			// отображение остатков для товарной позиции
 	};
-	PPID   ID;             // ->Goods.ID
+	PPID   GoodsID;        // ->Goods.ID // @v12.8.6 ID-->GoodsID
 	PPID   UnitID;         // @12.6.1 ->Ref(PPOBJ_UNIT).ID
 	PPID   GoodsTypeID;    // @12.6.1 ->Ref(PPOBJ_GOODSTYPE).ID
 	char   Name[128];      // =Goods(ID).Name
@@ -48097,12 +48100,14 @@ public:
 	int    InitIteration();
 	int    FASTCALL NextIteration(ArticleViewItem *);
 private:
+	static  int   CellStyleFunc(const void * pData, long col, int paintAction, BrowserWindow::CellStyle * pStyle, void * extraPtr);
 	virtual int   ProcessCommand(uint ppvCmd, const void * pHdr, PPViewBrowser * pBrw);
 	virtual void * GetEditExtraParam();
 	virtual DBQuery * CreateBrowserQuery(uint * pBrwId, SString * pSubTitle);
 	virtual void  PreprocessBrowser(PPViewBrowser * pBrw);
 	virtual int   OnExecBrowser(PPViewBrowser * pBrw);
 	virtual int   Print(const void *);
+	int    CellStyleFunc_(const void * pData, long col, int paintAction, BrowserWindow::CellStyle * pStyle, PPViewBrowser * pBrw);
 	int    UpdateTempTable(PPID arID);
 	int    EditLinkObject(PPID arID);
 	int    InitDebtLim(TempArAgtTbl::Rec * pRec, const PPClientAgreement * pCliAgt);
@@ -56289,12 +56294,13 @@ protected:
 	PPObject * ppobj;
 };
 
-struct ListToListUIData {
-	ListToListUIData();
+struct ListToListParamBase {
+	ListToListParamBase();
 	enum {
 		fCanInsertNewItem = 0x0001,
 		fIsTreeList       = 0x0002,
 		fUtf8             = 0x0004, // @v12.7.0 Текст в списках в кодировке utf8
+		fMultiselList     = 0x0008, // @v12.8.6 @construction Применять списки со множественным выбором
 	};
 	uint   LeftCtlId;
 	uint   RightCtlId;
@@ -56305,7 +56311,7 @@ struct ListToListUIData {
 
 class Lst2LstDialogUI : public TDialog {
 public:
-	Lst2LstDialogUI(uint rezID, ListToListUIData *);
+	Lst2LstDialogUI(uint rezID, ListToListParamBase *);
 protected:
 	DECL_HANDLE_EVENT;
 	virtual int  addItem();
@@ -56324,19 +56330,21 @@ private:
 		b_bw = 2
 	};
 	int    setup();
-	ListToListUIData Data;
+	ListToListParamBase Data;
 };
 
-struct ListToListAryData : public ListToListUIData {
-	ListToListAryData(uint rezID = 0, SArray * pLList = 0, SArray * pRList = 0);
+struct ListToListArrayParam : public ListToListParamBase {
+	ListToListArrayParam(uint rezID = 0, SArray * pLList = 0, SArray * pRList = 0);
 	uint   RezID;
 	SArray * P_LList;
 	SArray * P_RList;
 };
-
-class Lst2LstAryDialog : public Lst2LstDialogUI {
+//
+//
+//
+class Lst2LstAryDialog : public Lst2LstDialogUI { // Используется как база для SelectLogsDialog и SplitSuspCheckDialog: @todo элиминировать!
 public:
-	Lst2LstAryDialog(uint rezID, ListToListUIData * pData, SArray * pLeft, SArray * pRight);
+	Lst2LstAryDialog(uint rezID, ListToListParamBase * pData, SArray * pLeft, SArray * pRight);
 	int    getDTS(SArray * /*LstItem array*/);
 protected:
 	int    setupLeftList();
@@ -56353,9 +56361,9 @@ private:
 	SArray * P_Left;
 };
 
-struct ListToListData : public ListToListUIData {
-	ListToListData(PPID objType, void * extraPtr, PPIDArray * pList);
-	ListToListData(const StrAssocArray * pSrcList, PPID objType, PPIDArray * pList);
+struct ListToListParam : public ListToListParamBase {
+	ListToListParam(PPID objType, void * extraPtr, PPIDArray * pList);
+	ListToListParam(const StrAssocArray * pSrcList, PPID objType, PPIDArray * pList);
 
 	PPID   ObjType;
 	void * ExtraPtr;
@@ -56365,7 +56373,7 @@ struct ListToListData : public ListToListUIData {
 
 class Lst2LstObjDialog : public Lst2LstDialogUI {
 public:
-	Lst2LstObjDialog(uint rezID, ListToListData *);
+	Lst2LstObjDialog(uint rezID, ListToListParam *);
 	~Lst2LstObjDialog();
 	int    getDTS(PPIDArray *);
 protected:
@@ -56385,7 +56393,7 @@ protected:
 	virtual int addAll();
 	virtual int removeAll();
 
-	ListToListData Data;
+	ListToListParam Data;
 	PPObject * P_Object;
 };
 //
@@ -58233,8 +58241,9 @@ public:
 	static SString & FASTCALL RemoveSpcCharsFromCode(SString & rCode);
 	static constexpr bool IsTypeSuitableForSurrogateMarking(int chznProductType)
 	{
-		return oneof7(chznProductType, GTCHZNPT_MILK, GTCHZNPT_WATER, GTCHZNPT_SOFTDRINKS, 
-			GTCHZNPT_VEGETABLEOIL, GTCHZNPT_PETFOOD, GTCHZNPT_GROCERY, GTCHZNPT_CANNEDFOOD); // @v12.7.9 GTCHZNPT_GROCERY, GTCHZNPT_CANNEDFOOD		
+		return oneof8(chznProductType, GTCHZNPT_MILK, GTCHZNPT_WATER, GTCHZNPT_SOFTDRINKS, 
+			GTCHZNPT_VEGETABLEOIL, GTCHZNPT_PETFOOD, GTCHZNPT_GROCERY, GTCHZNPT_CANNEDFOOD,
+			GTCHZNPT_CHEMISTRY); // @v12.7.9 GTCHZNPT_GROCERY, GTCHZNPT_CANNEDFOOD // @v12.8.6 GTCHZNPT_CHEMISTRY
 	}
 	//
 	// Descr: Режимы трансформации кодов марок чзн
@@ -58732,6 +58741,7 @@ public:
 	int    GetInfo(const char * pCode, PPChZnPrcssr::CodeInfoCollection & rResult); // @v12.6.9
 	int    PutOps(PPChZnPrcssr::CodeOpsCollection & rSet, int use_ta); // @v12.7.3
 	int    GetOps(const char * pCode, PPChZnPrcssr::CodeOpsCollection & rResult); // @v12.7.3
+	int    Export(const char * pOutFilePath); // @v12.8.6
 };
 //
 // Панель чеков
@@ -63662,6 +63672,13 @@ public:
 	static BaseExecutionResult * Helper_ClientExecution_Task(SIntHandle hPipe, BaseExecutionBlock & rEB); // private
 
 	class CuttingStock2D {
+	//
+	// Статья по базовым методам упаковки: https://habr.com/ru/articles/136225/
+	// кратко:
+	//   Next Fit Decreasing High (NFDH)
+	//   First Fit Decreasing High (FFDH)
+	//   Best Fit Decreasing High (BFDH)
+	//
 	public:
 		enum {
 			objvUndef     = 0, // не определено (на усмотрение модуля)
@@ -63670,8 +63687,8 @@ public:
 			objvMinCost   = 3, // минимизация стоимости			
 		};
 		enum {
-			cuttingdirX = 1, // разрезы размечаются по оси X (то есть каждый разрез перпендикулярен X и идет вдоль Y)
-			cuttingdirY = 2, // разрезы размечаются по оси Y (то есть каждый разрез перпендикулярен Y и идет вдоль X)
+			cuttingdirX = 0, // разрезы размечаются по оси X (то есть каждый разрез перпендикулярен X и идет вдоль Y)
+			cuttingdirY = 1, // разрезы размечаются по оси Y (то есть каждый разрез перпендикулярен Y и идет вдоль X)
 		};
 		struct Config {
 			Config();
@@ -63679,13 +63696,13 @@ public:
 
 			enum {
 				fGuillotineCut    = 0x0001, // Гильотинный рез: каждый разрез проходит через весь лист/полосу
-				fTexturedMaterial = 0x0002, // Материал с текстурой: запрещает поворот деталей на 90°
+				// (более не актуально, поскольку для каждой детали отдельно вводится признак возможности поворота) fTexturedMaterial = 0x0002, // Материал с текстурой: запрещает поворот деталей на 90°
 				fAllowPartial     = 0x0004, // Допускать ли частичное выполнение заказа
 			};
 			uint   Flags;
 			uint   GuillotineLevels; // Уровень гильотинности (2 = двухуровневый, 3 = трёхуровневый, 0 = неограничен)
 			uint   KerfWidth;        // Ширина реза (пропил), мм
-			uint   Spacing;          // Зазор между деталями (spacing)
+			// (видимо, не будем применять: припуски - в размерах заготовок) uint   Spacing;   // Дополнительный (плюс к KerfWidth) зазор между деталями
 			uint   MinUsefulWaste;   // Минимальный размер отхода, который считается полезным обрезком
 			int    Objv;             // objvXXX целевая функция оптимизации
 		};
@@ -63747,6 +63764,7 @@ public:
 			Result & Z();
 			virtual int SerializeV(int dir, SBuffer & rBuf, SSerializeContext * pSCtx);
 			double GetTotalUtilization() const;
+
 			void   ToStr_Debug(SString & rBuf) const;
 			int    TotalSheetsUsed;
 			int    TotalPiecesPlaced;
@@ -63768,6 +63786,7 @@ public:
 			bool   GetSheetSize(uint64 sheetId, SPoint2I & rS) const;
 			bool   GetItemSizeListInDirection(int dir/*cuttingdirX||cuttingdirY*/, LongArray & rList) const;
 			bool   GetSheetSizeListInDirection(int dir/*cuttingdirX||cuttingdirY*/, LongArray & rList) const;
+			uint   EstimateUpperBoundSheetCount(const SPoint2I & rSheetSize) const; // @v12.8.6
 
 			Config TaskCfg;
 			TSVector <RawSheet> SheetList;
@@ -65732,7 +65751,7 @@ int    ViewQCertDialog(PPID);
 int    ExecCSPanel(const CashNodePaneFilt *);
 int    SelectCSession(PPID cashNodeID, PPID extCashNodeID, CSessInfo * pInfo);
 int    AsyncCashnPrepDialog(AsyncPosPrepParam * pParam);
-int    FASTCALL ListToListDialog(ListToListData *);
+int    FASTCALL ListToListDialog(ListToListParam *);
 int    UISettingsDialog();
 int    GoodsFilterDialog(GoodsFilt *);
 int    GoodsFilterAdvDialog(GoodsFilt *, int disableLocSel);

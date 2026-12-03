@@ -335,6 +335,27 @@ SJson * TWindow::StorableUserParams::ToJsonObj() const
 //
 //
 //
+TWindow::RedrawLocker::RedrawLocker(void * handle, bool condition)
+{
+	if(handle && condition) {
+		HWND h_wnd = reinterpret_cast<HWND>(handle);
+		if(::IsWindow(h_wnd)) {
+			::SendMessageW(h_wnd, WM_SETREDRAW, FALSE, 0);
+			Handle = handle;
+		}
+	}
+}
+
+TWindow::RedrawLocker::~RedrawLocker()
+{
+	if(Handle) {
+		HWND h_wnd = reinterpret_cast<HWND>(Handle);
+		::SendMessageW(h_wnd, WM_SETREDRAW, TRUE, 0);
+		::InvalidateRect(h_wnd, nullptr, TRUE);
+		::UpdateWindow(h_wnd);
+	}
+}
+
 /*static*/int TWindow::IsMDIClientWindow(HWND h)
 {
 	SString cls_name;

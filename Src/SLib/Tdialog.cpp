@@ -335,7 +335,7 @@ TDialog::BuildEmptyWindowParam::BuildEmptyWindowParam() : FontSize(0), HwParent(
 						pRez->getString(columns_buf, 0);
 						{
 							const bool is_tree_list = columns_buf.IsEqiAscii("TREELISTVIEW");
-							SmartListBox * p_lb = is_tree_list ? new SmartListBox(r, 0, is_tree_list) : new SmartListBox(r, 0, columns_buf);
+							SmartListBox * p_lb = is_tree_list ? new SmartListBox(r, 0, SmartListBox::spcfTreeList, 0) : new SmartListBox(r, 0, 0, columns_buf);
 							dlg->InsertCtl(p_lb, id, (flags & ldfDL600_Cvt) ? symb.cptr() : 0);
 						}
 					}

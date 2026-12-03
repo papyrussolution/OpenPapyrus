@@ -869,7 +869,7 @@ void SlSession::Init(const char * pAppName, HINSTANCE hInst)
 	}
 	*/
 	AppUuid.Z(); // @v12.3.10
-	H_Inst = NZOR(hInst, GetModuleHandle(0));
+	H_Inst = NZOR(hInst, ::GetModuleHandleW(0));
 	SSystem::SGetModuleFileName(H_Inst, ExePath);
 	SetAppName(pAppName); // @v12.3.10 
 	/* @v12.3.10 

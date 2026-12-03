@@ -5034,7 +5034,7 @@ int PrcssrTsStrategyAnalyze::EditParam(PPBaseFilt * pBaseFilt)
 				getCtrlData(CTLSEL_TSSA_TS, &id);
 				if(id)
 					list.addUnique(id);
-				ListToListData data(PPOBJ_TIMESERIES, 0, &list);
+				ListToListParam data(PPOBJ_TIMESERIES, 0, &list);
 				data.TitleStrID = PPTXT_SELTIMSERLIST;
 				if(ListToListDialog(&data) > 0) {
 					Data.TsList.Set(&list);
@@ -8487,7 +8487,7 @@ int EditTimeSeriesTestParam(TimeSeriesTestParam * pData)
 				getCtrlData(CTLSEL_TIMSERTEST_TS, &id);
 				if(id)
 					list.addUnique(id);
-				ListToListData data(PPOBJ_TIMESERIES, 0, &list);
+				ListToListParam data(PPOBJ_TIMESERIES, 0, &list);
 				data.TitleStrID = PPTXT_SELTIMSERLIST;
 				if(ListToListDialog(&data) > 0) {
 					Data.TsList.Set(&list);

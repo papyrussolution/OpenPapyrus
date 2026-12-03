@@ -420,7 +420,7 @@ static int EditArList(TDialog * pDlg, uint ctlID, PPID accSheetID, ObjIdListFilt
 		ArticleFilt ar_filt;
 		ar_filt.AccSheetID = accSheetID;
 		ar_filt.Ft_Closed = -1;
-		ListToListData lst(PPOBJ_ARTICLE, &ar_filt, &ary);
+		ListToListParam lst(PPOBJ_ARTICLE, &ar_filt, &ary);
 		lst.TitleStrID = 0; // PPTXT_XXX;
 		if(ListToListDialog(&lst) > 0) {
 			pArList->Set(ary.getCount() ? &ary : 0);

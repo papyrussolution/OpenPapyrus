@@ -3392,8 +3392,8 @@ int TouchScreenDlg::SelGdsFont()
 
 int TouchScreenDlg::SelGrpList()
 {
-	ListToListData ll_data(PPOBJ_GOODSGROUP, 0, &Data.GrpIDList);
-	ll_data.Flags |= ListToListData::fIsTreeList;
+	ListToListParam ll_data(PPOBJ_GOODSGROUP, 0, &Data.GrpIDList);
+	ll_data.Flags |= ListToListParam::fIsTreeList;
 	ll_data.TitleStrID = PPTXT_SELGOODSGRPS;
 	return ListToListDialog(&ll_data) ? 1 : PPErrorZ();
 }

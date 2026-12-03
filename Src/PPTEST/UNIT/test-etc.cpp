@@ -2808,3 +2808,353 @@ SLTEST_R(CCheck_DiscountDistribution) // @v12.8.1 @construction
 	//delete p_js_out02;
 	return CurrentStatus;
 }
+
+SLTEST_R(CuttingStock2D_EstimateUpperBound)
+{
+	bool   debug_mark = false;
+	SString temp_buf;
+
+	typedef PPOptiModule::CuttingStock2D CS2D;
+
+	auto setup_eb = [](CS2D::ExecutionBlock & rEb, uint kerfWidth) -> void
+	{
+		rEb.SheetList.clear();
+		rEb.BomList.clear();
+		CS2D::Config cfg;
+		cfg.KerfWidth = kerfWidth;
+		rEb.SetConfig(cfg);
+	};
+	auto add_item = [](CS2D::ExecutionBlock & rEb, ued_t id, int w, int h, uint qtty, uint flags) -> bool
+	{
+		CS2D::BomItem item;
+		item.UedID = id;
+		item.Size = SPoint2I(w, h);
+		item.Qtty = qtty;
+		item.Flags = flags;
+		item.Cost = 1.0;
+		return rEb.AddBomItem(item);
+	};
+
+	//
+	// ===== Блок 1. Граничные и вырожденные ситуации =====
+	//
+	{
+		CS2D::ExecutionBlock eb;
+		setup_eb(eb, 0);
+
+		// 1.1 Пустой список деталей (BOM)
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 0u);
+
+		// 1.2 Некорректные габариты листа (нулевые или отрицательные) на непустом BOM
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 100, 100, 5, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(0, 1000)), 0u);
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 0)), 0u);
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(0, 0)), 0u);
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(-500, 1000)), 0u);
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, -500)), 0u);
+
+		// 1.3 Элементы BOM с нулевым количеством (Qtty == 0)
+		setup_eb(eb, 0);
+		{
+			CS2D::BomItem zero_item;
+			zero_item.UedID = UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1));
+			zero_item.Size = SPoint2I(200, 200);
+			zero_item.Qtty = 0;
+			eb.BomList.insert(&zero_item);
+		}
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 0u);
+
+		// 1.4 Негабаритные детали (превышают размер листа в любой допустимой ориентации)
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 1001, 500,  2, 0)); // Не проходит по X, вращение запрещено
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 2)), 500,  1001, 2, 0)); // Не проходит по Y, вращение запрещено
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 3)), 1200, 1100, 1, CS2D::BomItem::fCanRotate90)); // Больше листа по обеим осям
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 0u);
+
+		// 1.5 Смесь негабаритных деталей с валидной: негабарит игнорируется, валидная деталь упаковывается
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 4)), 500, 500, 1, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 1u);
+	}
+
+	//
+	// ===== Блок 2. Базовая укладка без пропила (KerfWidth == 0) =====
+	//
+	{
+		CS2D::ExecutionBlock eb;
+
+		// 2.1 Деталь в точности равна размеру листа
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 1000, 1000, 1, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 1u);
+
+		// 2.2 Точная сетка 2x2: 4 детали 500x500 укладываются в 1 лист 1000x1000
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 500, 500, 4, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 1u);
+
+		// 2.3 Вытеснение на 2-й лист при превышении на 1 деталь (5 деталей 500x500)
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 500, 500, 5, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 2u);
+
+		// 2.4 Укладка узких полос в одну полку (10 шт 100x1000 в лист 1000x1000)
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 100, 1000, 10, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 1u);
+	}
+
+	//
+	// ===== Блок 3. Логика вращения деталей (fCanRotate90) =====
+	//
+	{
+		CS2D::ExecutionBlock eb;
+
+		// 3.1 Деталь 400x800 на листе 1000x500: без поворота не входит, с поворотом входит (как 800x400)
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 400, 800, 1, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 500)), 0u);
+
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 400, 800, 1, CS2D::BomItem::fCanRotate90));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 500)), 1u);
+
+		// 3.2 Эвристика минимизации высоты полки при допустимости обеих ориентаций (fit_normal && fit_rotated):
+		// Лист 1000x1000. Деталь 200x800 (fCanRotate90) разворачивается в 800x200 (y <= x),
+		// благодаря чему 5 таких деталей образуют 5 полок высотой 200 на одном листе.
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 200, 800, 5, CS2D::BomItem::fCanRotate90));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 1u);
+
+		// 3.3 Обратный случай: деталь входит ТОЛЬКО в повернутом виде (!fit_normal && fit_rotated),
+		// при этом после поворота её высота больше ширины (например, деталь 900x400 на листе 500x1000 -> станет 400x900)
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 900, 400, 1, CS2D::BomItem::fCanRotate90));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(500, 1000)), 1u);
+	}
+
+	//
+	// ===== Блок 4. Учет ширины реза (KerfWidth) =====
+	//
+	{
+		CS2D::ExecutionBlock eb;
+
+		// 4.1 Вытеснение со текущей полки по горизонтали из-за пропила:
+		// Лист 1000x1000, Kerf = 4. Две детали 500x200.
+		// Первая деталь берет 500 по X (остаток 500). Вторая требует 500 + 4 = 504 > 500 -> уходит на 2-ю полку.
+		// По высоте обе полки (200 + 4 + 200 = 404 <= 1000) помещаются на 1 лист.
+		setup_eb(eb, 4);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 500, 200, 2, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 1u);
+
+		// 4.2 Вытеснение на новый лист по вертикали из-за пропила между полками:
+		// Лист 1000x1000, Kerf = 4. Две детали 1000x500.
+		// Полка 1 берет 500 по Y (остаток 500). Полка 2 требует 500 + 4 = 504 > 500 -> открывается 2-й лист.
+		setup_eb(eb, 4);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 1000, 500, 2, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 2u);
+
+		// 4.3 Точный расчет с учетом пропила вплотную к границам листа:
+		// Лист 1000x1000, Kerf = 10. Деталь 320x320.
+		// По X: 320 + (10 + 320) + (10 + 320) = 980 <= 1000 (3 шт на полку).
+		// По Y: 320 + (10 + 320) + (10 + 320) = 980 <= 1000 (3 полки на лист).
+		// 9 деталей обязаны войти в 1 лист, 10-я деталь требует 2-й лист.
+		setup_eb(eb, 10);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 320, 320, 9, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 1u);
+
+		setup_eb(eb, 10);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 320, 320, 10, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 2u);
+	}
+
+	//
+	// ===== Блок 5. Специфика эвристики FFDH (сортировка, дозагрузка полок и листов) =====
+	//
+	{
+		CS2D::ExecutionBlock eb;
+
+		// 5.1 Дозагрузка существующей полки более низкими деталями и независимость от порядка ввода:
+		// Лист 1000x1000, Kerf = 0.
+		// Подаем в порядке возрастания высоты:
+		//  - 500x300 (подселится на полку высотой 600 справа от 500x600)
+		//  - 1000x400 (встанет на 2-ю полку высотой 400)
+		//  - 500x600 (откроет 1-ю полку высотой 600)
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 500,  300, 1, 0));
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 2)), 1000, 400, 1, 0));
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 3)), 500,  600, 1, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 1u);
+
+		// 5.2 Принцип First-Fit между несколькими открытыми листами:
+		// Две детали 1000x800 открывают 2 листа, оставляя на каждом по 200 мм остатка высоты.
+		// Две детали 1000x200 должны разместиться в остатках 1-го и 2-го листов без открытия 3-го листа.
+		setup_eb(eb, 0);
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 1000, 800, 2, 0));
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 2)), 1000, 200, 2, 0));
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(1000, 1000)), 2u);
+	}
+
+	//
+	// ===== Блок 6. Реалистичный производственный сценарий (раскрой ЛДСП 2800x2070, Kerf = 4 мм) =====
+	//
+	{
+		CS2D::ExecutionBlock eb;
+		setup_eb(eb, 4);
+
+		// Спецификация корпусного изделия:
+		// 1) Боковины: 2000 x 600 (2 шт, вращение разрешено)
+		// 2) Крышка/Дно: 1200 x 600 (2 шт, вращение разрешено)
+		// 3) Полки: 1160 x 580 (4 шт, вращение разрешено)
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 1)), 2000, 600, 2, CS2D::BomItem::fCanRotate90));
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 2)), 1200, 600, 2, CS2D::BomItem::fCanRotate90));
+		SLCHECK_NZ(add_item(eb, UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, 3)), 1160, 580, 4, CS2D::BomItem::fCanRotate90));
+
+		// Трассировка FFDH на листе 2800x2070:
+		// Лист 1:
+		//   Полка 1 (H=600): [2000x600], остаток ширины 800 (1200+4 не входит). Остаток высоты листа = 1470.
+		//   Полка 2 (H=600, с резом 604): [2000x600], остаток ширины 800. Остаток высоты листа = 866.
+		//   Полка 3 (H=600, с резом 604): [1200x600] + [1200x600] (ширина 1200+4+1200 = 2404 <= 2800). Остаток высоты = 262.
+		// Лист 2:
+		//   Полка 1 (H=580): [1160x580] + [1160x580] (ширина 2324 <= 2800). Остаток высоты = 1490.
+		//   Полка 2 (H=580, с резом 584): [1160x580] + [1160x580]. Остаток высоты = 906.
+		// Итого: строго 2 листа.
+		SLCHECK_EQ(eb.EstimateUpperBoundSheetCount(SPoint2I(2800, 2070)), 2u);
+	}
+
+	//
+	// ===== Блок 7. Интенсивный стресс-тест / Монте-Карло (проверка инвариантов) =====
+	//
+	{
+		uint64 rng_state = 0x853C49E6748FEA9BULL;
+		auto next_rand = [&rng_state]() -> uint64
+		{
+			rng_state = rng_state * 6364136223846793005ULL + 1442695040888963407ULL;
+			return (rng_state >> 16);
+		};
+		auto rand_range = [&next_rand](uint64 lo, uint64 hi) -> uint64
+		{
+			return (hi > lo) ? (lo + (next_rand() % (hi - lo + 1))) : lo;
+		};
+
+		const uint stress_iter_count = 500;
+		uint   invariant_fails = 0;
+		double sum_utilization = 0.0;
+		double min_utilization = SMathConst::Max;
+		double max_over_area_bound_ratio = 0.0;
+		uint   valid_cases_count = 0;
+
+		for(uint iter = 0; iter < stress_iter_count; iter++) {
+			const int  sheet_w = static_cast<int>(rand_range(800, 3200));
+			const int  sheet_h = static_cast<int>(rand_range(600, 2200));
+			const uint kerf    = static_cast<uint>(rand_range(0, 15));
+			const SPoint2I sheet_sz(sheet_w, sheet_h);
+			const uint64 sheet_area = static_cast<uint64>(sheet_w) * static_cast<uint64>(sheet_h);
+
+			CS2D::ExecutionBlock eb_main;
+			CS2D::ExecutionBlock eb_reversed;  // Те же позиции в обратном порядке
+			CS2D::ExecutionBlock eb_unit_qtty; // Те же позиции, разбитые по Qtty = 1
+			setup_eb(eb_main, kerf);
+			setup_eb(eb_reversed, kerf);
+			setup_eb(eb_unit_qtty, kerf);
+
+			const uint item_types_count = static_cast<uint>(rand_range(1, 25));
+			TSVector <CS2D::BomItem> raw_items;
+
+			uint   total_valid_pieces = 0;
+			uint64 total_valid_area   = 0;
+			uint   last_sheet_id = 0;
+
+			for(uint i = 0; i < item_types_count; i++) {
+				CS2D::BomItem item;
+				item.UedID = UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, i + 1));
+				// 10% шанс сгенерировать заведомо негабаритную деталь
+				if(rand_range(0, 99) < 10) {
+					item.Size = SPoint2I(sheet_w + static_cast<int>(rand_range(1, 500)), sheet_h + static_cast<int>(rand_range(1, 500)));
+				}
+				else {
+					item.Size = SPoint2I(static_cast<int>(rand_range(50, sheet_w)), static_cast<int>(rand_range(50, sheet_h)));
+				}
+				item.Qtty  = static_cast<uint>(rand_range(1, 12)); // @fix rand_range(0, 12)-->rand_range(1, 12)
+				item.Flags = (rand_range(0, 1) != 0) ? CS2D::BomItem::fCanRotate90 : 0;
+				item.Cost  = 1.0;
+
+				raw_items.insert(&item);
+				SLCHECK_NZ(eb_main.AddBomItem(item));
+				for(uint q = 0; q < item.Qtty; q++) {
+					CS2D::BomItem u_item = item;
+					u_item.UedID = UED::SetRaw_Oid(SObjID(PPOBJ_GOODS, ++last_sheet_id));
+					u_item.Qtty  = 1;
+					SLCHECK_NZ(eb_unit_qtty.AddBomItem(u_item));
+				}
+				if(item.Qtty > 0) {
+					const bool can_rot = LOGIC(item.Flags & CS2D::BomItem::fCanRotate90);
+					const bool fit_n = (item.Size.x <= sheet_w && item.Size.y <= sheet_h);
+					const bool fit_r = (can_rot && item.Size.x <= sheet_h && item.Size.y <= sheet_w);
+					if(fit_n || fit_r) {
+						total_valid_pieces += item.Qtty;
+						total_valid_area += static_cast<uint64>(item.Size.x) * static_cast<uint64>(item.Size.y) * item.Qtty;
+					}
+				}
+			}
+
+			// Заполняем eb_reversed в обратном порядке
+			for(int i = static_cast<int>(raw_items.getCount()) - 1; i >= 0; i--) {
+				SLCHECK_NZ(eb_reversed.AddBomItem(raw_items.at(static_cast<uint>(i))));
+			}
+
+			const uint sheets_main = eb_main.EstimateUpperBoundSheetCount(sheet_sz);
+			const uint sheets_rev  = eb_reversed.EstimateUpperBoundSheetCount(sheet_sz);
+			const uint sheets_unit = eb_unit_qtty.EstimateUpperBoundSheetCount(sheet_sz);
+
+			// Инвариант 1: Независимость результата от порядка следования позиций в BOM
+			if(sheets_main != sheets_rev)
+				invariant_fails++;
+			SLCHECK_EQ(sheets_main, sheets_rev);
+
+			// Инвариант 2: Эквивалентность групповой записи (Qtty = N) и N единичных записей (Qtty = 1)
+			if(sheets_main != sheets_unit)
+				invariant_fails++;
+			SLCHECK_EQ(sheets_main, sheets_unit);
+
+			if(total_valid_pieces == 0) {
+				if(sheets_main != 0)
+					invariant_fails++;
+				SLCHECK_EQ(sheets_main, 0u);
+			}
+			else {
+				// Инвариант 3: Нижняя граница по суммарной площади деталей (детали не могут перекрываться)
+				const uint min_area_sheets = static_cast<uint>((total_valid_area + sheet_area - 1) / sheet_area);
+				if(sheets_main < min_area_sheets)
+					invariant_fails++;
+				SLCHECK_NZ(sheets_main >= min_area_sheets);
+
+				// Инвариант 4: Верхняя тривиальная граница (не более 1 листа на каждую валидную деталь)
+				if(sheets_main > total_valid_pieces)
+					invariant_fails++;
+				SLCHECK_LE(sheets_main, total_valid_pieces);
+				if(sheets_main > 0) {
+					valid_cases_count++;
+					const double util = static_cast<double>(total_valid_area) / (static_cast<double>(sheets_main) * static_cast<double>(sheet_area));
+					const double ratio = static_cast<double>(sheets_main) / static_cast<double>(min_area_sheets);
+					sum_utilization += util;
+					SETMIN(min_utilization, util);
+					SETMAX(max_over_area_bound_ratio, ratio);
+				}
+			}
+			if(!CurrentStatus) {
+				debug_mark = true;
+			}
+		}
+		SLCHECK_EQ(invariant_fails, 0u);
+		if(valid_cases_count) {
+			const double avg_util = (sum_utilization / static_cast<double>(valid_cases_count)) * 100.0;
+			temp_buf.Z().Cat("EstimateUpperBoundSheetCount stress").CatDiv(':', 2).
+				CatEq("cases", valid_cases_count).Space().
+				CatEq("avg_util_pct", avg_util, MKSFMTD(0, 2, 0)).Space().
+				CatEq("min_util_pct", min_utilization * 100.0, MKSFMTD(0, 2, 0)).Space().
+				CatEq("max_ratio_vs_area_lb", max_over_area_bound_ratio, MKSFMTD(0, 3, 0));
+			SetInfo(temp_buf);
+		}
+	}
+	return CurrentStatus;
+}

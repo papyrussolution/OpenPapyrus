@@ -4439,8 +4439,8 @@ int ChZnInterface::GetMarkInfo(const InitBlock & rIb, const StringSet & rCodeLis
 				SString _10buf;
 				for(uint ssp = 0; rCodeList.get(&ssp, temp_buf);) {
 					const  int  ipczcr = PPChZnPrcssr::InterpretChZnCodeResult(PPChZnPrcssr::ParseChZnCode(temp_buf, gts, 0));
-					if(ipczcr > 0) {
-						if(ipczcr == PPChZnPrcssr::chznciPallet) {
+					if(ipczcr > 0 || ipczcr == PPChZnPrcssr::chznciSurrogateBatchN) { // @v12.8.6 (|| ipczcr == PPChZnPrcssr::chznciSurrogateBatchN)
+						if(ipczcr == PPChZnPrcssr::chznciPallet || ipczcr == PPChZnPrcssr::chznciSurrogateBatchN) {
 							_ss.add(temp_buf);
 						}
 						else {
@@ -5066,7 +5066,7 @@ uint PPChZnPrcssr::GetMarkSetFromQueryParam(const ChZnInteractiveQueryFilt & rPa
 		rParam.ParamString.Tokenize(" ", ss_local);
 		for(uint ssp = 0; ss_local.get(&ssp, temp_buf);) {
 			const  int  ipczcr = PPChZnPrcssr::InterpretChZnCodeResult(PPChZnPrcssr::ParseChZnCode(temp_buf, gts, 0));
-			if(ipczcr > 0) {
+			if(ipczcr > 0 || ipczcr == chznciSurrogateBatchN) { // @v12.8.6 (|| ipczcr == chznciSurrogateBatchN)
 				rSs.add(temp_buf);
 				code_count++;
 			}
@@ -5387,11 +5387,15 @@ int PPChZnPrcssr::InteractiveQuery(ChZnInteractiveQueryFilt * pParam)
 {
 	int    ok = -1;
 	SString result_buf;
-	if(pParam) {
+	/*if(pParam) {
 		ok = DoQuery(*pParam, result_buf);
 	}
-	else {
+	else*/
+	{
 		ChZnInteractiveQueryFilt _param;
+		if(pParam) {
+			_param = *pParam;
+		}
 		_param.LocID = LConfig.Location;
 		while(EditQueryParam(&_param) > 0) {
 			ok = DoQuery(_param, result_buf);
@@ -8315,6 +8319,9 @@ class PrcssrChZnMarkInfoCollector { // @v12.6.11
 public:
 	struct Param {
 		Param();
+		enum {
+			fExportRefDbList = 0x0001, // @v12.8.6 Экспортировать данные о сохраненных в базе данных марках
+		};
 		uint8  ReserveStart[64]; // @anchor
 		uint   Flags;
 		PPID   GuaID;            // Глобальная учетная запись для доступа к сервису чзн
@@ -8396,11 +8403,14 @@ int	PrcssrChZnMarkInfoCollector::EditParam(Param * pParam)
 			dlg->setGroupData(ctlgroupLoc, &loc_rec);
 		}
 		dlg->setCtrlLong(CTL_PRCRCHZNMCLLTR_LIMSTOREDAYS, pParam->LimitStoreDays);
+		dlg->AddClusterAssoc(CTL_PRCRCHZNMCLLTR_FLAGS, 0, Param::fExportRefDbList); 
+		dlg->SetClusterData(CTL_PRCRCHZNMCLLTR_FLAGS, pParam->Flags);
 		if(ExecView(dlg) == cmOK) {
 			dlg->getCtrlData(CTLSEL_PRCRCHZNMCLLTR_GUA, &pParam->GuaID);
 			dlg->getCtrlData(CTLSEL_PRCRCHZNMCLLTR_OP, &pParam->OpID);
 			GetPeriodInput(dlg, CTL_PRCRCHZNMCLLTR_PERIOD, &pParam->Period);
 			dlg->getCtrlData(CTL_PRCRCHZNMCLLTR_LIMSTOREDAYS, &pParam->LimitStoreDays);
+			dlg->GetClusterData(CTL_PRCRCHZNMCLLTR_FLAGS, &pParam->Flags);
 			if(p_cgrp) {
 				LocationCtrlGroup::Rec loc_rec;
 				dlg->getGroupData(ctlgroupLoc, &loc_rec);
@@ -8435,7 +8445,15 @@ int	PrcssrChZnMarkInfoCollector::Run()
 	St.Z();
 	//THROW(P_LotXcT->GetContainer(pPack->Rec.ID, pPack->XcL));
 	PPWait(1);
-	if(p_bobj && p_bobj->P_LotXcT) {
+	if(P.Flags & Param::fExportRefDbList) { // @v12.8.6
+		SETIFZ(P_EcrT, new ExtCodeRefCore());
+		if(P_EcrT) {
+			SString out_file_path; // @todo (заполнить название файла)
+			PPGetFilePath(PPPATH_OUT, "ExtCodeRef.txt", out_file_path);
+			P_EcrT->Export(out_file_path);
+		}
+	}
+	else if(p_bobj && p_bobj->P_LotXcT) {
 		PPLotExtCodeContainer xcl;
 		PPLotExtCodeContainer::Item2 xcl_item;
 		GtinStruc gts;
@@ -8472,7 +8490,7 @@ int	PrcssrChZnMarkInfoCollector::Run()
 					if(xcl.GetByIdx(i, xcl_item)) {
 						const  bool iemr = PrcssrAlcReport::IsEgaisMark(xcl_item.Num, &egai_mark_buf);
 						const  int  ipczcr = PPChZnPrcssr::InterpretChZnCodeResult(PPChZnPrcssr::ParseChZnCode(xcl_item.Num, gts, 0));
-						if(oneof2(ipczcr, PPChZnPrcssr::chznciPallet, PPChZnPrcssr::chznciReal)) {
+						if(oneof2(ipczcr, PPChZnPrcssr::chznciPallet, PPChZnPrcssr::chznciReal, PPChZnPrcssr::chznciSurrogateBatchN)) {
 							ss_global.add(xcl_item.Num);
 							St.MarkCount++;
 						}

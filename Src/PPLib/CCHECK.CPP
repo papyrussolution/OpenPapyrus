@@ -1820,7 +1820,7 @@ int CCheckPacket::SetTotalDiscount_Debug(uint method/*1||2*/, double dis, long f
 		if(ok) {
 			for(uint i = 0; i < Items_.getCount(); i++) {
 				CCheckLineTbl::Rec & r_ccl = Items_.at(i);
-				const DiscountDistribution::Item * p_dd_item = r_.GetItemByRef(i+1);
+				const DiscountDistribution::Item * p_dd_item = r_.GetItemByRefC(i+1);
 				//assert(p_dd_item);
 				if(p_dd_item) {
 					r_ccl.Dscnt = intmnytodbl(p_dd_item->Discount);

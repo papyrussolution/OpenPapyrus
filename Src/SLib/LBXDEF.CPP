@@ -703,10 +703,12 @@ int StdTreeListBoxDef::GetStringByID(long id, SString & rBuf)
 
 int StdTreeListBoxDef::GoByID(long id)
 {
+	int    ok = 0;
 	uint   pos = 0;
-	if(IsValid() && P_SaList && P_SaList->Search(id, &pos))
-		go(pos);
-	return 1;
+	if(IsValid() && P_SaList && P_SaList->Search(id, &pos)) {
+		ok = go(pos);
+	}
+	return ok;
 }
 
 bool FASTCALL StdTreeListBoxDef::HasChildren(long id) const
@@ -1014,13 +1016,12 @@ int StdTreeListBoxDef2_::GetStringByID(long id, SString & rBuf)
 
 int StdTreeListBoxDef2_::GoByID(long id)
 {
+	int    ok = 0;
 	uint   pos = 0;
 	if(IsValid() && P_SaList && LL.lsearch(id, &pos)) {
-		go(pos);
-		return 1;
+		ok = go(pos);
 	}
-	else
-		return 0;
+	return ok;
 }
 
 bool   FASTCALL StdTreeListBoxDef2_::HasChildren(long id) const { return P_SaList ? P_SaList->HasChildren(id) : false; }

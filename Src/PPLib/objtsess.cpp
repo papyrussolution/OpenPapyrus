@@ -988,11 +988,14 @@ int PPObjTSession::IsProcessorInProcess(PPID prcID, int kind, TSessionTbl::Rec *
 //
 //
 //
-struct DscntEntry { // @flat
+struct DscntEntry : public PPBTE_QP { // @flat // @v12.8.6 PPBTE_QP
+	DscntEntry() : PPBTE_QP(), OprNo(0), Sum(0.0), Dscnt(0.0)
+	{
+	}
 	long   OprNo;
-	PPID   GoodsID;
-	double Qtty;
-	double Price;
+	// @v12.8.6 (PPBTE_QP) PPID   GoodsID;
+	// @v12.8.6 (PPBTE_QP) double Qtty;
+	// @v12.8.6 (PPBTE_QP) double Price;
 	double Sum;
 	double Dscnt;
 };
@@ -1003,7 +1006,10 @@ void PPObjTSession::Helper_SetupDiscount(SVector & rList, int pct, double discou
 	uint   last_index = 0;
 	double min_qtty = SMathConst::Max;
 	double max_price = 0.0;
-	double amount = 0.0, qtty, p, d;
+	double amount = 0.0;
+	double qtty;
+	double p;
+	double d;
 	DscntEntry * p_item;
 	PPIDArray wodis_goods_list;
 	for(i = 0; rList.enumItems(&i, (void **)&p_item);) {
@@ -1055,12 +1061,11 @@ int PPObjTSession::SetupDiscount(PPID sessID, int pct, double discount, int use_
 			{
 				for(SEnum en = P_Tbl->EnumLines(sessID); en.Next(&line_rec) > 0;) {
 					DscntEntry entry;
-					MEMSZERO(entry);
 					entry.OprNo   = line_rec.OprNo;
 					entry.GoodsID = line_rec.GoodsID;
 					entry.Qtty    = fabs(line_rec.Qtty);
 					entry.Price   = fabs(line_rec.Price);
-					entry.Sum     = entry.Qtty * entry.Price;
+					entry.Sum     = entry.GetAmount(); // @? Кажется, избыточный член
 					ln_list.insert(&entry);
 				}
 			}

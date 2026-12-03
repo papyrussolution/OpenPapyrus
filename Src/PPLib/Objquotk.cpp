@@ -918,7 +918,7 @@ public:
 		setCtrlData(CTL_QUOTKIND_NAME, Data.Rec.Name);
 		setCtrlData(CTL_QUOTKIND_SYMB, Data.Rec.Symb);
 		setCtrlData(CTL_QUOTKIND_ID,   &Data.Rec.ID);
-		disableCtrl(CTL_QUOTKIND_ID, (int)Data.Rec.ID || !PPMaster);
+		setCtrlReadOnly(CTL_QUOTKIND_ID, (int)Data.Rec.ID || !PPMaster); // @v12.8.6 disableCtrl-->setCtrlReadOnly
 		op_type_list.addzlist(PPOPT_GOODSEXPEND, PPOPT_GOODSRECEIPT, PPOPT_GOODSORDER,
 			PPOPT_DRAFTEXPEND, PPOPT_DRAFTRECEIPT, PPOPT_GENERIC, PPOPT_DRAFTQUOTREQ, 0);
 		SetupOprKindCombo(this, CTLSEL_QUOTKIND_OP, Data.Rec.OpID, 0, &op_type_list, 0);
@@ -1153,8 +1153,8 @@ int PPObjQuotKind::Edit(PPID * pID, void * extraPtr)
 	int    valid_data = 0;
 	bool   is_new = false;
 	PPQuotKindPacket pack;
-	QuotKindDialog * p_dlg = 0;
-	THROW(CheckDialogPtr(&(p_dlg = new QuotKindDialog(this))));
+	QuotKindDialog * p_dlg = new QuotKindDialog(this);
+	THROW(CheckDialogPtr(&p_dlg));
 	THROW(EditPrereq(pID, p_dlg, &is_new));
 	if(!is_new) {
 		THROW(GetPacket(*pID, &pack) > 0);

@@ -1611,7 +1611,7 @@ int PPObjSCardSeries::Edit(PPID * pID, void * extraPtr)
 				const  PPID qk_id = getCtrlLong(CTLSEL_SCARDSER_QUOTKIND);
 				if(Data.QuotKindList_.getCount() == 0 && qk_id)
 					Data.QuotKindList_.add(qk_id);
-				ListToListData ll_data(PPOBJ_QUOTKIND, 0, &Data.QuotKindList_);
+				ListToListParam ll_data(PPOBJ_QUOTKIND, 0, &Data.QuotKindList_);
 				ll_data.TitleStrID = PPTXT_SELQUOTKIND;
 				int    r = ListToListDialog(&ll_data);
 				if(r > 0)

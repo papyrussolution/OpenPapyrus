@@ -728,8 +728,7 @@ int DlContext::ApplyBrakPropList(DLSYMBID scopeID, const CtmToken * pViewKind, D
 	int    fmt_prec = 0;
 	long   fmt_flags = 0;
 	double font_size = 0.0;
-	// Следующие флаги устанавливаются в переменной occurence_flags для индикации факта, что
-	// свойство уже присутствует в списке.
+	// Следующие флаги устанавливаются в переменной occurence_flags для индикации факта, что свойство уже присутствует в списке.
 	enum {
 		occfNoWrap          = 0x00000001,
 		occfBBox         	= 0x00000002,
@@ -765,12 +764,16 @@ int DlContext::ApplyBrakPropList(DLSYMBID scopeID, const CtmToken * pViewKind, D
 		occfBitmap          = 0x80000000, // @v12.7.7 
 	};
 	enum {
+		occf2LbMultiSel     = 0x00000001, // @v12.8.6
+	};
+	enum {
 		occsLeft         = 0x0001,
 		occsTop          = 0x0002,
 		occsRight        = 0x0004,
 		occsBottom       = 0x0008,
 	};
 	uint   occurence_flags = 0;
+	uint   occurence_flags2 = 0; // @v12.8.6
 	uint   occurence_margin = 0; // occsXXX
 	uint   occurence_padding = 0; // occsXXX
 	uint   control_flags = 0; // UiItemKind::fXXX
@@ -778,23 +781,25 @@ int DlContext::ApplyBrakPropList(DLSYMBID scopeID, const CtmToken * pViewKind, D
 	//
 	struct ControlFlagEntry {
 		uint   Flag;
+		uint   OccurenceFlagMap; // 0 || 1
 		uint   OccurenceFlag;
 		const  char * P_Prop;
 	};
 	static const ControlFlagEntry control_flag_list[] = {
-		{ UiItemKind::fReadOnly, occfReadOnly, "readonly" },
-		{ UiItemKind::fTabStop, occfTabStop, "tabstop" },
-		{ UiItemKind::fStaticEdge, occfStaticEdge, "staticedge" },
-		{ UiItemKind::fDisabled, occfDisabled, "disabled" },
-		{ UiItemKind::fHidden, occfHidden, "hidden" },
-		{ UiItemKind::fMultiLine,  occfMultiLine, "multiline" },
-		{ UiItemKind::fWantReturn, occfWantReturn, "wantreturn" },
-		{ UiItemKind::fPassword, occfPassword, "password" },
-		{ UiItemKind::fDefault, occfDefault, "defaultitem" },
-		{ UiItemKind::fTextAlignLeft,   occfTextAlign, "text_align_left" },   // @v12.5.3 ES_LEFT
-		{ UiItemKind::fTextAlignRight,  occfTextAlign, "text_align_right" },  // @v12.5.3 ES_RIGHT
-		{ UiItemKind::fTextAlignCenter, occfTextAlign, "text_align_center" }, // @v12.5.3 ES_CENTER
-		{ UiItemKind::fBitmap, occfBitmap, "bitmap" }, // @v12.7.7 SS_BITMAP
+		{ UiItemKind::fReadOnly,        0, occfReadOnly, "readonly" },
+		{ UiItemKind::fTabStop,         0, occfTabStop, "tabstop" },
+		{ UiItemKind::fStaticEdge,      0, occfStaticEdge, "staticedge" },
+		{ UiItemKind::fDisabled,        0, occfDisabled, "disabled" },
+		{ UiItemKind::fHidden,          0, occfHidden, "hidden" },
+		{ UiItemKind::fMultiLine,       0, occfMultiLine, "multiline" },
+		{ UiItemKind::fWantReturn,      0, occfWantReturn, "wantreturn" },
+		{ UiItemKind::fPassword,        0, occfPassword, "password" },
+		{ UiItemKind::fDefault,         0, occfDefault, "defaultitem" },
+		{ UiItemKind::fTextAlignLeft,   0, occfTextAlign, "text_align_left" },   // @v12.5.3 ES_LEFT
+		{ UiItemKind::fTextAlignRight,  0, occfTextAlign, "text_align_right" },  // @v12.5.3 ES_RIGHT
+		{ UiItemKind::fTextAlignCenter, 0, occfTextAlign, "text_align_center" }, // @v12.5.3 ES_CENTER
+		{ UiItemKind::fBitmap,          0, occfBitmap, "bitmap" }, // @v12.7.7 SS_BITMAP
+		{ UiItemKind::fLbMultiSel,      1, occf2LbMultiSel, "multisel" }, // @v12.8.6 LBS_EXTENDEDSEL
 	};
 	struct AlignmentEntry {
 		uint16 * P_Var;
@@ -868,7 +873,7 @@ int DlContext::ApplyBrakPropList(DLSYMBID scopeID, const CtmToken * pViewKind, D
 					const  ControlFlagEntry & r_entry = control_flag_list[tidx];
 					if(prop_key == r_entry.P_Prop) {
 						// PPERR_DL6_PROP_REDEFFLAG "DL600 признак '%s' или аналогичный уже определен"
-						if(occurence_flags & r_entry.OccurenceFlag) {
+						if((r_entry.OccurenceFlagMap == 0 && occurence_flags & r_entry.OccurenceFlag) || (r_entry.OccurenceFlagMap == 1 && occurence_flags2 & r_entry.OccurenceFlag)) {
 							unterm_errcode = PPERR_DL6_PROP_REDEFFLAG;
 							unterm_error_addedmsg = prop_key;
 						}
@@ -886,7 +891,10 @@ int DlContext::ApplyBrakPropList(DLSYMBID scopeID, const CtmToken * pViewKind, D
 									// @err invalid readonly value
 								}
 							}
-							occurence_flags |= r_entry.OccurenceFlag;
+							if(r_entry.OccurenceFlagMap == 0)
+								occurence_flags |= r_entry.OccurenceFlag;
+							else if(r_entry.OccurenceFlagMap == 1)
+								occurence_flags2 |= r_entry.OccurenceFlag;
 							processed = true;
 						}
 					}

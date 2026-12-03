@@ -7876,8 +7876,8 @@ protected:
 			if(P_Data) {
 				PPIDArray prc_list;
 				P_Data->Get(prc_list);
-				ListToListData data(PPOBJ_PROCESSOR, 0, &prc_list);
-				data.Flags |= ListToListData::fIsTreeList;
+				ListToListParam data(PPOBJ_PROCESSOR, 0, &prc_list);
+				data.Flags |= ListToListParam::fIsTreeList;
 				data.TitleStrID = PPTXT_SELPRCLIST;
 				if(ListToListDialog(&data) > 0) {
 					if(prc_list.getCount())

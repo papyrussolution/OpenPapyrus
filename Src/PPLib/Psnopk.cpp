@@ -1304,8 +1304,8 @@ int PsnOpDialog::editPsnConstr(int scnd)
 				SmartListBox * p_box = static_cast<SmartListBox *>(getCtrlView(CTL_PSNOPKPC_SCSLIST));
 				if(p_box) {
 					PPIDArray scs_list;
-					ListToListData l2l(PPOBJ_SCARDSERIES, 0, &scs_list);
-					l2l.Flags |= ListToListData::fIsTreeList;
+					ListToListParam l2l(PPOBJ_SCARDSERIES, 0, &scs_list);
+					l2l.Flags |= ListToListParam::fIsTreeList;
 					if(ListToListDialog(&l2l) > 0) {
 						Data.RestrictScSerList.addUnique(&scs_list);
 						p_box->setDef(CreateScsListDef());

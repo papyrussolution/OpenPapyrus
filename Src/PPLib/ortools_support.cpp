@@ -52,8 +52,8 @@ public:
 		SheetInst.clear();
 		return *this;
 	}
-	uint   GetSheetCount() const { return SheetInst.size(); }
-	uint   GetPieceCount() const { return PieceInst.size(); }
+	uint   GetSheetCount() const { return SheetInst.getCount(); }
+	uint   GetPieceCount() const { return PieceInst.getCount(); }
 	//
 	// Проверка гильотинности (постобработка)
 	//
@@ -75,7 +75,7 @@ public:
 	//
 	// Переменные CP-SAT для одного потенциального размещения
 	//
-	struct PlacementVars {
+	struct SatBlock_Placement {
 		int    PieceInstIdx; // Индекс детали
 		int    SheetInstIdx; // Индекс листа
 		BoolVar Assigned;    // true если деталь PieceInstIdx вырезается из листа SheetInstIdx
@@ -91,14 +91,14 @@ public:
 	};
 
 	// Развёрнутые экземпляры (заполняются перед решением)
-	std::vector <BaseInstance> PieceInst;
-	std::vector <BaseInstance> SheetInst;
+	TSVector <BaseInstance> PieceInst;
+	TSVector <BaseInstance> SheetInst;
 	//
 	void ExpandInstances();
 	bool SolveInternal_NewVariant(PPOptiModule::CuttingStock2D::Result & rR);
 	bool SolveInternal_(PPOptiModule::CuttingStock2D::Result & rR);
 	bool SolveFreePlacementInternal(PPOptiModule::CuttingStock2D::Result & rR);
-	void ExtractResult(const CpSolverResponse& response, const std::vector<std::vector<PlacementVars>>& pvars, const std::vector<BoolVar>& sheet_used, uint solveMs, 
+	void ExtractResult(const CpSolverResponse& response, const std::vector<std::vector<SatBlock_Placement>>& pvars, const std::vector<BoolVar>& sheet_used, uint solveMs, 
 		PPOptiModule::CuttingStock2D::Result & rR);
 };
 
@@ -107,105 +107,577 @@ void OrToolsSolver_CuttingStock2D::ExpandInstances()
 	PieceInst.clear();
 	SheetInst.clear();
 	for(uint i = 0; i < R_Base.EB.BomList.getCount(); i++) {
-		const PPOptiModule::CuttingStock2D::BomItem & bi = R_Base.EB.BomList.at(i);
-		for(uint q = 0; q < bi.Qtty; q++) {
+		const PPOptiModule::CuttingStock2D::BomItem & r_bi = R_Base.EB.BomList.at(i);
+		for(uint q = 0; q < r_bi.Qtty; q++) {
 			BaseInstance pi;
 			pi.RefIdx = static_cast<int>(i);
 			pi.Instance = q;
-			pi.Size = bi.Size;
-			pi.OriginalUedID = bi.UedID;
-			PieceInst.push_back(pi);
+			pi.Size = r_bi.Size;
+			pi.OriginalUedID = r_bi.UedID;
+			PieceInst.insert(&pi);
 		}
 	}
 	for(uint i = 0; i < R_Base.EB.SheetList.getCount(); i++) {
-		const PPOptiModule::CuttingStock2D::RawSheet & rs = R_Base.EB.SheetList.at(i);
-		for(uint q = 0; q < rs.Qtty; q++) {
-			BaseInstance si;
-			si.RefIdx = static_cast<int>(i);
-			si.Instance = q;
-			si.Size = rs.Size;
-			si.Cost = rs.Cost;
-			si.OriginalUedID = rs.UedID;
-			SheetInst.push_back(si);
+		const  PPOptiModule::CuttingStock2D::RawSheet & r_rs = R_Base.EB.SheetList.at(i);
+		if(r_rs.Qtty > 0) {
+			const  uint shsz_count_ub = R_Base.EB.EstimateUpperBoundSheetCount(r_rs.Size);
+			const  uint _qtty = shsz_count_ub ? smin(r_rs.Qtty, shsz_count_ub) : r_rs.Qtty;
+			for(uint q = 0; q < _qtty; q++) {
+				BaseInstance si;
+				si.RefIdx = static_cast<int>(i);
+				si.Instance = q;
+				si.Size = r_rs.Size;
+				si.Cost = r_rs.Cost;
+				si.OriginalUedID = r_rs.UedID;
+				SheetInst.insert(&si);
+			}
+		}
+		else {
+			// @todo @msg
 		}
 	}
 }
 
 bool OrToolsSolver_CuttingStock2D::SolveInternal_NewVariant(PPOptiModule::CuttingStock2D::Result & rR)
 {
+	static_assert(PPOptiModule::CuttingStock2D::cuttingdirX == 0);
+	static_assert(PPOptiModule::CuttingStock2D::cuttingdirY == 1);
+
     rR.Z();
-	bool   ok = true;
+	bool   ok = false;
     ExpandInstances();
-    rR.TotalPiecesRequested = static_cast<int>(PieceInst.size());
-    if(PieceInst.empty()) {
+    rR.TotalPiecesRequested = PieceInst.getCountI();
+    if(!PieceInst.getCount()) {
         rR.Status = PPOptiModule::stFeasible;
         ok = true;
     }
-    else if(SheetInst.empty()) {
+    else if(!SheetInst.getCount()) {
         rR.Status = PPOptiModule::stInfeasible;
         ok = false;
     }
 	else {
-		const  uint cuttingdir = PPOptiModule::CuttingStock2D::cuttingdirX;
-		struct SatStripVars { // Для каждого листа и каждой полосы:
-			BoolVar _IsActive;  // используется ли эта полоса
-			IntVar  _Start;     // начало полосы по координате, зависящей от cuttingdir.
-			IntVar  _Len;       // размер полосы (определяется самой габаритной деталью + kerf)
-			IntVar  _End;       // конец полосы по координате, зависящей от cuttingdir.
-			IntVar  _UsedWidth; // использованная ширина полосы (для компактности)
+		//
+		// Переменные CP-SAT для одного потенциального размещения
+		//
+		struct SatBlock_Placement2 {
+			uint   PieceInstIdx; // Индекс детали
+			uint   SheetInstIdx; // Индекс листа
+			BoolVar _Assigned;    // true если деталь PieceInstIdx вырезается из листа SheetInstIdx
+			IntVar _XStart;       
+			IntVar _YStart;
+			IntVar _XEnd;
+			IntVar _YEnd;
+			IntVar _ActualWidth;
+			IntVar _ActualHeight;
+			BoolVar _Rotated;
+			IntervalVar _XIval;
+			IntervalVar _YIval;
 		};
-		struct SatPieceOnStrip { // Для каждого потенциального размещения детали:
-			SatPieceOnStrip() : SheetIdx(0), StripIdx(0), PieceIdx(0)
+		struct SatBlock_PieceOnStrip { // Для каждого потенциального размещения детали:
+			SatBlock_PieceOnStrip() : SheetIdx(0), StripIdx(0), PieceIdx(0), CuttingDir(PPOptiModule::CuttingStock2D::cuttingdirX)
 			{
 			}
-			SatPieceOnStrip(CpModelBuilder & rM, uint sheetIdx, uint stripIdx, uint pcIdx) : SheetIdx(sheetIdx), StripIdx(stripIdx), PieceIdx(pcIdx)
+			SatBlock_PieceOnStrip(CpModelBuilder & rM, uint sheetIdx, int cuttingDir, uint stripIdx, uint pcIdx) : 
+				SheetIdx(sheetIdx), CuttingDir(cuttingDir), StripIdx(stripIdx), PieceIdx(pcIdx)
 			{
-				_IsAssigned = rM.NewBoolVar();
+				assert(oneof2(CuttingDir, PPOptiModule::CuttingStock2D::cuttingdirX, PPOptiModule::CuttingStock2D::cuttingdirY));
+				_IsEntryAssigned = rM.NewBoolVar();
 			}
+			int    CuttingDir; // cuttingdirX || cuttingdirY
 			uint   SheetIdx;
 			uint   StripIdx;
 			uint   PieceIdx;
-			BoolVar _IsAssigned; // деталь PieceIdx назначена на полосу StripIdx листа SheetIdx
+			BoolVar _IsEntryAssigned; // деталь PieceIdx при раскрое в направлении CuttingDir назначена на полосу StripIdx листа SheetIdx 
 			BoolVar _IsRotated;
-			IntVar  _ActualX;
-			IntVar  _ActualY;
+			IntVar  _ActualLen;      // Размер детали вдоль направления раскроя. Если CuttingDir == cuttingdirX, то Size.x, иначе - Size.y
+				// Если _IsRotated, то все меняется местами: при CuttingDir == cuttingdirX, то Size.y, иначе - Size.x
+			IntVar  _ActualCrossLen; // Размер детали поперек направления раскроя. Если CuttingDir == cuttingdirX, то Size.y, иначе - Size.x
+				// Если _IsRotated, то все меняется местами: при CuttingDir == cuttingdirX, то Size.x, иначе - Size.y
 			IntVar  _Pos;       // позиция внутри полосы по оси, зависящей от cuttingdir (вычисляется из порядка)
-		};		
+		};
+		struct SatBlock_Strip { // Для каждого листа и каждой полосы:
+			int    CuttingDir; // cuttingdirX || cuttingdirY
+			uint   SheetIdx;
+			BoolVar _IsActive;   // используется ли эта полоса
+			IntVar  _Start;      // начало полосы по координате, зависящей от cuttingdir.
+			IntVar  _Len;        // размер полосы вдоль направления раскроя (определяется самой габаритной деталью + kerf)
+			IntVar  _End;        // конец полосы по координате, зависящей от cuttingdir.
+			IntVar  _UsedLen;    // использованная ширина полосы (для компактности)
+			std::vector <SatBlock_PieceOnStrip> PcList;
+		};
+		struct SatBlock_Sheet_WithCuttingDir {
+			int    CuttingDir; // cuttingdirX || cuttingdirY
+			uint   SheetIdx;
+			BoolVar _IsEntryActive; // Этот лист при раскрое в направлении CuttingDir используется //
+			std::vector <SatBlock_Strip> _StripList;
+			std::vector <SatBlock_Placement2> _ResultPlacement;
+		};
 		struct InternalModelBlock {
-			InternalModelBlock(OrToolsSolver_CuttingStock2D & rBase) : 
-				Strips(rBase.GetSheetCount()), PcOnStrip(rBase.GetSheetCount()), AssignmentList(rBase.GetPieceCount()), 
-				PlacementList(rBase.GetSheetCount())
+			InternalModelBlock(OrToolsSolver_CuttingStock2D & rBase) : _SheetList(rBase.GetSheetCount())/*, _AssignmentList(rBase.GetPieceCount())*/
 			{
-				for(uint s = 0; s < rBase.GetSheetCount(); s++) {
-					SheetUsageList.push_back(M.NewBoolVar());
+				for(uint si = 0; si < rBase.SheetInst.getCount(); si++) {
+					_SheetUsageList.push_back(M.NewBoolVar());
+				}
+				for(uint pi = 0; pi < rBase.PieceInst.getCount(); pi++) {
+					_ItemAssignmentList.push_back(M.NewBoolVar());
 				}
 			}
 			CpModelBuilder M;
-			std::vector <BoolVar> SheetUsageList; // используется ли лист s
-			std::vector <std::vector <SatStripVars>> Strips; // strips[s][k] — полоса k листа s
-			std::vector <std::vector <std::vector<SatPieceOnStrip>>> PcOnStrip; // pieceOnStrip[s][k] — детали, которые могут быть на полосе k листа s
-			std::vector <std::vector <BoolVar>> AssignmentList; // assignment[p] — все BoolVar для детали p (по всем листам и полосам)
-			std::vector <std::vector <PlacementVars>> PlacementList; // Для хранения данных, необходимых ExtractResult будем собирать PlacementVars-совместимую структуру
+			std::vector <SatBlock_Sheet_WithCuttingDir> _SheetList; // [rBase.SheetInst.size() * 2]
+			std::vector <BoolVar> _SheetUsageList; // [rBase.SheetInst.size()] Если _SheetUsageList[i] == true, то лист используется //
+			std::vector <BoolVar> _ItemAssignmentList; // Если _ItemAssignmentList[i] == true, значит она куда-то вставлена
+			LongArray UnfitPcIdxList; // Список индексов PieceInst для экземпляров деталей, которые не удалось разместить
 		};
 		//
-		LongArray strip_size_list_x; // Допустимые X-размеры полос (cuttingdirX)
-		LongArray strip_size_list_y; // Допустимые Y-размеры полос (cuttingdirY)
-		LongArray sheet_size_list_x; // Существующие X-размеры листов (cuttingdirX)
-		LongArray sheet_size_list_y; // Существующие Y-размеры листов (cuttingdirY)
+		const  int  _kerf = static_cast<int>(R_Base.EB.TaskCfg.KerfWidth);
 		//
-		R_Base.EB.GetItemSizeListInDirection(PPOptiModule::CuttingStock2D::cuttingdirX, strip_size_list_x);
-		R_Base.EB.GetItemSizeListInDirection(PPOptiModule::CuttingStock2D::cuttingdirY, strip_size_list_y);
-		R_Base.EB.GetSheetSizeListInDirection(PPOptiModule::CuttingStock2D::cuttingdirX, sheet_size_list_x);
-		R_Base.EB.GetSheetSizeListInDirection(PPOptiModule::CuttingStock2D::cuttingdirY, sheet_size_list_y);
-		if(sheet_size_list_x.getCount() && sheet_size_list_y.getCount() && strip_size_list_x.getCount() && strip_size_list_y.getCount()) {
+		LongArray strip_size_list[2]; // Допустимые X-размеры полос (cuttingdirX, cuttingdirY)
+		LongArray sheet_size_list[2]; // Существующие X-размеры листов (cuttingdirX, cuttingdirY)
+		//
+		R_Base.EB.GetItemSizeListInDirection(PPOptiModule::CuttingStock2D::cuttingdirX, strip_size_list[0]);
+		R_Base.EB.GetItemSizeListInDirection(PPOptiModule::CuttingStock2D::cuttingdirY, strip_size_list[1]);
+		R_Base.EB.GetSheetSizeListInDirection(PPOptiModule::CuttingStock2D::cuttingdirX, sheet_size_list[0]);
+		R_Base.EB.GetSheetSizeListInDirection(PPOptiModule::CuttingStock2D::cuttingdirY, sheet_size_list[1]);
+		if(sheet_size_list[0].getCount() && sheet_size_list[1].getCount() && strip_size_list[0].getCount() && strip_size_list[1].getCount()) {
+			auto   t_start = std::chrono::steady_clock::now();
 			InternalModelBlock imblk(*this);
-			//int    minPieceH = INT_MAX;
-			//int    maxPieceH = 0;
-			const  IntRange piece_x_range(strip_size_list_x.get(0), strip_size_list_x.getLast());
-			const  IntRange piece_y_range(strip_size_list_y.get(0), strip_size_list_y.getLast());
-			assert(imblk.SheetUsageList.size() == GetSheetCount());
-			const  int max_sheet_x = sheet_size_list_x.getLast();
-			const  int max_sheet_y = sheet_size_list_y.getLast();
+			const  IntRange piece_range[2] = {
+				{ strip_size_list[0].get(0), strip_size_list[0].getLast() },
+				{ strip_size_list[1].get(0), strip_size_list[1].getLast() }
+			};
+			const  int max_sheet[2] = { sheet_size_list[0].getLast(), sheet_size_list[1].getLast() };
+			const  int cutting_dir_list[2] = {PPOptiModule::CuttingStock2D::cuttingdirX, PPOptiModule::CuttingStock2D::cuttingdirY};
+			imblk._SheetList.resize(SheetInst.getCount() * SIZEOFARRAY(cutting_dir_list));
+			for(uint si = 0; si < SheetInst.getCount(); si++) {
+				const  BaseInstance & r_sheet = SheetInst.at(si);
+				for(int cdli = 0; cdli < SIZEOFARRAYi(cutting_dir_list); cdli++) {
+					const  int cuttingdir = cutting_dir_list[cdli];
+					const  int cross_cdli = (cdli == 0) ? 1 : 0;
+					const  int sheet_len = (cuttingdir == PPOptiModule::CuttingStock2D::cuttingdirX) ? r_sheet.Size.x : r_sheet.Size.y; 
+					const  int sheet_cross_len = (cuttingdir == PPOptiModule::CuttingStock2D::cuttingdirX) ? r_sheet.Size.y : r_sheet.Size.x;
+					assert(piece_range[cdli].low > 0); // see PPOptiModule::CuttingStock2D::ExecutionBlock::GetItemSizeListInDirection()
+					const  int max_strips = (sheet_len / piece_range[cdli].low); // Максимальное число полос на листе
+					const  int max_strips_per_sheet = smin(max_strips, PieceInst.getCountI()); // Ограничим разумным числом
+					SatBlock_Sheet_WithCuttingDir & r_sb_sheet = imblk._SheetList[(cdli * SheetInst.getCount()) + si];
+					r_sb_sheet.CuttingDir = cuttingdir;
+					r_sb_sheet.SheetIdx = si;
+					r_sb_sheet._IsEntryActive = imblk.M.NewBoolVar();
+					r_sb_sheet._StripList.resize(max_strips_per_sheet);
+					std::vector <BoolVar> sb_active_strip_list; // Понадобится после завершения следующего цикла
+					{
+						// Сразу инициализируем все полосы поскольку в следующем цикле понадобится ссылаться на последующий индекс
+						for(uint strip_idx = 0; strip_idx < max_strips_per_sheet; strip_idx++) {
+							SatBlock_Strip & r_sb_strip = r_sb_sheet._StripList[strip_idx];
+							r_sb_strip.CuttingDir = r_sb_sheet.CuttingDir;
+							r_sb_strip.SheetIdx = si;
+							r_sb_strip._IsActive = imblk.M.NewBoolVar();
+							{
+								r_sb_strip._Start = imblk.M.NewIntVar(Domain(0, sheet_len));
+								if(strip_idx == 0) { // Первую полосу режем строго от края плиты
+									imblk.M.AddEquality(r_sb_strip._Start, 0); 
+								}
+								{
+									std::vector <int64> local_value_list;
+									local_value_list.push_back(0LL);
+									for(uint i = 0; i < strip_size_list[cuttingdir].getCount(); i++) {
+										local_value_list.push_back(strip_size_list[cuttingdir].get(i));
+									}
+									r_sb_strip._Len = imblk.M.NewIntVar(Domain::FromValues(local_value_list));
+								}
+								r_sb_strip._End = imblk.M.NewIntVar(Domain(0, sheet_len));
+								r_sb_strip._UsedLen = imblk.M.NewIntVar(Domain(0, sheet_cross_len));
+							}
+						}
+					}
+					for(uint strip_idx = 0; strip_idx < max_strips_per_sheet; strip_idx++) {
+						SatBlock_Strip & r_sb_strip = r_sb_sheet._StripList[strip_idx]; // r_sb_strip инициализирован в цикле выше!
+						// Если полоса неактивна, Len_ = 0
+						imblk.M.AddEquality(r_sb_strip._Len, 0LL).OnlyEnforceIf(r_sb_strip._IsActive.Not());
+						imblk.M.AddGreaterThan(r_sb_strip._Len, 0LL).OnlyEnforceIf(r_sb_strip._IsActive);
+						imblk.M.AddEquality(r_sb_strip._UsedLen, 0).OnlyEnforceIf(r_sb_strip._IsActive.Not()); // Если полоса неактивна, _UsedLen = 0
+						if(strip_idx > 0) {
+							SatBlock_Strip & r_sb_strip_prev = r_sb_sheet._StripList[strip_idx-1];
+							// _End[k] + kerf <= _Start[k+1]  (если обе активны)
+							// Упрощённо: _End[k] <= _Start[k+1] (kerf учтём в высоте полосы)
+							imblk.M.AddLessOrEqual(r_sb_strip_prev._End, r_sb_strip._Start);
+							imblk.M.AddGreaterOrEqual(r_sb_strip_prev._IsActive, r_sb_strip._IsActive); // Symmetry breaking: полосы используются по порядку
+						}
+						{
+							// (вместо этого следующие ниже операторы) imblk.M.AddEquality(r_sb_strip._End, LinearExpr(r_sb_strip._Start) + LinearExpr(r_sb_strip._Len));
+							if(strip_idx == (max_strips_per_sheet-1)) {
+								imblk.M.AddEquality(r_sb_strip._End, LinearExpr(r_sb_strip._Start) + LinearExpr(r_sb_strip._Len));
+							}
+							else {
+								SatBlock_Strip & r_sb_strip_next = r_sb_sheet._StripList[strip_idx+1];
+								imblk.M.AddEquality(r_sb_strip._End, LinearExpr(r_sb_strip._Start) + LinearExpr(r_sb_strip._Len)).OnlyEnforceIf(r_sb_strip_next._IsActive.Not());
+								imblk.M.AddEquality(r_sb_strip._End, LinearExpr(r_sb_strip._Start) + LinearExpr(r_sb_strip._Len) + _kerf).OnlyEnforceIf(r_sb_strip_next._IsActive);
+							}
+						}
+						imblk.M.AddLessOrEqual(r_sb_strip._End, sheet_len);
+						{
+							// Связь r_sb_sheet._IsActive с активностью полос
+							sb_active_strip_list.push_back(r_sb_strip._IsActive);
+							imblk.M.AddGreaterOrEqual(r_sb_sheet._IsEntryActive, r_sb_strip._IsActive);
+						}
+						//
+						// (будем вставлять в цикле только те детали, которые влезают) r_sb_strip.PcList.resize(PieceInst.size());
+						bool   is_there_any_piece = false;
+						// Собираем все назначения деталей на эту полосу
+						std::vector <BoolVar> sb_pc_assigned_here;
+						for(uint pcidx = 0; pcidx < PieceInst.getCount(); pcidx++) {
+							const  BaseInstance & r_pi = PieceInst.at(pcidx);
+							const  PPOptiModule::CuttingStock2D::BomItem & r_ref_item = R_Base.EB.BomList.at(r_pi.RefIdx);
+							const int  pc_len = (cuttingdir == PPOptiModule::CuttingStock2D::cuttingdirX) ? r_pi.Size.x : r_pi.Size.y; 
+							const int  pc_cross_len = (cuttingdir == PPOptiModule::CuttingStock2D::cuttingdirX) ? r_pi.Size.y : r_pi.Size.x;
+							const bool can_rotate = LOGIC(r_ref_item.Flags & PPOptiModule::CuttingStock2D::BomItem::fCanRotate90);
+							const bool fit_normal = (pc_len <= sheet_len && pc_cross_len <= sheet_cross_len);
+							const bool fit_rotated = (can_rotate && (pc_len <= sheet_cross_len && pc_cross_len <= sheet_len));
+							if(fit_normal || fit_rotated) {
+								SatBlock_PieceOnStrip sb_pi;
+								sb_pi.CuttingDir = r_sb_strip.CuttingDir;
+								sb_pi.SheetIdx = r_sb_strip.SheetIdx;
+								sb_pi.StripIdx = strip_idx;
+								sb_pi.PieceIdx = pcidx;
+								//
+								//sb_pi._IsAssigned = imblk._ItemAssignmentList[pcidx]; //imblk.M.NewBoolVar();
+								sb_pi._IsEntryAssigned = imblk.M.NewBoolVar();
+								sb_pc_assigned_here.push_back(sb_pi._IsEntryAssigned);
+								int    is_rotated_fixed = -1;
+								if(can_rotate && !r_pi.Size.IsSquare() && fit_normal && fit_rotated) {
+									sb_pi._IsRotated = imblk.M.NewBoolVar();
+								}
+								else if(!fit_normal && fit_rotated) {
+									sb_pi._IsRotated = imblk.M.TrueVar();
+									is_rotated_fixed = 1;
+								}
+								else {
+									sb_pi._IsRotated = imblk.M.FalseVar();
+									is_rotated_fixed = 0;
+								}
+								if(r_pi.Size.IsSquare()) {
+									sb_pi._ActualLen = imblk.M.NewConstant(pc_len);
+									sb_pi._ActualCrossLen = imblk.M.NewConstant(pc_cross_len);
+								}
+								else if(!can_rotate) {
+									sb_pi._ActualLen = imblk.M.NewConstant(pc_len);
+									sb_pi._ActualCrossLen = imblk.M.NewConstant(pc_cross_len);
+								}
+								else {
+									if(is_rotated_fixed == 0) {
+										sb_pi._ActualLen = imblk.M.NewConstant(pc_len);
+										sb_pi._ActualCrossLen = imblk.M.NewConstant(pc_cross_len);
+									}
+									else if(is_rotated_fixed == 1) {
+										sb_pi._ActualLen = imblk.M.NewConstant(pc_cross_len);
+										sb_pi._ActualCrossLen = imblk.M.NewConstant(pc_len);
+									}
+									else {
+										assert(is_rotated_fixed < 0);
+										std::vector <int64> local_value_list;
+										local_value_list.push_back(pc_len);
+										local_value_list.push_back(pc_cross_len);
+										sb_pi._ActualLen = imblk.M.NewIntVar(Domain::FromValues(local_value_list));
+										sb_pi._ActualCrossLen = imblk.M.NewIntVar(Domain::FromValues(local_value_list));
+										//
+										imblk.M.AddEquality(sb_pi._ActualLen, pc_len).OnlyEnforceIf(sb_pi._IsRotated.Not());
+										imblk.M.AddEquality(sb_pi._ActualCrossLen, pc_cross_len).OnlyEnforceIf(sb_pi._IsRotated.Not());
+										imblk.M.AddEquality(sb_pi._ActualLen, pc_cross_len).OnlyEnforceIf(sb_pi._IsRotated);
+										imblk.M.AddEquality(sb_pi._ActualCrossLen, pc_len).OnlyEnforceIf(sb_pi._IsRotated);
+									}
+								}
+								// Размер детали (вдоль раскроя) <= размеру полосы (вдоль раскроя) (если деталь назначена на полосу)
+								imblk.M.AddLessOrEqual(sb_pi._ActualLen, r_sb_strip._Len).OnlyEnforceIf(sb_pi._IsEntryAssigned); // redundant #01
+								{
+									/* Это - домен, сформулированный мною и LLM отверг его напроч. По его рекомендации домен ниже.
+									// cross-позиция детали
+									std::vector <int64> local_value_list;
+									for(uint i = 0; i < strip_size_list[cross_cdli].getCount(); i++) {
+										local_value_list.push_back(strip_size_list[cross_cdli].get(i));
+									}
+									sb_pi._Pos = imblk.M.NewIntVar(Domain::FromValues(local_value_list));
+									*/
+									sb_pi._Pos = imblk.M.NewIntVar(Domain(0, sheet_cross_len));
+								}
+								r_sb_strip.PcList.push_back(sb_pi);
+								is_there_any_piece = true;
+							}
+						}
+						if(is_there_any_piece) {
+							imblk.M.AddLessOrEqual(r_sb_strip._IsActive, LinearExpr::Sum(sb_pc_assigned_here)); // если ни одна деталь не назначена, полоса неактивна
+							for(auto & r_pc_assignment : sb_pc_assigned_here) {
+								// Не может такого быть, что полоса не активна, но деталь присвоена
+								imblk.M.AddGreaterOrEqual(r_sb_strip._IsActive, r_pc_assignment);
+							}
+							//
+							// ГИЛЬОТИННЫЙ РЕЗ (а он в этой модели всегда такой): детали внутри полосы не перекрываются по X.
+							// Используем 1D NoOverlap (интервалы по X).
+							// Это гарантирует, что внутри полосы детали можно отрезать 
+							// вертикальными резами.
+							//
+							if(true) { // guillotine is true
+								// 1D NoOverlap по кросс-оси внутри полосы
+								std::vector <IntervalVar> sb_cross_intervals;
+								LinearExpr sb_sum_cross_len; // Суммарная кросс-длина (для компактности)
+								for(uint pidx = 0; pidx < r_sb_strip.PcList.size(); pidx++) {
+									SatBlock_PieceOnStrip & r_sb_pos = r_sb_strip.PcList[pidx];
+									IntVar sb_cross_size;
+									if(_kerf > 0) {
+										sb_cross_size = imblk.M.NewIntVar(Domain(0, sheet_cross_len + _kerf));
+										imblk.M.AddEquality(sb_cross_size, LinearExpr(r_sb_pos._ActualCrossLen) + _kerf).OnlyEnforceIf(r_sb_pos._IsEntryAssigned);
+										imblk.M.AddEquality(sb_cross_size, 0).OnlyEnforceIf(r_sb_pos._IsEntryAssigned.Not());
+									}
+									else {
+										sb_cross_size = r_sb_pos._ActualCrossLen;
+									}
+									IntVar sb_cross_end = imblk.M.NewIntVar(Domain(0, sheet_cross_len + _kerf));
+									IntervalVar sb_cross_ival = imblk.M.NewOptionalIntervalVar(r_sb_pos._Pos, sb_cross_size, sb_cross_end, r_sb_pos._IsEntryAssigned);
+									sb_cross_intervals.push_back(sb_cross_ival);
+									// Деталь не выходит за ширину листа
+									IntVar sb_real_end = imblk.M.NewIntVar(Domain(0, sheet_cross_len));
+									imblk.M.AddEquality(sb_real_end, LinearExpr(r_sb_pos._Pos) + LinearExpr(r_sb_pos._ActualCrossLen)).OnlyEnforceIf(r_sb_pos._IsEntryAssigned);
+									imblk.M.AddLessOrEqual(sb_real_end, sheet_cross_len).OnlyEnforceIf(r_sb_pos._IsEntryAssigned);
+									//
+									// Высота полосы = max(_ActualLen) среди назначенных деталей + kerf
+									// Это обеспечивает, что полоса "обтягивает" самую высокую деталь
+									// see above (redundant #1) imblk.M.AddGreaterOrEqual(r_sb_strip._Len, r_sb_pos._ActualLen).OnlyEnforceIf(r_sb_pos._IsEntryAssigned); // redundant #2
+									//
+									// Создаём переменную: ширина * assigned
+									IntVar sb_contrib = imblk.M.NewIntVar(Domain(0, sheet_cross_len + _kerf));
+									imblk.M.AddEquality(sb_contrib, r_sb_pos._ActualCrossLen + _kerf).OnlyEnforceIf(r_sb_pos._IsEntryAssigned);
+									imblk.M.AddEquality(sb_contrib, 0).OnlyEnforceIf(r_sb_pos._IsEntryAssigned.Not());
+									sb_sum_cross_len += LinearExpr(sb_contrib);
+									//
+								}
+								/* я не понимаю этого блока
+								if(_kerf > 0) {
+									// Учитываем kerf между деталями
+									IntVar sb_num_assigned = imblk.M.NewIntVar(Domain(0, PieceInst.size()));
+									imblk.M.AddEquality(sb_num_assigned, LinearExpr::Sum(sb_pc_assigned_here));
+									// usedWidth >= sumW + (num_assigned - 1) * extra
+									// Упрощённо: usedWidth >= sumW (для целевой функции)
+								}*/
+								// r_sb_strip._IsActive означает, что выбрана хотя бы одна деталь. 
+								// Поэтому r_sb_strip._IsActive <= Sum(sb_pc_assigned_here) надо записывать и при пустом списке. 
+								// Тогда у пустой полосы сумма равна нулю и вычитать нечего. У непустой вычитается ровно один пропил.
+								imblk.M.AddEquality(r_sb_strip._UsedLen, sb_sum_cross_len - LinearExpr(r_sb_strip._IsActive) * _kerf);
+								//
+								/*NoOverlapConstraint*/Constraint sb_no1d = imblk.M.AddNoOverlap(sb_cross_intervals);
+								(void)sb_no1d; // suppress unused warning
+							}
+						}
+						else {
+							imblk.M.AddEquality(r_sb_strip._IsActive, 0);
+						}
+					}
+					// Связь r_sb_sheet._IsActive с активностью полос
+					imblk.M.AddLessOrEqual(r_sb_sheet._IsEntryActive, LinearExpr::Sum(sb_active_strip_list));
+				}
+				{
+					BoolVar & r_sb_dir_x = imblk._SheetList[0 * SheetInst.getCount() + si]._IsEntryActive;
+					BoolVar & r_sb_dir_y = imblk._SheetList[1 * SheetInst.getCount() + si]._IsEntryActive;
+					imblk.M.AddLessOrEqual(r_sb_dir_x + r_sb_dir_y, 1); // XOR (XOR не равен «каждому по одному» — это именно по одному режиму на физический лист)
+					imblk.M.AddEquality(imblk._SheetUsageList[si], r_sb_dir_x + r_sb_dir_y); // shared usage — для Objective
+					//
+					if(si > 0) {
+						//
+						// Правило такое: если этот экземпляр листа (r_sheet) такой же по форме, что и предыдущий (r_sheet_prev)
+						// и попытка разместить что-то на предыдущем листе провалилась, то нет смысла и текущий лист крутить-вертеть.
+						// Это мне подсказала LLM'ка, но, сказать честно, я с трудом представляю себе ситуацию, когда на 
+						// серийном листе (не уникальном по размеру остатке) не удалось ничего разместить - нафига тогда мы его у поставщика купляли?
+						//
+						const  BaseInstance & r_sheet_prev = SheetInst.at(si-1);
+						if(r_sheet_prev.RefIdx == r_sheet.RefIdx) {
+							/* Это - неверное условие (одна llm тупанула, другая поправила - поэтому мне и надо самому это делать, а не доверять железякам). Верное ниже
+							BoolVar & r_sb_dir_x_prev = imblk._SheetList[0 * SheetInst.getCount() + si - 1]._IsEntryActive;
+							BoolVar & r_sb_dir_y_prev = imblk._SheetList[1 * SheetInst.getCount() + si - 1]._IsEntryActive;
+							imblk.M.AddLessOrEqual(r_sb_dir_x, r_sb_dir_x_prev);
+							imblk.M.AddLessOrEqual(r_sb_dir_y, r_sb_dir_y_prev);
+							*/
+							// Если лист [si-1] не используется и лист [si] имеет теже размеры, то нет смысла с ним возится - уже ясно что ничего не выйдет
+							imblk.M.AddLessOrEqual(imblk._SheetUsageList[si], imblk._SheetUsageList[si-1]);
+						}
+					}
+				}
+			}
+			for(uint p = 0; p < PieceInst.getCount(); p++) {
+				std::vector <BoolVar> sb_assign; // Общее количество назначений конкретного экземпляра детали [p] на какую-либо полосу. 
+					// В этом массиве может быть не более одного выставленного True!
+				const  uint sheet_count = SheetInst.getCount();
+				for(uint si = 0; si < sheet_count; si++) {
+					for(int cdli = 0; cdli < 2; cdli++) {
+						for(const auto & r_strip : imblk._SheetList[cdli * sheet_count + si]._StripList) {
+							for(const auto & r_pc : r_strip.PcList) {
+								if(r_pc.PieceIdx == p) {
+									sb_assign.push_back(r_pc._IsEntryAssigned);
+								}
+							}
+						}
+					}
+				}
+				if(sb_assign.empty()) { /* infeasible / fAllowPartial */ 
+					imblk.UnfitPcIdxList.add(p);
+					if(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fAllowPartial) {
+						; // ok
+					}
+					else {
+						; // @todo Эта ситуация должна обрабатываться, но я сделаю это позже. Причем, до начала формирования модели!
+					}
+				}
+				else {
+					if(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fAllowPartial) {
+						imblk.M.AddAtMostOne(sb_assign);
+					}
+					else {
+						imblk.M.AddExactlyOne(sb_assign);
+					}
+				}
+				/* (каждая деталь назначается не более одного раза -> сумма элементов sb_assign гарантированно равна либо 0, либо 1)
+				for(const auto & r_v : sb_assign) {
+					imblk.M.AddGreaterOrEqual(imblk._ItemAssignmentList[p], r_v);
+				}*/
+				imblk.M.AddEquality(imblk._ItemAssignmentList[p], LinearExpr::Sum(sb_assign));
+			}
+			{ // Objective
+				LinearExpr obj;
+				// 1. Площадь использованных листов
+				const int64 k_sheet_weight = 1000LL;
+				for(uint si = 0; si < SheetInst.getCount(); si++) {
+					const BaseInstance & r_sheet = SheetInst.at(si);
+					int64 sheet_area = static_cast<int64>(r_sheet.Size.x) * r_sheet.Size.y;
+					obj += LinearExpr(imblk._SheetUsageList[si]) * (sheet_area * k_sheet_weight);
+				}
+				// 2. Если разрешен частичный раскрой — штрафуем за каждую неразмещенную деталь
+				if(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fAllowPartial) {
+					const int64 k_missed_penalty = 1000000000LL; // Заведомо перевешивает площадь любого листа
+					for(uint p = 0; p < PieceInst.getCount(); p++) {
+						// (1 - Assigned) == 1 если не размещена
+						obj += (LinearExpr(1) - imblk._ItemAssignmentList[p]) * k_missed_penalty;
+					}
+				}
+				// 3. Tie-breaker: стягиваем полосы к началу
+				for(const auto & r_sheet_dir : imblk._SheetList) {
+					for(const auto & r_strip : r_sheet_dir._StripList) {
+						obj += r_strip._End;
+					}
+				}
+				imblk.M.Minimize(obj);			
+			}
+			{ // Запуск солвера
+				SatParameters sat_params;
+				sat_params.set_max_time_in_seconds(static_cast<double>(R_Base.EB.ModuleCfg.TimeLimitMSec) / 1000.0);
+				sat_params.set_num_workers(static_cast<int>(R_Base.EB.ModuleCfg.ThreadCount));
+				sat_params.set_log_search_progress(true);
+				sat_params.set_linearization_level(2);
+				// Подсказки для поиска: попробовать сначала более "жадную" стратегию
+				// satParams.set_search_branching(SatParameters::FIXED_SEARCH);
+				//
+				// Решение
+				//
+				CpSolverResponse response = SolveWithParameters(imblk.M.Build(), sat_params);
+				auto   t_end = std::chrono::steady_clock::now();
+				const  uint solve_ms = static_cast<uint>(std::chrono::duration_cast<std::chrono::milliseconds>(t_end - t_start).count());
+				{ // Извлечение результата
+					rR.SolveTimeMSec = solve_ms;
+					auto cpStatus = response.status();
+					if(cpStatus == CpSolverStatus::INFEASIBLE) {
+						rR.Status = PPOptiModule::stInfeasible;
+					}
+					else if(oneof2(cpStatus, CpSolverStatus::OPTIMAL, CpSolverStatus::FEASIBLE)) {
+						rR.Status = (cpStatus == CpSolverStatus::OPTIMAL) ? PPOptiModule::stOptimal : PPOptiModule::stFeasible;
+						for(uint s = 0; s < SheetInst.getCount(); s++) {
+							const  BaseInstance & r_sheet = SheetInst.at(s);
+							SatBlock_Sheet_WithCuttingDir & r_sb_sheet_dir_x = imblk._SheetList[(SheetInst.getCount() * PPOptiModule::CuttingStock2D::cuttingdirX) + s];
+							SatBlock_Sheet_WithCuttingDir & r_sb_sheet_dir_y = imblk._SheetList[(SheetInst.getCount() * PPOptiModule::CuttingStock2D::cuttingdirY) + s];
+							SatBlock_Sheet_WithCuttingDir * p_sb_sheet = 0;
+							const  bool is_sheet_dir_x_used = SolutionBooleanValue(response, r_sb_sheet_dir_x._IsEntryActive);
+							const  bool is_sheet_dir_y_used = SolutionBooleanValue(response, r_sb_sheet_dir_y._IsEntryActive);
+							assert(r_sb_sheet_dir_x.SheetIdx == s);
+							assert(r_sb_sheet_dir_y.SheetIdx == s);
+							assert(r_sb_sheet_dir_x.CuttingDir == PPOptiModule::CuttingStock2D::cuttingdirX);
+							assert(r_sb_sheet_dir_y.CuttingDir == PPOptiModule::CuttingStock2D::cuttingdirY);
+							if(is_sheet_dir_x_used && is_sheet_dir_y_used) { // Я проебался в моделе
+								assert(0);
+							}
+							else if(is_sheet_dir_x_used) {
+								p_sb_sheet = &r_sb_sheet_dir_x;
+							}
+							else if(is_sheet_dir_y_used) {
+								p_sb_sheet = &r_sb_sheet_dir_y;
+							}
+							if(p_sb_sheet) {
+								PPOptiModule::CuttingStock2D::UsedSheet * p_us = rR.SheetList.CreateNewItem();
+								if(p_us) {
+									//const  BaseInstance & r_si = SheetInst.at(s);
+									p_us->SheetUedID = r_sheet.OriginalUedID;
+									p_us->SheetInstance  = r_sheet.Instance;
+									p_us->TotalArea = static_cast<uint>(r_sheet.Size.GetArea());
+									p_us->UsedArea  = 0;
+									for(uint k = 0; k < p_sb_sheet->_StripList.size(); k++) {
+										SatBlock_Strip & r_sb_strip = p_sb_sheet->_StripList[k];
+										const  bool is_strip_used = SolutionBooleanValue(response, r_sb_strip._IsActive);
+										if(is_strip_used) {
+											const  int strip_start = static_cast<int>(SolutionIntegerValue(response, r_sb_strip._Start));
+											const  int strip_len = static_cast<int>(SolutionIntegerValue(response, r_sb_strip._Len));
+											//for(const auto & pos : pieceOnStrip[s][k]) {
+											for(uint pci = 0; pci < r_sb_strip.PcList.size(); pci++) {
+												SatBlock_PieceOnStrip & r_sb_pos = r_sb_strip.PcList[pci];
+												assert(r_sb_pos.SheetIdx == s);
+												const  bool is_pc_assigned = SolutionBooleanValue(response, r_sb_pos._IsEntryAssigned);
+												if(is_pc_assigned) {
+													PPOptiModule::CuttingStock2D::Placement pl;
+													const  BaseInstance & r_pc = PieceInst.at(r_sb_pos.PieceIdx);
+													pl.ItemUedID     = r_pc.OriginalUedID;
+													pl.ItemInstance  = r_pc.Instance;
+													pl.SheetUedID    = r_sheet.OriginalUedID;
+													pl.SheetInstance = r_sheet.Instance;
+                    
+													int _pc_len = static_cast<int>(SolutionIntegerValue(response, r_sb_pos._ActualLen));
+													int _pc_cross_len = static_cast<int>(SolutionIntegerValue(response, r_sb_pos._ActualCrossLen));
+													int _pc_pos = static_cast<int>(SolutionIntegerValue(response, r_sb_pos._Pos));
+													const  bool is_rotated = SolutionBooleanValue(response, r_sb_pos._IsRotated);
+													// В следующих двух блоках я легко мог допустить ошибку! {
+													if(p_sb_sheet->CuttingDir == PPOptiModule::CuttingStock2D::cuttingdirX) {
+														pl.Pt.Set(strip_start, _pc_pos);
+														pl.Sz.Set(_pc_len, _pc_cross_len);
+														pl.SetRotated(is_rotated);
+													}
+													else {
+														assert(p_sb_sheet->CuttingDir == PPOptiModule::CuttingStock2D::cuttingdirY);
+														pl.Pt.Set(_pc_pos, strip_start);
+														pl.Sz.Set(_pc_cross_len, _pc_len);
+														pl.SetRotated(is_rotated);
+													}
+													// }
+													p_us->UsedArea += static_cast<uint>(pl.Sz.GetArea());
+													p_us->ItemList.insert(&pl);
+													rR.AllPlacements.insert(&pl);
+												}
+											}
+										}
+									}
+									rR.TotalCost += r_sheet.Cost;
+								}
+							}
+						}
+						rR.TotalSheetsUsed   = rR.SheetList.getCountI();
+						rR.TotalPiecesPlaced = rR.AllPlacements.getCountI();
+						uint total_area = 0;
+						uint used_area = 0;
+						for(uint i = 0; i < rR.SheetList.getCount(); i++) {
+							const PPOptiModule::CuttingStock2D::UsedSheet * p_s = rR.SheetList.at(i);
+							if(p_s) {
+								total_area += p_s->TotalArea;
+								used_area  += p_s->UsedArea;
+							}
+						}
+						rR.TotalWasteArea = total_area - used_area;
+					}
+					else {
+						rR.Status = PPOptiModule::stTimeout;
+					}
+				}
+			}
+			ok = rR.IsSuccess();
 		}
 	}
 	return ok;
@@ -215,23 +687,23 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 {
     rR.Z();
     ExpandInstances();
-    rR.TotalPiecesRequested = static_cast<int>(PieceInst.size());
-    if(PieceInst.empty()) {
+    rR.TotalPiecesRequested = PieceInst.getCountI();
+    if(!PieceInst.getCount()) {
         rR.Status = PPOptiModule::stFeasible;
         return true;
     }
-    else if(SheetInst.empty()) {
+    else if(!SheetInst.getCount()) {
         rR.Status = PPOptiModule::stInfeasible;
         return false;
     }
 	else {
 		auto   t_start = std::chrono::steady_clock::now();
-		const  int  piece_count = static_cast<int>(PieceInst.size());
-		const  int  sheet_count = static_cast<int>(SheetInst.size());
+		const  int  piece_count = PieceInst.getCountI();
+		const  int  sheet_count = SheetInst.getCountI();
 		const  int  kerf = static_cast<int>(R_Base.EB.TaskCfg.KerfWidth);
-		const  int  spacing = static_cast<int>(R_Base.EB.TaskCfg.Spacing);
-		const  int  extra = kerf + spacing;
-		const  bool allow_rotation = !(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fTexturedMaterial);
+		//const  int  spacing = static_cast<int>(R_Base.EB.TaskCfg.Spacing);
+		const  int  extra = kerf /*+ spacing*/;
+		const  bool allow_rotation = true; //!(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fTexturedMaterial);
 		const  bool guillotine     = LOGIC(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fGuillotineCut);
 		const  bool allow_partial  = LOGIC(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fAllowPartial);
 		CpModelBuilder model;
@@ -245,8 +717,9 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 		int minPieceH = INT_MAX;
 		int maxPieceH = 0;
 		for(int p = 0; p < piece_count; p++) {
-			int h = PieceInst[p].Size.y;
-			int w = PieceInst[p].Size.x;
+			const  BaseInstance & r_pc = PieceInst.at(p);
+			int h = r_pc.Size.y;
+			int w = r_pc.Size.x;
 			int minh = allow_rotation ? smin(w, h) : h;
 			int maxh = allow_rotation ? smax(w, h) : h;
 			SETMIN(minPieceH, minh);
@@ -256,8 +729,9 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 		int maxSheetH = 0;
 		int maxSheetW = 0;
 		for(int s = 0; s < sheet_count; s++) {
-			SETMAX(maxSheetH, SheetInst[s].Size.y);
-			SETMAX(maxSheetW, SheetInst[s].Size.x);
+			const  BaseInstance & r_si = SheetInst.at(s);
+			SETMAX(maxSheetH, r_si.Size.y);
+			SETMAX(maxSheetW, r_si.Size.x);
 		}
 		const int maxStrips = (minPieceH > 0) ? (maxSheetH / minPieceH) : piece_count; // Максимальное число полос на листе
 		const int maxStripsPerSheet = smin(maxStrips, smin(piece_count, 32)); // Ограничим разумным числом
@@ -293,10 +767,10 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 		std::vector <std::vector <BoolVar>> allAssignments(piece_count); // assignment[p] — все BoolVar для детали p (по всем листам и полосам)
 		//
 		// Для хранения данных, необходимых ExtractResult
-		// Мы будем собирать PlacementVars-совместимую структуру
-		std::vector <std::vector <PlacementVars>> pvars(sheet_count);
+		// Мы будем собирать SatBlock_Placement-совместимую структуру
+		std::vector <std::vector <SatBlock_Placement>> pvars(sheet_count);
 		for(int s = 0; s < sheet_count; s++) {
-			const BaseInstance & r_si = SheetInst[s];
+			const BaseInstance & r_si = SheetInst.at(s);
 			const int sheetW = r_si.Size.x;
 			const int sheetH = r_si.Size.y;
 			const int num_strips_here = smax(smin(maxStripsPerSheet, sheetH / (minPieceH > 0 ? minPieceH : 1)), 1);
@@ -348,7 +822,7 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 				std::vector <IntVar>  heightsHere; // actual_h для каждой детали
             
 				for(int p = 0; p < piece_count; p++) {
-					const BaseInstance & r_pi = PieceInst[p];
+					const BaseInstance & r_pi = PieceInst.at(p);
 					// Проверяем, может ли деталь в принципе поместиться на этом листе
 					const bool fitNormal  = (r_pi.Size.x <= sheetW && r_pi.Size.y <= sheetH);
 					const bool fitRotated = allow_rotation && (r_pi.Size.y <= sheetW && r_pi.Size.x <= sheetH);
@@ -411,7 +885,7 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 				//
 				if(guillotine) {
 					// 1D NoOverlap по X внутри полосы
-					std::vector<IntervalVar> xIntervals;
+					std::vector <IntervalVar> xIntervals;
 					for(uint pidx = 0; pidx < pieceOnStrip[s][k].size(); pidx++) {
 						PieceOnStrip & pos = pieceOnStrip[s][k][pidx];
 						IntVar xSize;
@@ -520,7 +994,7 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 		// Symmetry breaking: одинаковые листы по порядку
 		//
 		for(int s = 1; s < sheet_count; s++) {
-			if(SheetInst[s].RefIdx == SheetInst[s-1].RefIdx) {
+			if(SheetInst.at(s).RefIdx == SheetInst.at(s-1).RefIdx) {
 				// Запрещено использовать Лист №2, если еще не использован Лист №1". Это отсекает миллиарды дублирующих вариантов в дереве поиска
 				model.AddLessOrEqual(sheet_used[s], sheet_used[s-1]); 
 			}
@@ -547,7 +1021,7 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 				{
 					LinearExpr costExpr;
 					for(int s = 0; s < sheet_count; s++) {
-						const  int cost_int = static_cast<int>(SheetInst[s].Cost * 1000);
+						const  int cost_int = static_cast<int>(SheetInst.at(s).Cost * 1000);
 						costExpr += LinearExpr(sheet_used[s]) * cost_int;
 					}
 					objective = costExpr * PRIMARY_WEIGHT;
@@ -558,7 +1032,7 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 				{
 					LinearExpr areaExpr;
 					for(int s = 0; s < sheet_count; s++) {
-						const  int area = SheetInst[s].Size.GetArea();
+						const  int area = SheetInst.at(s).Size.GetArea();
 						areaExpr += LinearExpr(sheet_used[s]) * area;
 					}
 					objective = areaExpr * PRIMARY_WEIGHT;
@@ -571,10 +1045,11 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 		{
 			LinearExpr compactExpr;
 			for(int s = 0; s < sheet_count; s++) {
+				const  BaseInstance & r_si = SheetInst.at(s);
 				for(uint k = 0; k < strips[s].size(); k++) {
 					// Минимизируем высоту каждой полосы * ширину листа
 					// Это эффективно минимизирует "занятую площадь"
-					compactExpr += LinearExpr(strips[s][k].height) * SheetInst[s].Size.x;
+					compactExpr += LinearExpr(strips[s][k].height) * r_si.Size.x;
 				}
 			}
 			objective += compactExpr * COMPACT_WEIGHT;
@@ -623,9 +1098,10 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 				if(SolutionBooleanValue(response, sheet_used[s])) {
 					PPOptiModule::CuttingStock2D::UsedSheet * p_us = rR.SheetList.CreateNewItem();
 					if(p_us) {
-						p_us->SheetUedID = SheetInst[s].OriginalUedID;
-						p_us->SheetInstance  = SheetInst[s].Instance;
-						p_us->TotalArea = static_cast<uint>(SheetInst[s].Size.GetArea());
+						const  BaseInstance & r_si = SheetInst.at(s);
+						p_us->SheetUedID = r_si.OriginalUedID;
+						p_us->SheetInstance  = r_si.Instance;
+						p_us->TotalArea = static_cast<uint>(r_si.Size.GetArea());
 						p_us->UsedArea  = 0;
 						for(uint k = 0; k < strips[s].size(); k++) {
 							if(SolutionBooleanValue(response, strips[s][k].active)) {
@@ -634,10 +1110,11 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 								for(const auto & pos : pieceOnStrip[s][k]) {
 									if(SolutionBooleanValue(response, pos.assigned)) {
 										PPOptiModule::CuttingStock2D::Placement pl;
-										pl.ItemUedID     = PieceInst[pos.pieceIdx].OriginalUedID;
-										pl.ItemInstance  = PieceInst[pos.pieceIdx].Instance;
-										pl.SheetUedID    = SheetInst[s].OriginalUedID;
-										pl.SheetInstance = SheetInst[s].Instance;
+										const  BaseInstance & r_pc = PieceInst.at(pos.pieceIdx);
+										pl.ItemUedID     = r_pc.OriginalUedID;
+										pl.ItemInstance  = r_pc.Instance;
+										pl.SheetUedID    = r_si.OriginalUedID;
+										pl.SheetInstance = r_si.Instance;
                     
 										int aw = static_cast<int>(SolutionIntegerValue(response, pos.actualW));
 										int ah = static_cast<int>(SolutionIntegerValue(response, pos.actualH));
@@ -655,7 +1132,7 @@ bool OrToolsSolver_CuttingStock2D::SolveInternal_(PPOptiModule::CuttingStock2D::
 							}
 						}
 						//rR.Sheets.insert(&us);
-						rR.TotalCost += SheetInst[s].Cost;
+						rR.TotalCost += r_si.Cost;
 					}
 				}
 			}
@@ -684,19 +1161,19 @@ bool OrToolsSolver_CuttingStock2D::SolveFreePlacementInternal(PPOptiModule::Cutt
 	rR.Z();
 	bool   ok = false;
 	ExpandInstances();
-	rR.TotalPiecesRequested = static_cast<int>(PieceInst.size());
-	if(PieceInst.empty()) {
+	rR.TotalPiecesRequested = static_cast<int>(PieceInst.getCount());
+	if(!PieceInst.getCount()) {
 		rR.Status = PPOptiModule::stFeasible;
 	}
-	else if(SheetInst.empty()) {
+	else if(!SheetInst.getCount()) {
 		rR.Status = PPOptiModule::stInfeasible;
 	}
 	else {
 		auto t_start = std::chrono::steady_clock::now();
-		const int piece_count = static_cast<int>(PieceInst.size());
-		const int sheet_count = static_cast<int>(SheetInst.size());
-		const int extra = static_cast<int>(R_Base.EB.TaskCfg.KerfWidth + R_Base.EB.TaskCfg.Spacing);
-		const bool allow_rotation = !LOGIC(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fTexturedMaterial);
+		const int piece_count = PieceInst.getCountI();
+		const int sheet_count = SheetInst.getCountI();
+		const int extra = static_cast<int>(R_Base.EB.TaskCfg.KerfWidth/*+ R_Base.EB.TaskCfg.Spacing*/);
+		const bool allow_rotation = true; // !LOGIC(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fTexturedMaterial);
 		// (это ограничение отрабатывается в SolveInternal_) const bool guillotine     = LOGIC(Cfg.Flags & Config::fGuillotineCut);
 		const bool allow_partial  = LOGIC(R_Base.EB.TaskCfg.Flags & PPOptiModule::CuttingStock2D::Config::fAllowPartial);
 
@@ -708,23 +1185,23 @@ bool OrToolsSolver_CuttingStock2D::SolveFreePlacementInternal(PPOptiModule::Cutt
 			sheet_used[s] = model.NewBoolVar();
 		}
 		// --- Переменные размещения ---
-		// pvars[s] — вектор PlacementVars для деталей, потенциально назначенных на лист s
-		std::vector <std::vector <PlacementVars>> pvars(sheet_count);
+		// pvars[s] — вектор SatBlock_Placement для деталей, потенциально назначенных на лист s
+		std::vector <std::vector <SatBlock_Placement>> pvars(sheet_count);
 
 		// assignment[p][s] — BoolVar: деталь p назначена на лист s
 		std::vector <std::vector <BoolVar>> assignment(piece_count);
 		for(int p = 0; p < piece_count; p++) {
-			const BaseInstance & r_pi = PieceInst[p];
+			const BaseInstance & r_pi = PieceInst.at(p);
 			assignment[p].resize(sheet_count);
 			for(int s = 0; s < sheet_count; s++) {
-				const BaseInstance & r_si = SheetInst[s];
+				const BaseInstance & r_si = SheetInst.at(s);
 				const bool fitNormal  = (r_pi.Size.x <= r_si.Size.x && r_pi.Size.y <= r_si.Size.y);
 				const bool fitRotated = allow_rotation && (r_pi.Size.y <= r_si.Size.x && r_pi.Size.x <= r_si.Size.y);
 				if(!fitNormal && !fitRotated) {
 					assignment[p][s] = model.FalseVar();
 				}
 				else {
-					PlacementVars pv;
+					SatBlock_Placement pv;
 					pv.PieceInstIdx = p;
 					pv.SheetInstIdx = s;
 					pv.Assigned = model.NewBoolVar();
@@ -845,7 +1322,7 @@ bool OrToolsSolver_CuttingStock2D::SolveFreePlacementInternal(PPOptiModule::Cutt
 		}*/
 		// --- Symmetry breaking: одинаковые листы использовать по порядку ---
 		for(int s = 1; s < sheet_count; s++) {
-			if(SheetInst[s].RefIdx == SheetInst[s-1].RefIdx) {
+			if(SheetInst.at(s).RefIdx == SheetInst.at(s-1).RefIdx) {
 				// Если лист s-1 не используется, то и лист s не используется
 				model.AddLessOrEqual(sheet_used[s], sheet_used[s-1]);
 			}
@@ -855,7 +1332,7 @@ bool OrToolsSolver_CuttingStock2D::SolveFreePlacementInternal(PPOptiModule::Cutt
 		{
 			std::map <int, std::vector<int>> bomGroups; // BomIdx -> [pieceInstIdx...]
 			for(int p = 0; p < piece_count; p++) {
-				bomGroups[PieceInst[p].RefIdx].push_back(p);
+				bomGroups[PieceInst.at(p).RefIdx].push_back(p);
 			}
 			for(auto & [bomIdx, group] : bomGroups) {
 				if(group.size() > 1) {
@@ -903,7 +1380,7 @@ bool OrToolsSolver_CuttingStock2D::SolveFreePlacementInternal(PPOptiModule::Cutt
 				{
 					LinearExpr cost_expr;
 					for(int s = 0; s < sheet_count; s++) {
-						const  int cost_int = static_cast<int>(SheetInst[s].Cost * 1000);
+						const  int cost_int = static_cast<int>(SheetInst.at(s).Cost * 1000);
 						cost_expr += LinearExpr(sheet_used[s]) * cost_int;
 					}
 					model.Minimize(cost_expr);
@@ -915,7 +1392,7 @@ bool OrToolsSolver_CuttingStock2D::SolveFreePlacementInternal(PPOptiModule::Cutt
 					// Минимизация суммарной площади используемых листов (площадь деталей фиксирована => эквивалентно минимизации отходов)
 					LinearExpr area_expr;
 					for(int s = 0; s < sheet_count; s++) {
-						area_expr += LinearExpr(sheet_used[s]) * SheetInst[s].Size.GetArea();
+						area_expr += LinearExpr(sheet_used[s]) * SheetInst.at(s).Size.GetArea();
 					}
 					model.Minimize(area_expr);
 				}
@@ -940,10 +1417,10 @@ bool OrToolsSolver_CuttingStock2D::SolveFreePlacementInternal(PPOptiModule::Cutt
 }
 		
 void OrToolsSolver_CuttingStock2D::ExtractResult(const CpSolverResponse & response, 
-	const std::vector<std::vector<PlacementVars>> & pvars, const std::vector<BoolVar> & rSheetUsed, uint solveMs, PPOptiModule::CuttingStock2D::Result & rR)
+	const std::vector<std::vector<SatBlock_Placement>> & pvars, const std::vector<BoolVar> & rSheetUsed, uint solveMs, PPOptiModule::CuttingStock2D::Result & rR)
 {
 	rR.SolveTimeMSec = solveMs;
-	rR.TotalPiecesRequested = static_cast<int>(PieceInst.size());
+	rR.TotalPiecesRequested = PieceInst.getCountI();
 	auto cpStatus = response.status();
 	if(cpStatus == CpSolverStatus::INFEASIBLE) {
 		rR.Status = PPOptiModule::stInfeasible;
@@ -954,23 +1431,25 @@ void OrToolsSolver_CuttingStock2D::ExtractResult(const CpSolverResponse & respon
 			rR.Status = PPOptiModule::stOptimal;
 		else if(cpStatus == CpSolverStatus::FEASIBLE)
 			rR.Status = PPOptiModule::stFeasible;
-		const int sheet_count = static_cast<int>(SheetInst.size());
+		const int sheet_count = SheetInst.getCountI();
 		// Собрать использованные листы
 		for(int s = 0; s < sheet_count; s++) {
 			if(SolutionBooleanValue(response, rSheetUsed[s])) {
 				PPOptiModule::CuttingStock2D::UsedSheet * p_us = rR.SheetList.CreateNewItem();
 				if(p_us) {
-					p_us->SheetUedID = SheetInst[s].OriginalUedID;
-					p_us->SheetInstance = SheetInst[s].Instance;
-					p_us->TotalArea = static_cast<uint>(SheetInst[s].Size.x * SheetInst[s].Size.y);
+					const  BaseInstance & r_si = SheetInst.at(s);
+					p_us->SheetUedID = r_si.OriginalUedID;
+					p_us->SheetInstance = r_si.Instance;
+					p_us->TotalArea = static_cast<uint>(r_si.Size.x * r_si.Size.y);
 					p_us->UsedArea = 0;
 					for(const auto & pv : pvars[s]) {
 						if(SolutionBooleanValue(response, pv.Assigned)) {
 							PPOptiModule::CuttingStock2D::Placement pl;
-							pl.ItemUedID     = PieceInst[pv.PieceInstIdx].OriginalUedID;
-							pl.ItemInstance  = PieceInst[pv.PieceInstIdx].Instance;
-							pl.SheetUedID    = SheetInst[s].OriginalUedID;
-							pl.SheetInstance = SheetInst[s].Instance;
+							const  BaseInstance & r_pc = PieceInst.at(pv.PieceInstIdx);
+							pl.ItemUedID     = r_pc.OriginalUedID;
+							pl.ItemInstance  = r_pc.Instance;
+							pl.SheetUedID    = r_si.OriginalUedID;
+							pl.SheetInstance = r_si.Instance;
 							pl.Pt.Set(static_cast<int>(SolutionIntegerValue(response, pv.XStart)), static_cast<int>(SolutionIntegerValue(response, pv.YStart)));
 							pl.Sz.Set(static_cast<int>(SolutionIntegerValue(response, pv.ActualWidth)), static_cast<int>(SolutionIntegerValue(response, pv.ActualHeight)));
 							pl.SetRotated(SolutionBooleanValue(response, pv.Rotated));
@@ -979,7 +1458,7 @@ void OrToolsSolver_CuttingStock2D::ExtractResult(const CpSolverResponse & respon
 							rR.AllPlacements.insert(&pl);
 						}
 					}
-					rR.TotalCost += SheetInst[s].Cost;
+					rR.TotalCost += r_si.Cost;
 				}
 			}
 		}
@@ -1034,11 +1513,16 @@ bool PPOptiModule::CuttingStock2D::Solve(const ExecutionBlock & rEb, Result & rR
 	bool   ok = false;
 	EB = rEb;
 	OrToolsSolver_CuttingStock2D s_(*this);
-	if(EB.TaskCfg.Flags & Config::fGuillotineCut) {
-		ok = s_.SolveInternal_(rR);
+	if(true) {
+	ok = s_.SolveInternal_NewVariant(rR);
 	}
 	else {
-		ok = s_.SolveFreePlacementInternal(rR);
+		if(EB.TaskCfg.Flags & Config::fGuillotineCut) {
+			ok = s_.SolveInternal_(rR);
+		}
+		else {
+			ok = s_.SolveFreePlacementInternal(rR);
+		}
 	}
 	return ok;
 }
@@ -1047,11 +1531,16 @@ bool PPOptiModule::CuttingStock2D::Solve(PPOptiModule::CuttingStock2D::Result & 
 {
 	bool   ok = false;
 	OrToolsSolver_CuttingStock2D s_(*this);
-	if(EB.TaskCfg.Flags & Config::fGuillotineCut) {
-		ok = s_.SolveInternal_(rR);
+	if(true) {
+		ok = s_.SolveInternal_NewVariant(rR);
 	}
 	else {
-		ok = s_.SolveFreePlacementInternal(rR);
+		if(EB.TaskCfg.Flags & Config::fGuillotineCut) {
+			ok = s_.SolveInternal_(rR);
+		}
+		else {
+			ok = s_.SolveFreePlacementInternal(rR);
+		}
 	}
 	return ok;
 }

@@ -81,8 +81,8 @@ int showInputLineCalc(TDialog *, uint);    // Prototype (VTBUTTON.CPP)
 //   ! 7 Внести товар из буфера ввода в список  Enter
 //   ! 8 Очистить буфер ввода                   Escape
 //
-struct SaComplexEntry {
-	SaComplexEntry(PPID goodsID, double qtty) : GoodsID(goodsID), FinalGoodsID(0), Qtty(qtty), OrgPrice(0.0), FinalPrice(0.0), Flags(0)
+struct SaComplexEntry : public PPBTE_QP { // @v12.8.6 PPBTE_QP
+	SaComplexEntry(PPID goodsID, double qtty) : PPBTE_QP(goodsID, qtty), /*GoodsID(goodsID),*/ FinalGoodsID(0), /*Qtty(qtty), OrgPrice(0.0),*/ FinalPrice(0.0), Flags(0)
 	{
 	}
 	bool   IsComplete() const { return (GoodsID && (!(Flags & fGeneric) || FinalGoodsID)); }
@@ -90,18 +90,18 @@ struct SaComplexEntry {
 	enum {
 		fGeneric = 0x0001 // Товар GoodsID является обобщенным
 	};
-	PPID   GoodsID;
+	// @v12.8.6 (PPBTE_QP) PPID   GoodsID;
 	PPID   FinalGoodsID;
 	long   Flags;
-	double Qtty;
-	double OrgPrice;
+	// @v12.8.6 (PPBTE_QP) double Qtty;
+	// @v12.8.6 (PPBTE_QP) double OrgPrice;
 	double FinalPrice;
 	RAssocArray GenericList; // Key - goodsID, Val - price
 };
 
-class SaComplex : public TSArray <SaComplexEntry> {
+class SaComplex : public TSArray <SaComplexEntry>, public PPBTE_QP {
 public:
-	SaComplex() : TSArray <SaComplexEntry> (), GoodsID(0), StrucID(0), Qtty(0.0), Price(0.0)
+	SaComplex() : TSArray <SaComplexEntry>(), PPBTE_QP(), StrucID(0)/*, GoodsID(0), Qtty(0.0), Price(0.0)*/
 	{
 	}
 	void   Init(PPID goodsID, PPID strucID, double qtty);
@@ -110,10 +110,10 @@ public:
 	bool   Subst(uint itemIdx, uint entryItemIdx) { return (itemIdx < getCount() && at(itemIdx).Subst(entryItemIdx) > 0) ? RecalcFinalPrice() : false; }
 	bool   IsComplete() const;
 
-	PPID   GoodsID;
+	// @v12.8.6 (PPBTE_QP) PPID   GoodsID;
 	PPID   StrucID;
-	double Qtty;
-	double Price;
+	// @v12.8.6 (PPBTE_QP) double Qtty;
+	// @v12.8.6 (PPBTE_QP) double Price;
 private:
 	virtual void FASTCALL freeItem(void *);
 };
@@ -123,7 +123,7 @@ int SaComplexEntry::Subst(uint genListIdx)
 	int    ok = 1;
 	if(genListIdx < GenericList.getCount()) {
 		FinalGoodsID = GenericList.at(genListIdx).Key;
-		OrgPrice = GenericList.at(genListIdx).Val;
+		Price = GenericList.at(genListIdx).Val;
 	}
 	else
 		ok = 0;
@@ -170,12 +170,12 @@ bool SaComplex::RecalcFinalPrice()
 	RAssocArray template_list, list;
 	for(uint i = 0; i < getCount(); i++) {
 		const SaComplexEntry & r_entry = at(i);
-		template_list.Add(r_entry.GoodsID, r_entry.OrgPrice * r_entry.Qtty);
+		template_list.Add(r_entry.GoodsID, r_entry.GetAmount());
 	}
 	if(template_list.Distribute(Price * Qtty, RAssocArray::dfRound|RAssocArray::dfReset, 0, list) > 0) {
 		for(uint i = 0; i < getCount(); i++) {
 			SaComplexEntry & r_entry = at(i);
-			r_entry.FinalPrice = (r_entry.Qtty > 0.0) ? (list.Get(r_entry.GoodsID) / r_entry.Qtty) : r_entry.OrgPrice;
+			r_entry.FinalPrice = (r_entry.Qtty > 0.0) ? (list.Get(r_entry.GoodsID) / r_entry.Qtty) : r_entry.Price;
 		}
 	}
 	else
@@ -2242,7 +2242,7 @@ void CPosProcessor::Helper_SetupDiscount(SetupDiscountBlock & rBlk)
 				{
 					for(uint i = 0; i < P.getCount(); i++) {
 						CCheckItem & r_item = P.at(i);
-						const DiscountDistribution::Item * p_dd_item = r_.GetItemByRef(i+1);
+						const DiscountDistribution::Item * p_dd_item = r_.GetItemByRefC(i+1);
 						if(p_dd_item) {
 							r_item.Discount = (p_dd_item->Discount / 100.0);
 							/*if(is_ret)
@@ -2464,12 +2464,11 @@ void CPosProcessor::SetupDiscount2(uint flags) // @v12.8.5 @construction
 			double part_amount = 0.0;
 			if(!sdb.IsRounding) {
 				if(discount != 0.0) {
-					const  double temp_dis = this->RoundDis(discount);
+					const  double temp_dis = /*this->RoundDis*/R2(discount);
 					if(temp_dis < sdb.Amount_Base)
 						discount = temp_dis;
 				}
-				// @v12.8.3 @construction {
-				if(/*sdb.UseDiscountDistributionMeth*/true) {
+				{ // @v12.8.3 @construction
 					DiscountDistribution dd; 
 					DiscountDistribution::Result r_;
 					{
@@ -2488,7 +2487,7 @@ void CPosProcessor::SetupDiscount2(uint flags) // @v12.8.5 @construction
 					{
 						for(uint i = 0; i < P.getCount(); i++) {
 							CCheckItem & r_item = P.at(i);
-							const DiscountDistribution::Item * p_dd_item = r_.GetItemByRef(i+1);
+							const  DiscountDistribution::Item * p_dd_item = r_.GetItemByRefC(i+1);
 							if(p_dd_item) {
 								r_item.Discount = (p_dd_item->Discount / 100.0);
 								/*if(is_ret)
@@ -2500,7 +2499,6 @@ void CPosProcessor::SetupDiscount2(uint flags) // @v12.8.5 @construction
 						}
 					}
 				}
-				// } @v12.8.3 @construction 
 				{
 					for(uint i = 0; i < P.getCount(); i++) {
 						CCheckItem & r_item = P.at(i);
@@ -2519,7 +2517,7 @@ void CPosProcessor::SetupDiscount2(uint flags) // @v12.8.5 @construction
 								// Округлять скидку для такой позиции нельзя //
 							}
 							else {
-								d02 = this->RoundDis(d01);
+								d02 = /*this->RoundDis*/R2(d01);
 							}
 							SETMIN(d02, p); // Гарантируем то, что скидка не превысит цену
 							r_item.Discount = d02;
@@ -2577,9 +2575,9 @@ void CPosProcessor::SetupDiscount2(uint flags) // @v12.8.5 @construction
 							CCheckItem & r_item = P.at(_pos);
 							const  double qtty = fabs(r_item.Quantity);
 							const  double p    = R2(r_item.NetPrice()); // @R2
-							double d = this->RoundDis((i == (plc-1)) ? ((dis - gift_part_dis) / qtty) : (fdivnz(p * (dis - gift_part_dis), (gift_amt - gift_part_amt))));
+							double d = /*this->RoundDis*/R2((i == (plc-1)) ? ((dis - gift_part_dis) / qtty) : (fdivnz(p * (dis - gift_part_dis), (gift_amt - gift_part_amt))));
 							SETMIN(d, p); // Гарантируем то, что скидка не превысит цену
-							r_item.Discount = this->RoundDis(r_item.Discount + d);
+							r_item.Discount = /*this->RoundDis*/R2(r_item.Discount + d);
 							gift_part_dis += (d * qtty);
 							gift_part_amt += (p * qtty);
 						}
@@ -2593,12 +2591,12 @@ void CPosProcessor::SetupDiscount2(uint flags) // @v12.8.5 @construction
 				const  double p    = R2(sdb.IsRounding ? r_item.NetPrice() : r_item.Price); // @R2
 				double d = (discount - part_dis) / qtty;
 				if(!sdb.IsRounding)
-					d = this->RoundDis(d);
+					d = /*this->RoundDis*/R2(d);
 				//d = R2(d); // @v12.7.10 придется безусловно округлять - иначе по кассе может сумма не пройти ибо кассы заточены на 2 знака после точки
 				if(finish_addendum) {
 					if((r_item.Discount + d) > org_p)
 						d = org_p;
-					r_item.Discount = sdb.IsRounding ? (r_item.Discount + d) : this->RoundDis(r_item.Discount + d);
+					r_item.Discount = sdb.IsRounding ? (r_item.Discount + d) : /*this->RoundDis*/R2(r_item.Discount + d);
 				}
 				else {
 					SETMIN(d, org_p); // Гарантируем то, что скидка не превысит цену
@@ -2692,13 +2690,13 @@ int CPosProcessor::LoadComplex(PPID goodsID, SaComplex & rComplex)
 								}
 							}
 							if(r_entry.Qtty > 0.0)
-								r_entry.OrgPrice = (sum / r_entry.Qtty);
+								r_entry.Price = (sum / r_entry.Qtty);
 						}
 					}
 					else {
 						RetailGoodsInfo rgi;
 						THROW(GetRgi(r_entry.GoodsID, 0.0, 0, rgi));
-						r_entry.OrgPrice = rgi.Price;
+						r_entry.Price = rgi.Price;
 					}
 				}
 			}
@@ -5972,7 +5970,7 @@ void ComplexDinnerDialog::DrawListItem(TDrawItemData * pDrawItem)
 					RoundRect(h_dc, rc.left, rc.top, rc.right, rc.bottom, 6, 6);
 					rc.left += 4;
 				}
-				::DrawText(h_dc, SUcSwitch(temp_buf), (int)temp_buf.Len(), &rc, DT_LEFT|DT_VCENTER|DT_SINGLELINE); // @unicodeproblem
+				::DrawTextW(h_dc, SUcSwitchW(temp_buf), temp_buf.LenI(), &rc, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
 			}
 		}
 		else
@@ -5987,12 +5985,12 @@ int ComplexDinnerDialog::setupList()
 	SString temp_buf;
 	StringSet ss(SLBColumnDelim);
 	for(uint i = 0; i < Data.getCount(); i++) {
-		const SaComplexEntry & r_entry = Data.at(i);
+		const  SaComplexEntry & r_entry = Data.at(i);
 		const  PPID goods_id = NZOR(r_entry.FinalGoodsID, r_entry.GoodsID);
 		ss.Z();
 		ss.add(GetGoodsName(goods_id, temp_buf));
 		ss.add(temp_buf.Z().Cat(r_entry.Qtty, MKSFMTD(0, 3, NMBF_NOTRAILZ)));
-		ss.add(temp_buf.Z().Cat(r_entry.OrgPrice, SFMT_MONEY));
+		ss.add(temp_buf.Z().Cat(r_entry.Price, SFMT_MONEY));
 		ss.add(temp_buf.Z().Cat(r_entry.FinalPrice, SFMT_MONEY));
 		total += (r_entry.FinalPrice * r_entry.Qtty);
 		addStringToList(i+1, ss.getBuf());
@@ -6679,7 +6677,8 @@ public:
 		double Discount;
 		char   Serial[64];
 	};
-	SplitSuspCheckDialog(uint dlgId, CCheckPacket * pPack, ListToListUIData * pData, SArray * pLeft, SArray * pRight) : Lst2LstAryDialog(dlgId, pData, pLeft, pRight), P_Pack(pPack)
+	SplitSuspCheckDialog(uint dlgId, CCheckPacket * pPack, ListToListParamBase * pData, SArray * pLeft, SArray * pRight) : 
+		Lst2LstAryDialog(dlgId, pData, pLeft, pRight), P_Pack(pPack)
 	{
 		SString agent_name;
 		const double amount = MONEYTOLDBL(P_Pack->Rec.Amount);
@@ -6834,7 +6833,7 @@ int SelCheckListDialog::SplitCheck()
 			}
 		}
 		if(left_list.getCount()) {
-			ListToListUIData ui_data;
+			ListToListParamBase ui_data;
 			ui_data.LeftCtlId  = CTL_SPLITSUSCHK_LIST1;
 			ui_data.RightCtlId = CTL_SPLITSUSCHK_LIST2;
 			THROW(CheckDialogPtr(&(dlg = new SplitSuspCheckDialog(dlg_id, &pack, &ui_data, &left_list, &right_list))));
@@ -13334,7 +13333,7 @@ int CPosProcessor::SetupNewRow(PgsBlock & rBlk, PPID giftID/*=0*/)
 				//
 				// Начисление на кредитную карту
 				//
-				rgi.ID = rBlk.GoodsID;
+				rgi.GoodsID = rBlk.GoodsID;
 				if(GObj.Fetch(rBlk.GoodsID, &goods_rec) > 0) {
 					STRNSCPY(rgi.Name, goods_rec.Name);
 					GObj.FetchSingleBarcode(rBlk.GoodsID, temp_buf);
@@ -13376,7 +13375,7 @@ int CPosProcessor::SetupNewRow(PgsBlock & rBlk, PPID giftID/*=0*/)
 					}
 					if(is_price_defined || giftID || r == 2000/*начисление на кредитную карту*/) {
 						CCheckItem & r_item = P.GetCur();
-						r_item.GoodsID = rgi.ID;
+						r_item.GoodsID = rgi.GoodsID;
 						STRNSCPY(r_item.GoodsName, rgi.Name);
 						STRNSCPY(r_item.BarCode,   rgi.BarCode);
 						r_item.Quantity = R6((IsCurrentOp(CCOP_RETURN)) ? -fabs(rBlk.Qtty) : fabs(rBlk.Qtty));

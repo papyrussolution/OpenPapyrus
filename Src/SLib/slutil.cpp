@@ -39,6 +39,13 @@ IMPL_CMPFUNC(_2long, i1, i2)
 	return r ? r : COMPARE(static_cast<const _2long *>(i1)->v2, static_cast<const _2long *>(i2)->v2);
 }
 
+IMPL_CMPFUNC(_2long_desc, i1, i2) // @v12.8.6
+{
+	struct _2long { long   v1, v2; };
+	int    r = COMPARE(static_cast<const _2long *>(i2)->v1, static_cast<const _2long *>(i1)->v1);
+	return r ? r : COMPARE(static_cast<const _2long *>(i2)->v2, static_cast<const _2long *>(i1)->v2);
+}
+
 IMPL_CMPFUNC(_2int64, i1, i2)
 {
 	struct _2longlong { int64   v1, v2; };

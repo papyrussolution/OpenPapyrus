@@ -7,7 +7,7 @@
 
 // @v12.2.4 (более на актуально) static const TRect _DefLwRect(0, 0, /*80*/0, 25); // @v11.9.5 Из-за того, что ширина списка теперь определяется настройками в uid-papyrus.json здесь она должна быть равна 0
 
-ListWindow::ListWindow(ListBoxDef * pDef, TView * pLinkView) : TDialog(0, 0, coNothing), P_HintButton(0), PrepareSearchLetter(0), TbId(0)
+ListWindow::ListWindow(ListBoxDef * pDef, TView * pLinkView) : TDialog(0, 0, coNothing), PrepareSearchLetter(0), TbId(0)
 {
 	P_Lb = new ListWindowSmartListBox(TRect::_defr_, pDef, pLinkView);
 	setDef(pDef);
@@ -15,7 +15,7 @@ ListWindow::ListWindow(ListBoxDef * pDef, TView * pLinkView) : TDialog(0, 0, coN
 	Insert_(&b->SetId(IDOK)); /*CTLID_LISTBOXOKBUTTON*/
 }
 
-ListWindow::ListWindow() : TDialog(0, 0, coNothing), P_Def(0), P_HintButton(0), PrepareSearchLetter(0), P_Lb(0), TbId(0)
+ListWindow::ListWindow() : TDialog(0, 0, coNothing), P_Def(0), PrepareSearchLetter(0), P_Lb(0), TbId(0)
 {
 }
 
@@ -50,7 +50,7 @@ void ListWindow::executeNM(HWND parent)
 	Move_(0, 0);
 	if(DlgFlags & fLarge) {
 		P_Def->SetOption(lbtSelNotify, 1);
-		::SendDlgItemMessage(H(), CTL_LBX_LIST, LB_SETITEMHEIGHT, 0, static_cast<LPARAM>(40));
+		::SendDlgItemMessageW(H(), CTL_LBX_LIST, LB_SETITEMHEIGHT, 0, static_cast<LPARAM>(40));
 	}
 }
 
@@ -180,8 +180,9 @@ IMPL_HANDLE_EVENT(ListWindow)
 				if(!IsInState(sfModal))
 					clearEvent(event);
 			}
-			else if(oneof2(TVCMD, cmLBDblClk, cmLBItemSelected))
+			else if(oneof2(TVCMD, cmLBDblClk, cmLBItemSelected)) {
 				event.setCmd(cmOK, 0);
+			}
 			else if(TVCMD == cmRightClick) {
 				TMenuPopup menu;
 				SString item_text;

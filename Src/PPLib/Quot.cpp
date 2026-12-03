@@ -436,7 +436,7 @@ int QuotUpdDialog::editAdvOptions()
 				PPIDArray temp_list;
 				if(Data.EventList.IsExists())
 					temp_list = Data.EventList.Get();
-				ListToListData l2l_data(PPOBJ_ACTION, (void *)-1, &temp_list);
+				ListToListParam l2l_data(PPOBJ_ACTION, (void *)-1, &temp_list);
 				l2l_data.TitleStrID = 0; // PPTXT_XXX;
 				if(ListToListDialog(&l2l_data) > 0) {
 					if(temp_list.getCount())

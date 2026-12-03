@@ -1482,6 +1482,7 @@ public:
 	static constexpr uint32 SBSCryptoSignature   = 0x5F7224F2U; // @v12.6.3 Сигнатура отрезка данных SBinarySet, означающая, что данные в отрезке зашифрованы
 	static constexpr uint32 SlCryptoKeySignature = 0x3DCAD56BU; // @v12.6.3 Сигнатура класса SlCrypto::Key
 	static constexpr uint32 SlCryptoKvbSignature = 0x2F28EDAFU; // @v12.6.6 Сигнатура класса SlCrypto::KeyVerificationBlock
+	static constexpr uint32 Signature_TFloatButton = 0x4E9F4B57U; // @v12.8.6 Сигнатура класса TFloatButton
 };
 // @v11.7.4 extern const SlConstParam _SlConst_Removed;
 //
@@ -8904,6 +8905,7 @@ DECL_CMPFUNC(uint);
 DECL_CMPFUNC(double);
 DECL_CMPFUNC(float); // @v12.5.3
 DECL_CMPFUNC(_2long);
+DECL_CMPFUNC(_2long_desc); // @v12.8.6 Тоже, что и DECL_CMPFUNC(_2long), но в порядке убывания величин
 DECL_CMPFUNC(_2int64);
 DECL_CMPFUNC(LDATE);
 DECL_CMPFUNC(LDATETIME);
@@ -14847,32 +14849,75 @@ void   RationalBestApproximation(ulong givenNumerator, ulong givenDenominator, u
 //
 class DiscountDistribution { // @v12.7.10
 public:
-	static bool CheckInvariant();
-
 	enum {
-		fNoDiscount = 0x0001 // Если флаг установлен, то на элемент общая скидка не распределяется //
+		fNoDiscount  = 0x0001, // Если флаг установлен, то на элемент общая скидка не распределяется //
 	};
-	struct Item {
+	enum {
+		rfRefAsRowNo = 0x0001, // Ссылки в RefList обозначают номера строк [0..] в списке DiscountDistribution, а не Item::RefId
+		rfFinal      = 0x0002, // Скидка является финальной - после нее никакие скидки (кроме последнего выравнивания суммы) к соответствующим позициям не применяются //
+	};
+
+	struct Rule { // @v12.8.6 @construction
+		int    Id;
+		uint   RuleFlags;
+		double DiscountSum;
+		Int64Array RefList; // Если список пуст, то правило применяется ко всем строкам
+	};
+
+	class Item {
+	public:
 		DECL_INVARIANT_C();
 
 		Item(int64 refId, uint64 price, double qtty, uint flags);
+		Item(const Item & rS);
+		//
+		// Returns:
+		//   true - оригинальные значения цены и скидки сохранениы в PreservedOrgPrice и PreservedOrgDiscount
+		//   false - error. Скорее всего (orgPrice-orgDiscount) != Price
+		//
+		bool   SetPreservedOrgPriceDiscount(uint64 orgPrice, int64 orgDiscount);
+		//
+		// Descr: Если (PreservedOrgPrice - PreservedOrgDiscount) == Price, тогда присваивает их
+		//   по ссылкам rOrgPrice и rOrgDiscount и возвращает true. В противном случае - возвращает false
+		//   и по ссылкам rOrgPrice и rOrgDiscount присвает нули.
+		//
+		bool   GetPreservedOrdPriceDiscount(uint64 & rOrgPrice, int64 & rOrgDiscount) const;
 		bool   IsVariable() const;
 		bool   FASTCALL IsEqExceptDiscount(const Item & rS) const;
 		bool   FASTCALL IsEq(const Item & rS) const;
+		int64  GetNetPrice() const { return (Price - Discount); }
+		uint   GetFlags() const { return Flags; }
+		bool   SetFlag(uint f, bool set);
+
 		const  int64  RefId; // Идентификатор, с помощью которого можно ссылаться на внешние данные
 		const  uint64 Price; // Начальная цена за единицу. Если Price == 0, то элемент не участвует в распределении скидки
 		const  double Qtty;  // Количество единиц. Если Qtty == 0, то элемент не участвует в распределении скидки
-		const  uint   Flags; // DiscountDistribution::fXXX
 		int64  Discount;     // Результатная скидка за единицу. assert(Discount <= Price). Отрицательная скидка - наценка. 
 		  // Наценка может быть сколь угодно большой (не переходя за границу представления, само собой)
 		  // assert(!(Flags & fNoDiscount) || Discount == 0)
 		  // assert((Price != 0) || Discount == 0)
 		  // assert((Qtty != 0.0) || Discount == 0)
+	private:
+		uint   Flags; // DiscountDistribution::fXXX
+		// Следующие 2 поля никак не участвуют в расчетах и выполняют утилитарную функцию, позволяющую вызывающему модулю
+		// сохранить пару (цена, скидка) которая образует величину Price.
+		// После расчета можно будет результатную скидку Discount применить к (PreservedOrgPrice-PreservedOrgDiscount)
+		uint64  PreservedOrgPrice;
+		int64   PreservedOrgDiscount;
 	};
 	class Result : public TSVector <Item> {
 	public:
 		Result();
+		Result(const Result & rS);
+		Result & Z();
 		bool   CheckInvariants(double reqDiscount) const;
+		//
+		// Descr: Проверяет список на предмет того, все ли идентификаторы строк (RefId) в нем уникальны.
+		// Returns:
+		//   true - либо список содержит меньше двух строк, либо все идентификаторы RefId в строках уникальны
+		//   false - среди строк есть как минимум одна пара, у которой идентификаторы RefId одинаковы
+		//
+		bool   CheckUniqRefId() const;
 		//
 		// Descr: То же, что и CheckInvariants() но с дополнительной проверкой случая
 		//   (reqDiscount > initAmount) -> foreach item: if(item.IsVariable()) then item.Price == item.Discount
@@ -14890,12 +14935,18 @@ public:
 		// Descr: Вычисляет сумму выражений (Item.Discount * Item.Qtty) по всем элементам списка
 		//
 		double EvaluateDiscount() const;
-		const  Item * GetItemByRef(int64 ref) const;
+		const  Item * GetItemByRefC(int64 ref) const;
+		Item * GetItemByRef(int64 ref);
 
+		int    RuleId;
 		double TotalDiscount;
 	};
 	DiscountDistribution();
+	DiscountDistribution(const DiscountDistribution & rS);
 	int    AddItem(int64 refId, uint64 price, double qtty, uint flags);
+	static int GetWorkingListByRule(const Result & rWorkingList, const Rule & rRule, Result & rList);
+	static int MergeResultWithWorkingListByRule(Result & rWorkingList, const Rule & rRule, const Result & rList);
+	static int Run(const Result & rWorkingList, double totalDiscount, Result & rResult);
 	//
 	// Descr: Основная функция алгоритма. Реализует распределение общей скидки totalDiscount по элементам 
 	//   предварительно сформированного списка так, чтобы: 
@@ -14912,6 +14963,13 @@ public:
 	//
 	int    Run(double totalDiscount, Result & rResult); // variant #2 (для правильной ориентации в тестах)
 	int    Run_ReferenceMethod01(double totalDiscount, Result & rResult); // variant #1 (для правильной ориентации в тестах)
+	//
+	// Descr: Реализуем каскадное применение скидок по правилам, заданным элементами списка rRuleList.
+	// ARG(pResultListByRule OUT): Если !0, то функция добавит по этому указателю набор результатов 
+	//   применения каждого правила из rRuleList. 
+	// ARG(rResult OUT): Финальный результат применения каскада правил.
+	//
+	int    Run(const TSCollection <Rule> & rRuleList, TSCollection <Result> * pResultListByRule, Result & rResult);
 private:
 	//
 	// Descr: Метрики качества распределения

@@ -805,7 +805,7 @@ int BillItemBrowser::GetColPos(ColumnPosBlock & rBlk)
 			}
 			if(col == 0) {
 				const StrAssocArray & r_problems_list = p_brw->GetProblemsList();
-				if(r_problems_list.Search(pos) > 0) {
+				if(r_problems_list.Search(pos)) {
 					ok = pStyle->SetLeftBottomCornerColor(GetColorRef(SClrRed));
 					if(paintAction == BrowserWindow::paintQueryDescription) {
 						pStyle->CatDescriptionText(PPLoadStringS(PPSTR_TCELHLD, TCELHLD_TRFRLIST_SOMEPROBLEMS, SLS.AcquireRvlStr()));
@@ -3777,11 +3777,10 @@ IMPL_HANDLE_EVENT(ValidateLotXCodeListDialog)
 	}
 	else if(event.isCmd(cmLBItemMouseHover)) { // @v12.7.0
 		if(ViewFlags & vfShowInfo) { 
-			const  int item_idx = event.message.infoInt;
+			const  int item_idx = event.message.infoLong; // @v12.8.6 event.message.infoInt-->event.message.infoLong
 			PPLotExtCodeContainer::Item2 oi;
 			if(P_Pack->XcL.GetByIdx(item_idx, oi)) {
 				uint   cilidx = 0;
-				//if(CodeInfoList.SearchCode(code_buf, &cilidx)) {
 				if(CodeInfoList.SearchExtraValue(item_idx+1, &cilidx)) {
 					const  PPChZnPrcssr::CodeInfo * p_info_item = CodeInfoList.at(cilidx);
 					if(p_info_item) {

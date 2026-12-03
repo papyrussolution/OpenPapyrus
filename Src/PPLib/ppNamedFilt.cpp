@@ -686,7 +686,7 @@ IMPL_HANDLE_EVENT(FiltItemDialog)
 	else if(event.isCmd(cmGuaList)) {
 		PPIDArray id_list;
 		Data.DestGuaList.Get(id_list);
-		ListToListData ltld(PPOBJ_GLOBALUSERACC, 0, &id_list);
+		ListToListParam ltld(PPOBJ_GLOBALUSERACC, 0, &id_list);
 		ltld.TitleStrID = 0; // PPTXT_XXX;
 		if(ListToListDialog(&ltld) > 0)
 			Data.DestGuaList.Set(&id_list);

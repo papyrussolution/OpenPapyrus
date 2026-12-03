@@ -786,11 +786,10 @@ int FASTCALL StyloBhtIIExchanger::ProcessSocketInput(TcpSocket & rSo)
 					RetailGoodsInfo rgi;
 					THROW_PP(actual_in_buf_size == sizeof(long), PPERR_SBII_PROT_INVARGSIZE);
 					{
-						const long goods_id = *static_cast<const long *>(in_buf.constptr());
+						const  long goods_id = *static_cast<const long *>(in_buf.constptr());
 						const  PPID loc_id = BhtPack.Rec.LocID;
-						//SBIIGoodsStateInfo sbii_gsi;
 						if(GObj.GetRetailGoodsInfo(goods_id, loc_id, &rgi) > 0) {
-							ret_blk.ID = rgi.ID;
+							ret_blk.ID = rgi.GoodsID;
 							STRNSCPY(ret_blk.Barcode, rgi.BarCode);
 							STRNSCPY(ret_blk.Serial, rgi.Serial);
 							STRNSCPY(ret_blk.Name, SOemToChar(rgi.Name));

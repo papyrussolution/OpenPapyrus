@@ -3436,9 +3436,6 @@ int BrowserWindow::search(void * pPattern, CompFunc fcmp, int srchMode)
 {
 	int    ok = 0;
 	if(P_Def && P_Def->search(pPattern, fcmp, srchMode, HScrollPos)) {
-		//long   scrll_delta;
-		//long   scrll_pos;
-		//P_Def->getScrollData(&scrll_delta, &scrll_pos);
 		VScrollPos = P_Def->GetCurFrameItem();
 		ItemRect(HScrollPos, VScrollPos, &RectCursors.CellCursor, true);
 		LineRect(VScrollPos, &RectCursors.LineCursor, true);

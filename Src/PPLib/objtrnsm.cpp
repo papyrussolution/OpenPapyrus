@@ -2354,7 +2354,7 @@ int BillTransDialog::addItem()
 	int    ok = 1;
 	PPID   id = 0;
 	PPIDArray dd_list;
-	ListToListData  ll_data(PPOBJ_DBDIV, 0, 0);
+	ListToListParam  ll_data(PPOBJ_DBDIV, 0, 0);
 	dd_list.copy(Data.DestDBDivList.Get());
 	ll_data.TitleStrID = PPTXT_SELECTDBDIV;
 	ll_data.P_List = &dd_list;
@@ -2597,7 +2597,7 @@ int ObjTranDialog::addItem(int dbDivList)
 	ObjIdListFilt * p_ary = dbDivList ? &Data.DestDBDivList : &Data.ObjList;
 	if(dbDivList) {
 		PPIDArray dd_list;
-		ListToListData  ll_data(PPOBJ_DBDIV, 0, 0);
+		ListToListParam  ll_data(PPOBJ_DBDIV, 0, 0);
 		dd_list.copy(p_ary->Get());
 		ll_data.TitleStrID = PPTXT_SELECTDBDIV;
 		ll_data.P_List = &dd_list;
@@ -2619,7 +2619,7 @@ int ObjTranDialog::addItem(int dbDivList)
 			src_list.Add(obj_type, GetObjectTitle(obj_type, obj_title));
 		}
 		src_list.SortByText();
-		ListToListData ll_data(&src_list, 0, &dest_list);
+		ListToListParam ll_data(&src_list, 0, &dest_list);
 		ll_data.TitleStrID = PPTXT_SELECTOBJECT;
 		if(ListToListDialog(&ll_data) > 0) {
 			Data.ObjList.Set(&dest_list);

@@ -1378,6 +1378,44 @@ ExtCodeRefCore::ExtCodeRefCore() : ExtCodeRefTbl()
 {
 }
 
+int ExtCodeRefCore::Export(const char * pOutFilePath) // @v12.8.6
+{
+	int    ok = -1;
+	SString temp_buf;
+	if(!isempty(pOutFilePath)) {
+		SFile f_out(pOutFilePath, SFile::mWrite);
+		if(f_out.IsValid()) {
+			ExtCodeRefTbl::Key0 k0;
+			MEMSZERO(k0);
+			if(search(0, &k0, spFirst)) {
+				SString line_buf;
+				line_buf.Z().Cat("Code").Semicol().Cat("Kind").Semicol().Cat("ModTm").Semicol().Cat("GuaID").CR();
+				f_out.WriteLine(line_buf);
+				do {
+					line_buf.Z().Cat(data.Code);
+					line_buf.Semicol().Cat(data.Kind);
+					{
+						SUniTime_Internal ut;
+						if(UED::_GetRaw_Time(data.UedModTm, ut)) {
+							ut.ToStr(DATF_ISO8601CENT, 0, temp_buf);
+						}
+						else
+							temp_buf.Z();
+						line_buf.Semicol().Cat(temp_buf);
+					}
+					line_buf.Semicol().Cat(data.GuaID).CR();
+					f_out.WriteLine(line_buf);
+				} while(search(0, &k0, spNext));
+			}
+			else {
+				f_out.Close();
+				SFile::Remove(pOutFilePath);
+			}
+		}
+	}
+	return ok;
+}
+
 int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta) // @v12.6.9
 {
 	int    ok = 1;

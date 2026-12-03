@@ -5,6 +5,7 @@
 //
 #include <slib-internal.h>
 #pragma hdrstop
+#include <ppbrow.h>
 
 TDrawItemData::TDrawItemData() : CtlType(0), CtlID(0), ItemID(0), ItemAction(0), ItemState(0), H_Item(0), H_DC(0), P_View(0), ItemData(0)
 {
@@ -231,8 +232,21 @@ INT_PTR CALLBACK ListViewDialogProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
 //
 //
 //
-SmartListBox::SmartListBox(const TRect & rRect, ListBoxDef * pDef, bool isTreeList) : TView(rRect), Columns(sizeof(ColumnDescr)),
-	State(0), SrchPatternPos(0), ColumnsSpcPos(0), P_Def(0), Range(0), ItemHeight_(0), Top(0), HIML(0), SrchFunc(PTR_CMPFUNC(_PcharNoCase)),
+SmartListBox::SmartListBox(const TRect & rRect, ListBoxDef * pDef, uint spcFlags, const char * pColumnsDeclaration) : // @v12.8.6 
+	TView(rRect), Columns(sizeof(ColumnDescr)), State(0), SpcFlags(spcFlags), SrchPatternPos(0), ColumnsSpcPos(0), P_Def(0), Range(0), 
+	ItemHeight_(0), Top(0), HIML(0), SrchFunc(PTR_CMPFUNC(_PcharNoCase)), P_ExpandedTreeBranchList(0)
+{
+	assert(!(pColumnsDeclaration && (spcFlags & spcfTreeList)));
+	SubSign = TV_SUBSIGN_LISTBOX;
+	StrPool.add("$"); // zero index - is empty string
+	SetTreeListState(LOGIC(spcFlags & spcfTreeList));
+	ViewOptions |= ofSelectable|ofFirstClick;
+	setDef(pDef);
+	SetupColumns(pColumnsDeclaration);
+}
+
+/* @v12.8.6 SmartListBox::SmartListBox(const TRect & rRect, ListBoxDef * pDef, bool isTreeList) : TView(rRect), Columns(sizeof(ColumnDescr)),
+	State(0), SpcFlags(0), SrchPatternPos(0), ColumnsSpcPos(0), P_Def(0), Range(0), ItemHeight_(0), Top(0), HIML(0), SrchFunc(PTR_CMPFUNC(_PcharNoCase)),
 	P_ExpandedTreeBranchList(0)
 {
 	SubSign = TV_SUBSIGN_LISTBOX;
@@ -243,7 +257,7 @@ SmartListBox::SmartListBox(const TRect & rRect, ListBoxDef * pDef, bool isTreeLi
 }
 
 SmartListBox::SmartListBox(const TRect & rRect, ListBoxDef * pDef, const char * pColumnsDeclaration) : TView(rRect), Columns(sizeof(ColumnDescr)),
-	State(0), SrchPatternPos(0), ColumnsSpcPos(0), P_Def(0), Range(0), ItemHeight_(0), Top(0), HIML(0), SrchFunc(PTR_CMPFUNC(_PcharNoCase)),
+	State(0), SpcFlags(0), SrchPatternPos(0), ColumnsSpcPos(0), P_Def(0), Range(0), ItemHeight_(0), Top(0), HIML(0), SrchFunc(PTR_CMPFUNC(_PcharNoCase)),
 	P_ExpandedTreeBranchList(0)
 {
 	SubSign = TV_SUBSIGN_LISTBOX;
@@ -252,7 +266,7 @@ SmartListBox::SmartListBox(const TRect & rRect, ListBoxDef * pDef, const char * 
 	ViewOptions |= ofSelectable|ofFirstClick;
 	setDef(pDef);
 	SetupColumns(pColumnsDeclaration); // @v12.2.4
-}
+}*/
 
 SmartListBox::~SmartListBox()
 {
@@ -439,7 +453,7 @@ uint SmartListBox::GetSelectionList(LongArray * pList)
 						if(pList) {
 							int32 * p_buffer = 0;
 							int32   stbuf[128];
-							bool is_buf_allocated = false;
+							bool    is_buf_allocated = false;
 							if(c > SIZEOFARRAY(stbuf)) {
 								p_buffer = new int32[c+8];
 								is_buf_allocated = true;
@@ -450,7 +464,7 @@ uint SmartListBox::GetSelectionList(LongArray * pList)
 							LRESULT c2 = ::SendMessageW(hw, LB_GETSELITEMS, c, reinterpret_cast<LPARAM>(p_buffer));
 							if(c2 > 0) {
 								for(uint i = 0; i < static_cast<uint>(c2); i++) {
-									int32 idx = p_buffer[i];
+									const  int32 idx = p_buffer[i];
 									if(idx >= 0 && idx < P_Def->GetRecsCount()) {
 										const void * p_row = P_Def->getRow_(idx);
 										if(p_row)
@@ -1303,8 +1317,9 @@ void SmartListBox::SelectTreeItem()
 void FASTCALL SmartListBox::focusItem(long item)
 {
 	if(P_Def && P_Def->go(item)) {
-		if(P_Def->_isTreeList())
+		if(P_Def->_isTreeList()) {
 			SelectTreeItem();
+		}
 		else {
 			const  HWND h_lb = getHandle();
 			const long cur__item = P_Def->_curItem();
@@ -1324,19 +1339,50 @@ void FASTCALL SmartListBox::focusItem(long item)
 	}
 }
 
+bool SmartListBox::SearchID(long id) // @v12.8.6
+{
+	bool   result = false;
+	if(P_Def) {
+		int    found = 0;
+		if(P_Def->GetSignature() == SlConst::ListBoxDefSignature_STDTREE) {
+			StdTreeListBoxDef * p_def = static_cast<StdTreeListBoxDef *>(P_Def);
+			found = p_def->GoByID(id);
+		}
+		else if(P_Def->GetSignature() == SlConst::ListBoxDefSignature_STDTREE2) {
+			StdTreeListBoxDef2_ * p_def = static_cast<StdTreeListBoxDef2_ *>(P_Def);
+			found = p_def->GoByID(id);
+		}
+		if(found > 0) {
+			if(State & stTreeList) {
+				SelectTreeItem();
+			}
+			else {
+				long   scroll_delta;
+				long   scroll_pos;
+				P_Def->getScrollData(&scroll_delta, &scroll_pos);
+				SetScrollBarPos(scroll_pos, 1);
+				Draw_();
+			}
+			result = true;
+		}
+	}
+	return result;
+}
+
 bool SmartListBox::Search_(const void * pPattern, CompFunc fcmp, int srchMode)
 {
 	bool result = false;
 	if(P_Def && P_Def->search(pPattern, fcmp, srchMode)) {
-		if(!(State & stTreeList)) {
+		if(State & stTreeList) {
+			SelectTreeItem();
+		}
+		else {
 			long   scroll_delta;
 			long   scroll_pos;
 			P_Def->getScrollData(&scroll_delta, &scroll_pos);
 			SetScrollBarPos(scroll_pos, 1);
 			Draw_();
 		}
-		else
-			SelectTreeItem();
 		result = true;
 	}
 	return result;
@@ -1629,11 +1675,13 @@ int SmartListBox::TransmitData(int dir, void * pData)
 			}
 			s = 1;
 		}
-		else
+		else {
 			State &= ~stDataFounded;
+		}
 	}
-	else if(P_Def)
+	else if(P_Def) {
 		s = P_Def->TransmitData(dir, pData);
+	}
 	return s;
 }
 
@@ -1654,6 +1702,11 @@ IMPL_HANDLE_EVENT(SmartListBox)
 							MouseEvent * p_blk = static_cast<MouseEvent *>(TVINFOPTR);
 							if(p_blk && P_Def) {
 								if(p_blk->Type == MouseEvent::tHover) {
+									/*{ // @v12.8.6 @debug
+										if(TView::IsSubSign(P_Owner, TV_SUBSIGN_DIALOG)) {
+											TFloatButton::Open(static_cast<TWindow *>(P_Owner), P_Owner, PPDV_ADDFILE01, cmaInsert, 3000);
+										}
+									}*/
 									if(P_Def->Options & lbtHoverNotify) {
 										if(P_Owner) {
 											const  long lw_index = ::SendMessageW(getHandle(), LB_ITEMFROMPOINT, 0, p_blk->Coord.towparam());
@@ -1927,7 +1980,7 @@ void SmartListBox::freeAll()
 //
 //
 //
-ListWindowSmartListBox::ListWindowSmartListBox(const TRect & rR, ListBoxDef * pDef, TView * pLinkView) : SmartListBox(rR, pDef, false), P_Combo(0), P_LinkView(pLinkView)
+ListWindowSmartListBox::ListWindowSmartListBox(const TRect & rR, ListBoxDef * pDef, TView * pLinkView) : SmartListBox(rR, pDef, 0, 0), P_Combo(0), P_LinkView(pLinkView)
 {
 }
 

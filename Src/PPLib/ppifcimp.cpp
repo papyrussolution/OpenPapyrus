@@ -3782,8 +3782,9 @@ IStrAssocList* DL6ICLS_PPObjGoods::GetBarcodes(int32 goodsID)
 		PPGoodsPacket pack;
 		if(p_obj->GetPacket(goodsID, &pack, PPObjGoods::gpoSkipQuot) > 0) {
 			THROW_MEM(p_list = new StrAssocArray);
-			for(uint i = 0; i < pack.Codes.getCount(); i++)
-				p_list->Add(i + 1, (long)(pack.Codes.at(i).Qtty * 100), pack.Codes.at(i).Code);
+			for(uint i = 0; i < pack.Codes.getCount(); i++) {
+				p_list->Add(i + 1, R0i(pack.Codes.at(i).Qtty * 100.0), pack.Codes.at(i).Code);
+			}
 		}
 	}
 	CATCH

@@ -75,7 +75,7 @@ int PPObjInternetAccount::Browse(void * extraPtr)
 			ObjViewDialog::handleEvent(event);
 			if(event.isCmd(cmExport)) {
 				PPIDArray mailacct_list;
-				ListToListData data(PPOBJ_INTERNETACCOUNT, 0, &mailacct_list);
+				ListToListParam data(PPOBJ_INTERNETACCOUNT, 0, &mailacct_list);
 				data.TitleStrID = PPTXT_SELMAILACCTS;
 				int    r = ListToListDialog(&data);
 				if(r > 0)

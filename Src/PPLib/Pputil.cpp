@@ -255,7 +255,15 @@ PPBTE_Q::PPBTE_Q() : GoodsID(0), Qtty(0.0)
 {
 }
 
+PPBTE_Q::PPBTE_Q(PPID goodsID, double qtty) : GoodsID(goodsID), Qtty(qtty)
+{
+}
+
 PPBTE_QP::PPBTE_QP() : PPBTE_Q(), Price(0.0)
+{
+}
+
+PPBTE_QP::PPBTE_QP(PPID goodsID, double qtty, double price) : PPBTE_Q(goodsID, qtty), Price(price)
 {
 }
 //

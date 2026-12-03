@@ -97,7 +97,7 @@ PPObjListWindow::PPObjListWindow(PPObject * aPPObj, uint aFlags, void * extraPtr
 void PPObjListWindow::Init(PPObject * aPPObj, uint aFlags, void * extraPtr)
 {
 	P_Obj = aPPObj;
-	Flags = aFlags | OLW_CANEDIT;
+	Flags = aFlags|OLW_CANEDIT;
 	ExtraPtr = extraPtr;
 	DefaultCmd = 0;
 	if(P_Obj) {

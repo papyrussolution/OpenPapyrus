@@ -262,7 +262,7 @@ int PPObjEventSubscription::EditDialog(PPEventSubscriptionPacket * pPack)
 			else if(event.isCmd(cmGuaList)) {
 				PPIDArray id_list;
 				Data.GuaList.Get(id_list);
-				ListToListData ltld(PPOBJ_GLOBALUSERACC, 0, &id_list);
+				ListToListParam ltld(PPOBJ_GLOBALUSERACC, 0, &id_list);
 				ltld.TitleStrID = 0; // PPTXT_XXX;
 				if(ListToListDialog(&ltld) > 0)
 					Data.GuaList.Set(&id_list);
@@ -270,8 +270,8 @@ int PPObjEventSubscription::EditDialog(PPEventSubscriptionPacket * pPack)
 			else if(event.isCmd(cmUserList)) {
 				PPIDArray id_list;
 				Data.UserList.Get(id_list);
-				ListToListData ltld(PPOBJ_USR, 0, &id_list);
-				ltld.Flags |= ListToListData::fIsTreeList;
+				ListToListParam ltld(PPOBJ_USR, 0, &id_list);
+				ltld.Flags |= ListToListParam::fIsTreeList;
 				ltld.TitleStrID = 0; // PPTXT_XXX;
 				if(ListToListDialog(&ltld) > 0)
 					Data.UserList.Set(&id_list);

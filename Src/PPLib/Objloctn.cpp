@@ -1770,8 +1770,8 @@ IMPL_HANDLE_EVENT(LocationDialog)
 		if(p_box) {
 			PPIDArray loc_id_list;
 			Data.WarehouseList.Get(loc_id_list);
-			ListToListData ltld(PPOBJ_LOCATION, 0, &loc_id_list);
-			ltld.Flags |= ListToListData::fIsTreeList;
+			ListToListParam ltld(PPOBJ_LOCATION, 0, &loc_id_list);
+			ltld.Flags |= ListToListParam::fIsTreeList;
 			ltld.TitleStrID = 0; // PPTXT_XXX;
 			if(ListToListDialog(&ltld) > 0) {
 				loc_id_list.sortAndUndup();

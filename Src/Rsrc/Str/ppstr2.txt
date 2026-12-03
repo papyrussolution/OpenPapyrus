@@ -271,7 +271,7 @@ PPERR_UNDEFGOODSSTRUC              "Для товара не определен�
 PPERR_UNDEFAUTOCOMPLOP             "Не определен вид операции автокомплектации"
 PPERR_INVAUTOCOMPLOP               "Неверно определен вид операции автокомплектации"
 PPERR_NOTGENGOODS                  "Заданный товар не является обобщенным"
-PPERR_TOOGENGOODS                  "Товар уже принадлежит другому обобщению \n'%s'"
+PPERR_TOOGENGOODS                  "Товар уже принадлежит другому обобщению '%s'"
 PPERR_DBVERSION                    "Требуется Btrieve версии 6.00 или выше"
 PPERR_INVUSERORPASSW               "Неверное имя пользователя или пароль"
 PPERR_ONETIMEPASSFAULT             "Ошибка авторизации по единовременному допуску"
@@ -2170,6 +2170,7 @@ PPERR_VETISBILLHASNTOBJGUID         "Контрагент документа '%s
 PPERR_VETISVETDOCBYLOTNFOUND        "Не найден ветеринарный документ по UUID, определенному в лоте '%s'"
 PPERR_VETISVETDOCOUTPREPEXP         "Запрошенный документ VETIS '%s' должен иметь статус '@{vetisdocstoutgoing_preparing}'"
 PPERR_VETISORGDOCEXPIRY             "Отгрузка не возможна: срок годности по исходному сертификату закончился (%s)"
+PPERR_VETISORGDOCCANCELLED          "Отгрузка не возможна: исходный сертификат отменен (%s)" // @v12.8.6
 PPERR_SPCGOODSTAGNDEF               "Не определен специальный тег товаров с символом '%s'"
 PPERR_SCSPCTRT_AZ                   "Ошибка сервиса AstraZeneca: %s"
 PPERR_USRACCEXPIRED                 "Срок действия учетной записи '%s' истек"
@@ -2880,6 +2881,8 @@ TCELHLD_EVENT_STATUS_VIEWED           "Событие просмотрено"
 TCELHLD_EVENT_STATUS_ARCHIVED         "Событие архивировано"
 TCELHLD_EVENT_STATUS_UNDEF            "Статус события не определен"
 TCELHLD_EVENT_SUBSCRCUSTOMCOLOR       "Настраиваемый цвет подписки на событие"
+
+TCELHLD_AR_GROUP                      "Группирующая статья" // @v12.8.6
 
 [105] // @v12.7.7 PPSTR_CTLUSTTD Control User's State Description
 CTLUSTTD_RULICPLATE_VALID             "Государственный номер автомобиля - допустимое значение"
@@ -5346,7 +5349,8 @@ PPTXT_AGGRFUNCNAMELIST              "1,@{aggrfunc_count};2,@{aggrfunc_sum};3,@{a
 PPTXT_CHZNPRODUCTTYPES              "1,Изделия из меха;2,Табачные изделия;3,Обувь;4,Лекарственные средства;5,Автомобильные шины;6,Текстиль;7,Парфюмерия;\
 8,Молочная продукция;9,Ювелирные изделия;10,Вода питьевая;11,Альтернативная табачная продукция;12,Пиво разливное;1012,Пиво разливное - автосписание;\
 13,Биологически-активные добавки;14,Пиво фасованное;15,Антисептики;16,Изделия медицинского назначения;17,Безалкогольные напитки;18,Безалкогольное пиво;19,Корм для животных;\
-20,Растительное масло;21,Никотиносодержащая продукция;22,Моторное масло;23,Косметика, бытовая химия и личная гигиена;24,Бакалея;25,Консервы;26,Детские игрушки"
+20,Растительное масло;21,Никотиносодержащая продукция;22,Моторное масло;23,Косметика, бытовая химия и личная гигиена;24,Бакалея;25,Консервы;26,Детские игрушки;\
+27,Электронные устройства;28,Ноубуки и смартфоны;29,Электронные устройства доставки никотина"
 
 PPTXT_DEVICETIMEDIFFROMSYS          "@{attention} Время на регистраторе @datetime отличается от времени на компьютере"
 PPTXT_LOG_VK_NODEFIMG               "Изображение по-умолчанию не найдено!"
@@ -6417,6 +6421,7 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @lbt_bankacclist                     "48,L,@bank;28,L,@account"
 @lbt_billamtlist                     "32,L,@amounttype;6,L,@currency;12,R,@amount" // DLG_BILLINFO
 @lbt_bucfgselect                     "32,L,@scenario;31,L,@database" // DLG_BUCFG_SELECT
+@lbt_bubackuplist                    "10,L,@date;8,L,@time;31,L,@scenario"
 @lbt_attchfilelist                   "68,L,@attachedfile"           // Диалоги заголовков документов
 @lbt_impexpcfglist                   "30,L,@appellation;10,L,@{import}/@{export};10,L,@{format};60,L,@file" // DLG_IMPEXPCFGS
 @lbt_jobpool                         "40,L,@appellation;20,L,@symbol;45,L,@jobitem_schedule;40,L,@jobitem_nextjob"     // DLG_JOBPOOL
@@ -18478,6 +18483,7 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 
 @prcssrchznmarkinfocollector                  "Коллектор информации о марках @{brand_chzn}"
 @prcssrchznmarkinfocollector_limitstoredays   "Время хранения информации в базе данных (в днях)"
+@prcssrchznmarkinfocollector_exportdb         "Экспортировать базу данных состояния марок"
 
 @calcprice                                    "Вычисление цены реализации" // CalcPriceParam
 @calcprice_flags                              "@{flags}"

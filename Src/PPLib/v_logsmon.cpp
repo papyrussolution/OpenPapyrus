@@ -21,7 +21,7 @@
 //
 class SelectLogsDialog : public Lst2LstAryDialog {
 public:
-	SelectLogsDialog(ListToListUIData *, SArray *pLList, SArray *pRList);
+	SelectLogsDialog(ListToListParamBase *, SArray *pLList, SArray *pRList);
 	virtual SArray * getSelected();
 };
 //
@@ -89,7 +89,7 @@ IMPL_HANDLE_EVENT(LogsMonitorFiltDialog)
 	if(event.isCmd(cmEditLogsList)) {
 		LogsArray l_logs, r_logs;
 		LoadAllLogs(&l_logs);
-		ListToListAryData lists_data(0, &l_logs, &r_logs);
+		ListToListArrayParam lists_data(0, &l_logs, &r_logs);
 		SelectLogsDialog * p_dlg =  new SelectLogsDialog(&lists_data, &l_logs, &r_logs);
 		if(CheckDialogPtrErr(&p_dlg)) {
 			if(ExecView(p_dlg) == cmOK) {
@@ -127,7 +127,7 @@ int LogsMonitorFiltDialog::setupList()
 #if 0
 int LogsMonitorFiltDialog::actionList()
 {
-	ListToListData data(PPOBJ_ACTION, -1, &Filt.ActionIDList);
+	ListToListParam data(PPOBJ_ACTION, -1, &Filt.ActionIDList);
 	data.TitleStrID = 0;
 	if(ListToListDialog(&data) > 0) {
 		if(Filt.ActionIDList.isList()) {
@@ -149,7 +149,7 @@ int LogsMonitorFiltDialog::actionList()
 //
 // @implement SelectLogsDialog {
 //
-SelectLogsDialog::SelectLogsDialog(ListToListUIData *pData, SArray * pLList, SArray * pRList) : Lst2LstAryDialog(DLG_SELECT_LOGS, pData, pLList, pRList)
+SelectLogsDialog::SelectLogsDialog(ListToListParamBase *pData, SArray * pLList, SArray * pRList) : Lst2LstAryDialog(DLG_SELECT_LOGS, pData, pLList, pRList)
 {
 }
 //

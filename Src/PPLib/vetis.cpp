@@ -3223,24 +3223,6 @@ int VetisEntityCore::Put(PPID * pID, int kind, const VetisProductItem & rItem, T
 	return ok;
 }
 
-/*int VetisEntityCore::Get(PPID id, VetisProduct & rItem)
-{
-	int    ok = -1;
-	return ok;
-}
-
-int VetisEntityCore::Get(PPID id, VetisSubProduct & rItem)
-{
-	int    ok = -1;
-	return ok;
-}
-
-int VetisEntityCore::RecToItem(const VetisProductTbl::Rec & rRec, VetisProductItem & rItem)
-{
-	int    ok = -1;
-	return ok;
-}*/
-
 class PPVetisInterface {
 public:
 	enum {
@@ -8208,7 +8190,7 @@ int PPVetisInterface::InitOutgoingEntry(PPID docEntityID, const TSCollection <Ve
 	entry.LinkBillRow = vd_rec.LinkBillRow;
 	entry.LinkGoodsID = vd_rec.LinkGoodsID;
 	entry.AppId = vd_rec.AppReqId;
-	entry.P_RegRuleList = pRegRuleList; // @v11.0.11
+	entry.P_RegRuleList = pRegRuleList;
 	ok = rList.InsertEntry(entry);
 	CATCHZOK
 	return ok;
@@ -8384,6 +8366,8 @@ int PPVetisInterface::PrepareOutgoingConsignment2(OutcomingEntry & rEntry, TSVec
 	if(GetVetDocumentByUuid(org_doc_entity.Uuid, org_doc_reply) > 0 && org_doc_reply.VetDocList.getCount() == 1) {
 		rReply.Clear();
 		app_data.OrgDoc = *org_doc_reply.VetDocList.at(0);
+		msg_buf.Z().Cat(app_data.VdRec.WayBillNumber).CatDiv('-', 0).Cat(app_data.VdRec.WayBillDate).CatDiv('-', 0).Cat(app_data.VdRec.LinkBillRow);
+		THROW_PP_S(app_data.OrgDoc.VetDStatus != vetisdocstWITHDRAWN, PPERR_VETISORGDOCCANCELLED, msg_buf); // @v12.8.6
 		{
 			//
 			// Выше была проверка на срок годности, но там этот срок брался из внутренней базы данных.
@@ -8392,7 +8376,6 @@ int PPVetisInterface::PrepareOutgoingConsignment2(OutcomingEntry & rEntry, TSVec
 			//
 			const LDATE final_expiry_date = GetFinalExpiryData(app_data.OrgDoc.CertifiedConsignment.Batch.ExpiryDate);
 			if(final_expiry_date) {
-				msg_buf.Z().Cat(app_data.VdRec.WayBillNumber).CatDiv('-', 0).Cat(app_data.VdRec.WayBillDate).CatDiv('-', 0).Cat(app_data.VdRec.LinkBillRow);
 				temp_buf.Z().Cat(final_expiry_date, DATF_MDY).Space().Cat(msg_buf);
 				THROW_PP_S(final_expiry_date > getcurdate_(), PPERR_VETISORGDOCEXPIRY, temp_buf);
 			}
@@ -8547,6 +8530,7 @@ int PPVetisInterface::PrepareOutgoingConsignment(PPID docEntityID, const TSColle
 	if(GetVetDocumentByUuid(org_doc_entity.Uuid, org_doc_reply) > 0 && org_doc_reply.VetDocList.getCount() == 1) {
 		rReply.Clear();
 		app_data.OrgDoc = *org_doc_reply.VetDocList.at(0);
+		THROW_PP_S(app_data.OrgDoc.VetDStatus != vetisdocstWITHDRAWN, PPERR_VETISORGDOCCANCELLED, msg_buf); // @v12.8.6
 		{
 			//
 			// Выше была проверка на срок годности, но там этот срок брался из внутренней базы данных.
@@ -11171,7 +11155,7 @@ static IMPL_DBE_PROC(dbqf_vetis_vetstockbydoc_i)
 			if(r_rec.VetisDocStatus == vetisdocstSTOCK) {
 				if(r_rec.Flags & VetisGenericVersioningEntity::fActive && r_rec.Flags & VetisGenericVersioningEntity::fLast)
 					stock = p_ec->DT.data.Volume;
-				// @v10.1.12 (будем считать, что актуальная - последняя запись) break;
+				// (будем считать, что актуальная - последняя запись) break;
 			}
 		} while(p_ec->DT.search(9, &k9, spNext) && p_ec->DT.data.OrgDocEntityID == doc_id);
 	}
@@ -11422,14 +11406,14 @@ DBQuery * PPViewVetisDocument::CreateBrowserQuery(uint * pBrwId, SString * pSubT
 		dbe_stock.push(dbconst(&EC));
 		dbe_stock.push(static_cast<DBFunc>(DynFuncVetStockByDoc));
 	}
-	// @erik v10.4.11{
+	// @erik {
 	{
 		dbe_uuid.init();
 		dbe_uuid.push(t->EntityID);
 		dbe_uuid.push(dbconst(&EC));
 		dbe_uuid.push(static_cast<DBFunc>(DynFuncVetUUID));
 	}
-	// } @erik v10.4.11
+	// } @erik
 	dbq = ppcheckfiltid(dbq, t->OrgDocEntityID, Filt.LinkVDocID);
 	dbq = & (*dbq && daterange(t->IssueDate, &Filt.Period));
 	dbq = & (*dbq && daterange(t->WayBillDate, &Filt.WayBillPeriod));
@@ -11802,8 +11786,7 @@ public:
 				assert(found_pos <= getCount());
 				_VetisRegionRouteEntry * p_entry = at(found_pos-1);
 				assert(p_entry->RegionGuid_From == rRegFrom);
-				// @v11.2.8 assert(p_entry->RegionGuid_To == rRegTo);
-				assert(p_entry->LocGuid_To == rLocGuid_To); // @v11.2.9
+				assert(p_entry->LocGuid_To == rLocGuid_To);
 				if(!!rSubp && !p_entry->SubProductGuidList.lsearch(&rSubp, 0, PTR_CMPFUNC(S_GUID)))
 					p_entry->SubProductGuidList.insert(&rSubp);
 				if(srcRecID)
@@ -11849,11 +11832,11 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 	THROW(PPVetisInterface::SetupParam(param));
 	THROW(ifc.Init(param));
 	PPWaitStart();
-	THROW(PPVetisInterface::LockProcess(PPVETISICFUNC_PROCESSOUTCOMING, false)); // @v11.3.2
+	THROW(PPVetisInterface::LockProcess(PPVETISICFUNC_PROCESSOUTCOMING, false));
 	is_locked = true;
 	for(InitIteration(); NextIteration(&vi) > 0;) {
 		if(vi.VetisDocStatus == vetisdocstOUTGOING_PREPARING) {
-			if(vi.Flags & VetisVetDocument::fInSendingQueue) { // @v11.3.4
+			if(vi.Flags & VetisVetDocument::fInSendingQueue) {
 				PPLoadText(PPTXT_VETIS_OUTCERTREJALREADYINQ, temp_buf);
 				logger.Log(temp_buf);
 			}
@@ -11862,7 +11845,7 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 					manuf_assoc_list.Add(vi.DepDocEntityID, vi.EntityID);
 			}
 			else {
-				if(vi.LinkBillID && p_bobj->Search(vi.LinkBillID, &link_bill_rec) > 0) { // @v11.2.7
+				if(vi.LinkBillID && p_bobj->Search(vi.LinkBillID, &link_bill_rec) > 0) {
 					entity_id_list.add(vi.EntityID);
 					if(vi.Flags & VetisVetDocument::fManufIncome)
 						manuf_id_list.add(vi.EntityID);
@@ -11874,7 +11857,7 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 						S_GUID loc_guid_to;
 						long   region_id_from = 0;
 						long   region_id_to = 0;
-						if(p_ref->Ot.GetTagGuid(PPOBJ_LOCATION, vi.LinkToDlvrLocID, PPTAG_LOC_VETIS_GUID, loc_guid_to) > 0) { // @v11.2.8
+						if(p_ref->Ot.GetTagGuid(PPOBJ_LOCATION, vi.LinkToDlvrLocID, PPTAG_LOC_VETIS_GUID, loc_guid_to) > 0) {
 							if(vi.LinkFromDlvrLocID && p_ref->Ot.GetTagGuid(PPOBJ_LOCATION, vi.LinkFromDlvrLocID, PPTAG_LOC_VETIS_REGIONGUID, region_guid_from) > 0 &&
 								vi.LinkToDlvrLocID && p_ref->Ot.GetTagGuid(PPOBJ_LOCATION, vi.LinkToDlvrLocID, PPTAG_LOC_VETIS_REGIONGUID, region_guid_to) > 0) {
 								if(vi.ProductItemID && ifc.PeC.GetEntity(vi.ProductItemID, _ent) > 0) {
@@ -11886,11 +11869,9 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 										}
 									}
 								}
-								// @v11.2.5 {
 								else if(vi.SubProductID && ifc.PeC.GetEntity(vi.SubProductID, _ent) > 0) {
 									regroute_list.Add(region_guid_from, region_guid_to, loc_guid_to, _ent.Guid, vi.EntityID);
 								}
-								// } @v11.2.5 
 							}
 						}
 					}
@@ -11978,14 +11959,13 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 									p_region_rules = &p_rrl_item->R13RulesList;
 							}
 						}
-						// @v11.3.4 {
 						const int sodiqfr = EC.SetOutgoingDocInQueueFlag(entity_id, 1); 
 						THROW(sodiqfr);
 						if(sodiqfr < 0) {
 							PPLoadText(PPTXT_VETIS_OUTCERTREJALREADYINQ, temp_buf);
 							logger.Log(temp_buf);
 						}
-						else { // } @v11.3.4 
+						else {
 							if(oneof2(use_alg2, 1, 100)) {
 								if(!ifc.InitOutgoingEntry(entity_id, p_region_rules, work_list))
 									logger.LogLastError();
@@ -12077,8 +12057,9 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 				}
 			}
 		}
-		if(ok > 0)
+		if(ok > 0) {
 			THROW(ifc.ProcessUnresolvedEntityList(ure_list));
+		}
 	}
 	else {
 		PPLoadText(PPTXT_VETISNOOUTGDOCS, fmt_buf);
@@ -12086,10 +12067,9 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 		logger.Log(msg_buf);
 	}
 	CATCHZOKPPERR
-	// @v11.3.2 {
-	if(is_locked)
+	if(is_locked) {
 		PPVetisInterface::LockProcess(PPVETISICFUNC_PROCESSOUTCOMING, true); 
-	// } @v11.3.2 
+	}
 	logger.Save(PPFILNAM_VETISINFO_LOG, 0);
 	PPWaitStop();
 	return ok;

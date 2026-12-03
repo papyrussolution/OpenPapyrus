@@ -1465,8 +1465,8 @@ IMPL_HANDLE_EVENT(PLineFiltDialog)
 		{
 			PPIDArray temp_list;
 			Data.GrpIDList.CopyTo(&temp_list);
-			ListToListData ll_data(PPOBJ_GOODSGROUP, (void *)GGRTYP_SEL_NORMAL, &temp_list);
-			ll_data.Flags     |= ListToListData::fIsTreeList;
+			ListToListParam ll_data(PPOBJ_GOODSGROUP, (void *)GGRTYP_SEL_NORMAL, &temp_list);
+			ll_data.Flags     |= ListToListParam::fIsTreeList;
 			ll_data.TitleStrID = PPTXT_SELGOODSGRPS;
 			if(ListToListDialog(&ll_data)) {
 				Data.GrpIDList.Set(&temp_list);

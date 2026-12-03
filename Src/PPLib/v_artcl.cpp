@@ -857,6 +857,12 @@ int PPViewArticle::ProcessCommand(uint ppvCmd, const void * pHdr, PPViewBrowser 
 					CtrlX = 0;
 				}
 				break;
+			case PPVCMD_MOUSEHOVER: // @v12.8.6
+				if(pBrw) {
+					pBrw->ShowCellStyleHint();
+					ok = -1;
+				}
+				break;
 		}
 	}
 	else if(ok > 0 && pHdr && *static_cast<const PPID *>(pHdr)) {
@@ -1045,6 +1051,43 @@ DBQuery * PPViewArticle::CreateBrowserQuery(uint * pBrwId, SString * pSubTitle)
 	return p_q;
 }
 
+/*static*/int PPViewArticle::CellStyleFunc(const void * pData, long col, int paintAction, BrowserWindow::CellStyle * pStyle, void * extraPtr) // @v12.8.6
+{
+	int    ok = -1;
+	PPViewBrowser * p_brw = static_cast<PPViewBrowser *>(extraPtr);
+	if(p_brw) {
+		PPViewArticle * p_view = static_cast<PPViewArticle *>(p_brw->P_View);
+		ok = p_view ? p_view->CellStyleFunc_(pData, col, paintAction, pStyle, p_brw) : -1;
+	}
+	return ok;
+}
+
+int PPViewArticle::CellStyleFunc_(const void * pData, long col, int paintAction, BrowserWindow::CellStyle * pStyle, PPViewBrowser * pBrw) // @v12.8.6
+{
+	int    ok = -1;
+	if(pBrw && pData && pStyle) {
+		const  BrowserDef * p_def = pBrw->getDef();
+		if(col >= 0 && col < p_def->getCountI()) {
+			const  BroColumn & r_col = p_def->at(col);
+			const  PPID ar_id = *static_cast<const PPID *>(pData);
+			if(ar_id) {
+				if(r_col.OrgOffs == 2) { // Name
+					ArticleTbl::Rec ar_rec;
+					if(ArObj.Fetch(ar_id, &ar_rec) > 0) {
+						if(ar_rec.Flags & ARTRF_GROUP) {
+							ok = pStyle->SetRightFigCircleColor(GetColorRef(SClrMediumblue));
+							if(paintAction == BrowserWindow::paintQueryDescription) {
+								pStyle->CatDescriptionText(PPLoadStringS(PPSTR_TCELHLD, TCELHLD_AR_GROUP, SLS.AcquireRvlStr()));
+							}							
+						}
+					}
+				}
+			}
+		}
+	}
+	return ok;
+}
+
 void PPViewArticle::PreprocessBrowser(PPViewBrowser * pBrw)
 {
 	if(pBrw) {
@@ -1082,13 +1125,14 @@ void PPViewArticle::PreprocessBrowser(PPViewBrowser * pBrw)
 				pBrw->InsColumn(-1, "@stop", pos++, 0L, MKSFMT(3, 0), 0);
 			}
 		}
+		pBrw->SetCellStyleFunc(CellStyleFunc, pBrw); // @v12.8.6
 	}
 }
 
 int PPViewArticle::Print(const void * pHdr)
 {
 	uint  rpt_id = 0;
-	if(AgtProp == ARTPRP_CLIAGT2) // @v11.2.0 ARTPRP_CLIAGT-->ARTPRP_CLIAGT2
+	if(AgtProp == ARTPRP_CLIAGT2)
 		rpt_id = REPORT_ARTCLVIEWWCLIAGT;
 	else if(AgtProp == ARTPRP_SUPPLAGT)
 		rpt_id = REPORT_ARTCLVIEWWSPPLAGT;

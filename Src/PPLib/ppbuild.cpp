@@ -990,8 +990,8 @@ int PrcssrSourceCodeMaintaining::EditParam(PPBaseFilt * pBaseFilt)
 			if(event.isCmd(cmLangList)) {
 				PPIDArray lang_id_list;
 				Data.LangList.Get(lang_id_list);
-				ListToListData l2l_data(&LangNameList, 0L, &lang_id_list);
-				l2l_data.Flags |= ListToListData::fUtf8;
+				ListToListParam l2l_data(&LangNameList, 0L, &lang_id_list);
+				l2l_data.Flags |= ListToListParam::fUtf8;
 				l2l_data.TitleStrID = 0;
 				if(ListToListDialog(&l2l_data) > 0) {
 					Data.LangList.Set(&lang_id_list);
