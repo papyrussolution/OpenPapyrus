@@ -1543,6 +1543,7 @@ bool PPLotExtCodeContainer::MarkSet::GetBoxNum(long boxId, SString & rNum) const
 			const  InnerEntry & r_entry = L.at(i);
 			if(r_entry.Flags & fBox && r_entry.Id == boxId) {
 				GetS(r_entry.CodeP, rNum);
+				rNum.Chomp(); // @v12.8.7 черт его знает как, но иногда в марку попадает завершающий перевод каретки
 				ok = true;
 			}
 		}
@@ -1561,6 +1562,7 @@ long PPLotExtCodeContainer::MarkSet::GetNewId(long idToVerifyUniq, const char * 
 		THROW(!idToVerifyUniq || idToVerifyUniq != r_entry.Id); // @todo @err
 		if(!isempty(pCodeToVerifyUniq)) {
 			GetS(r_entry.CodeP, temp_buf);
+			temp_buf.Chomp(); // @v12.8.7 черт его знает как, но иногда в марку попадает завершающий перевод каретки
 			THROW(temp_buf != pCodeToVerifyUniq); // @todo @err
 		}
 	}
@@ -1662,11 +1664,12 @@ bool PPLotExtCodeContainer::MarkSet::GetByIdx(uint idx, Entry & rEntry) const
 {
 	bool   ok = true;
 	if(idx < L.getCount()) {
-		const InnerEntry & r_entry = L.at(idx);
+		const  InnerEntry & r_entry = L.at(idx);
 		rEntry.Id = r_entry.Id;
 		rEntry.ParentId = r_entry.ParentId;
 		rEntry.Flags = r_entry.Flags;
 		GetS(r_entry.CodeP, rEntry.Code);
+		rEntry.Code.Chomp(); // @v12.8.7 черт его знает как, но иногда в марку попадает завершающий перевод каретки
 	}
 	else
 		ok = false;
@@ -1679,10 +1682,11 @@ int PPLotExtCodeContainer::MarkSet::GetByBoxID(long boxId, StringSet & rSs) cons
 	SString temp_buf;
 	rSs.Z();
 	for(uint i = 0; i < L.getCount(); i++) {
-		const InnerEntry & r_entry = L.at(i);
+		const  InnerEntry & r_entry = L.at(i);
 		// @v12.6.8 if(!(r_entry.Flags & fBox) && r_entry.BoxID == boxId) {
 		if(!(r_entry.Flags & fBox) && r_entry.ParentId == boxId) { // @v12.6.8
 			GetS(r_entry.CodeP, temp_buf);
+			temp_buf.Chomp(); // @v12.8.7 черт его знает как, но иногда в марку попадает завершающий перевод каретки
 			THROW_SL(rSs.add(temp_buf));
 		}
 	}
@@ -1698,6 +1702,7 @@ int PPLotExtCodeContainer::MarkSet::Helper_GetByParentID(long parentId, long des
 		const InnerEntry & r_entry = L.at(i);
 		if(r_entry.ParentId == parentId) {
 			GetS(r_entry.CodeP, temp_buf);
+			temp_buf.Chomp(); // @v12.8.7 черт его знает как, но иногда в марку попадает завершающий перевод каретки
 			if(r_entry.Flags & fBox) {
 				const  long new_id = rResult.AddBox(0, destParentId, temp_buf, true);
 				THROW(new_id);
@@ -1729,6 +1734,7 @@ int PPLotExtCodeContainer::MarkSet::SearchCode(const char * pNum, uint * pIdx) c
 	for(uint i = 0; !ok && i < L.getCount(); i++) {
 		const  InnerEntry & r_entry = L.at(i);
 		GetS(r_entry.CodeP, temp_buf);
+		temp_buf.Chomp(); // @v12.8.7 черт его знает как, но иногда в марку попадает завершающий перевод каретки
 		if(temp_buf == pNum) {
 			idx = i;
 			ok = 1;

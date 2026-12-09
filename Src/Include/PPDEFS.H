@@ -2079,6 +2079,8 @@
 #define cmCcLnExtList            1199 // @v12.4.1
 #define cmToDo                   1200 // @v12.4.7 Кнопка 'Задача' в документах или еще где-нибудь. Введена ради документов.
 #define cmLangList               1201 // @v12.7.0 Кнопка выбора списка натуральных языков 
+#define cmGoodsPalletList        1202
+#define cmGoodsCS2DParam         1203 // @v12.8.7 Кнопка параметров 2D-раскроя //
 //
 #define DLG_LOGIN                   1
 	#define CTL_LOGIN_NAME               (1 + WINDOWS_ID_BIAS)
@@ -4765,6 +4767,8 @@
 	#define CTL_QUOTUPD_GOODS           (16 + WINDOWS_ID_BIAS)
 	#define CTLSEL_QUOTUPD_GOODS        (17 + WINDOWS_ID_BIAS)
     #define CTL_QUOTUPD_TEST            (18 + WINDOWS_ID_BIAS)
+	#define CTL_QUOTUPD_CMD_SETQUOT     (19 + WINDOWS_ID_BIAS) 
+	#define CTL_QUOTUPD_CMD_ADVOPTIONS  (20 + WINDOWS_ID_BIAS) 
 #define DLG_PRNCASHBOOK           327 // Печать кассовой книги
 	#define CTL_PRNCASHBOOK_WHAT         (1 + WINDOWS_ID_BIAS)
 #define DLG_PSNOPK                328 // Вид персональной операции
@@ -5801,6 +5805,7 @@
 	#define CTL_SG_CMD_SGDIMY            (31 + WINDOWS_ID_BIAS)
 	#define CTL_SG_CMD_SGDIMZ            (32 + WINDOWS_ID_BIAS)
 	#define CTL_SG_CMD_SGDIMW            (33 + WINDOWS_ID_BIAS)
+	#define CTL_SG_CMD_CS2DP             (34 + WINDOWS_ID_BIAS) // @v12.8.7
 
 #define DLG_MSGNCMPL3             484 // CTL_MSGNCMPL_XXX
 #define DLG_GOODSS                485 // @obsolete @v4.6.4 Сокращенная форма диалога товара
@@ -6016,8 +6021,7 @@
 	// Used as PasswordDialog(DLG_DBCHAIN, ...)
 #define DLG_DBUNCHAIN             509 // Снятие стяжки базы данных
 	#define CTL_DBUNCHAIN_PASSWORD       (1 + WINDOWS_ID_BIAS)
-#define DLG_GOODSVAD              510 // @v3.5.0 Дополнительные данные по товару
-	#define cmGoodsPalletList            101
+#define DLG_GOODSVAD              510 // Дополнительные данные по товару
 	#define CTL_GOODSVAD_STORAGE         (1 + WINDOWS_ID_BIAS)  // field A
 	#define CTL_GOODSVAD_STANDARD        (2 + WINDOWS_ID_BIAS)  // field B
 	#define CTL_GOODSVAD_LABELNAME       (3 + WINDOWS_ID_BIAS)  //
@@ -6046,6 +6050,7 @@
 	#define CTL_GOODSVAD_MULTMINSH       (26 + WINDOWS_ID_BIAS)
 	#define CTL_GOODSVAD_NTBRTCOEF       (27 + WINDOWS_ID_BIAS)
 	#define CTL_GOODSVAD_AVGITEMMSR      (28 + WINDOWS_ID_BIAS) // @v12.7.11 AvgItemMeasure
+	#define CTL_GOODSVAD_CMD_CS2DP       (29 + WINDOWS_ID_BIAS) // @v12.8.7 cmGoodsCS2DParam
 #define DLG_SELQUOT               511 // Выбор котировки в диалоге строки товарного документа
 	#define CTL_SELQUOT_LIST             (1 + WINDOWS_ID_BIAS)
 	#define CTL_SELQUOT_FLAGS            (2 + WINDOWS_ID_BIAS)
@@ -12398,6 +12403,11 @@
 	#define CTLSEL_ORTCS2DPARAM_ITEM_GOODS      (4 + WINDOWS_ID_BIAS) 
 	#define CTL_ORTCS2DPARAM_ITEM_QTTY          (5 + WINDOWS_ID_BIAS) 
 	#define CTL_ORTCS2DPARAM_ITEM_PRICE         (6 + WINDOWS_ID_BIAS) 
+#define DLG_GCS2DPARAM           1607 // @v12.8.7
+	#define CTL_GCS2DPARAM_KIND                 (1 + WINDOWS_ID_BIAS)
+	#define CTL_GCS2DPARAM_FLAGS                (2 + WINDOWS_ID_BIAS)
+	#define CTL_GCS2DPARAM_KERF                 (3 + WINDOWS_ID_BIAS)
+	#define CTL_GCS2DPARAM_PADDING              (4 + WINDOWS_ID_BIAS)
 //
 // Win32 Dialog Identifiers
 //

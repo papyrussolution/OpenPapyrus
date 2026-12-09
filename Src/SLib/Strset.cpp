@@ -285,6 +285,7 @@ int StringSet::Read(SFile & rFile, long)
 	return ok;
 }
 
+/* @v12.8.7
 StringSet & FASTCALL StringSet::operator + (const char * s)
 {
 	add(s);
@@ -295,7 +296,7 @@ StringSet & FASTCALL StringSet::operator += (const char * s)
 {
 	add(s);
 	return *this;
-}
+}*/
 
 int FASTCALL StringSet::setBuf(const SString & rBuf)
 {

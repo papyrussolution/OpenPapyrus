@@ -15595,7 +15595,6 @@ int PrcssrSupplInterchange::Run()
 					logger.LogLastError();
 			}
 			if(actions & SupplInterchangeFilt::opImportOrders) {
-				// @v11.3.6 {
 				if(r_eb.P.Flags & SupplInterchangeFilt::fTestMode) {
 					/* @debug
 					const char * p_test_filename = "D:/Papyrus/Src/VBA/iSales-WBD-Sann/TASK/491-0a2b2e00-a9a6-43e2-bed3-6ebc83ef0b9f.csv";
@@ -15611,8 +15610,7 @@ int PrcssrSupplInterchange::Run()
 					}
 					*/
 				}
-				// } @v11.3.6 
-				if(!(r_eb.P.Flags & SupplInterchangeFilt::fTestMode)) { // @v11.3.8
+				if(!(r_eb.P.Flags & SupplInterchangeFilt::fTestMode)) {
 					if(!cli.ReceiveVDocs())
 						logger.LogLastError();
 					if(!cli.ReceiveOrders())

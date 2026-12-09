@@ -1030,6 +1030,64 @@ int PPObjGoods::EditArCode(PPID goodsID, PPID arID, int ownCode)
 	return ok;
 }
 //
+// 
+// 
+/*static*/int PPObjGoods::EditCuttingStock2DParam(PPGoodsPacket & rData) // @v12.8.7
+{
+	class CS2DParamDialog : public TDialog {
+		DECL_DIALOG_DATA(PPGoodsPacket);
+	public:
+		CS2DParamDialog() : TDialog(DLG_GCS2DPARAM)
+		{
+		}
+		DECL_DIALOG_SETDTS()
+		{
+			int   ok = 1;
+			RVALUEPTR(Data, pData);
+			AddClusterAssoc(CTL_GCS2DPARAM_KIND, 0, GoodsStockExt::CuttingStock2DParam::kUndef);
+			AddClusterAssoc(CTL_GCS2DPARAM_KIND, 1, GoodsStockExt::CuttingStock2DParam::kSheet);
+			AddClusterAssoc(CTL_GCS2DPARAM_KIND, 2, GoodsStockExt::CuttingStock2DParam::kItem);
+			SetClusterData(CTL_GCS2DPARAM_KIND, Data.Stock.CS2DP.ItemKind);
+			AddClusterAssoc(CTL_GCS2DPARAM_FLAGS, 0, GoodsStockExt::CuttingStock2DParam::fCanRotate90);
+			SetClusterData(CTL_GCS2DPARAM_FLAGS, Data.Stock.CS2DP.Flags);
+			setCtrlReal(CTL_GCS2DPARAM_KERF, Data.Stock.CS2DP.Kerf/10.0);
+			setCtrlReal(CTL_GCS2DPARAM_PADDING, Data.Stock.CS2DP.Padding/10.0);
+			SetupCtrls();
+			return ok;
+		}
+		DECL_DIALOG_GETDTS()
+		{
+			int    ok = 1;
+			double temp_real = 0.0;
+			Data.Stock.CS2DP.ItemKind = static_cast<uint16>(GetClusterData(CTL_GCS2DPARAM_KIND));
+			Data.Stock.CS2DP.Flags = static_cast<uint16>(GetClusterData(CTL_GCS2DPARAM_FLAGS));
+			temp_real = getCtrlReal(CTL_GCS2DPARAM_KERF);
+			Data.Stock.CS2DP.Kerf = static_cast<uint16>(R0i(temp_real*10.0));
+			temp_real = getCtrlReal(CTL_GCS2DPARAM_PADDING);
+			Data.Stock.CS2DP.Padding = static_cast<uint16>(R0i(temp_real*10.0));
+			ASSIGN_PTR(pData, Data);
+			return ok;
+		}
+	private:
+		DECL_HANDLE_EVENT
+		{
+			TDialog::handleEvent(event);
+			if(event.isClusterClk(CTL_GCS2DPARAM_KIND)) {
+				SetupCtrls();
+				clearEvent(event);
+			}
+		}
+		void   SetupCtrls()
+		{
+			Data.Stock.CS2DP.ItemKind = static_cast<uint16>(GetClusterData(CTL_GCS2DPARAM_KIND));
+			disableCtrl(CTL_GCS2DPARAM_KERF, Data.Stock.CS2DP.ItemKind != GoodsStockExt::CuttingStock2DParam::kSheet);
+			disableCtrl(CTL_GCS2DPARAM_PADDING, Data.Stock.CS2DP.ItemKind != GoodsStockExt::CuttingStock2DParam::kSheet);
+			DisableClusterItem(CTL_GCS2DPARAM_FLAGS, 0, Data.Stock.CS2DP.ItemKind != GoodsStockExt::CuttingStock2DParam::kItem);
+		}
+	};
+	DIALOG_PROC_BODY(CS2DParamDialog, &rData);
+}
+//
 //
 //
 ClsdGoodsDialog::ClsdGoodsDialog(uint dlgID, PPGdsClsPacket * pGcPack, int modifyOnlyExtRec) : TDialog(dlgID),
@@ -1080,7 +1138,7 @@ IMPL_HANDLE_EVENT(ClsdGoodsDialog)
 						Data = Org;
 					}
 					else {
-						MEMSZERO(Data.ExtRec);
+						Data.ExtRec.Clear();
 						Data.Rec.GdsClsID = new_cls_id;
 						Data.ExtRec.GoodsClsID = new_cls_id;
 					}
@@ -1111,6 +1169,9 @@ IMPL_HANDLE_EVENT(ClsdGoodsDialog)
 				endModal(TVCMD);
 				return; // После endModal не следует обращаться к this
 			}
+		}
+		else if(TVCMD == cmGoodsCS2DParam) { // @v12.8.7
+			PPObjGoods::EditCuttingStock2DParam(Data);
 		}
 		else
 			return;
@@ -1216,6 +1277,11 @@ int ClsdGoodsDialog::setDTS(const PPGoodsPacket * pPack)
 	setupGdsClsDim(CTL_SG_DIMY, cmSgDimY, CTL_SG_L_DIMY, CTL_SG_ZEROY, PPGdsCls::fUseDimY, &GcPack.DimY, Data.ExtRec.Y);
 	setupGdsClsDim(CTL_SG_DIMZ, cmSgDimZ, CTL_SG_L_DIMZ, CTL_SG_ZEROZ, PPGdsCls::fUseDimZ, &GcPack.DimZ, Data.ExtRec.Z);
 	setupGdsClsDim(CTL_SG_DIMW, cmSgDimW, CTL_SG_L_DIMW, CTL_SG_ZEROW, PPGdsCls::fUseDimW, &GcPack.DimW, Data.ExtRec.W);
+	{ // @v12.8.7
+		PPObjGoods goods_obj;
+		const  bool cs2d = goods_obj.IsSuitableForCuttingStock2D(Data);
+		showButton(cmGoodsCS2DParam, cs2d);
+	}
 	return ok;
 }
 
@@ -1240,9 +1306,10 @@ int ClsdGoodsDialog::getDim(uint ctlID, uint zeroID, long f, /*long scale*/const
 			*pVal = R0i(rval * fpow10i((int)pDim->Scale));
 		}
 		ok = 1;
-		if(GcPack.Rec.Flags & PPGdsCls::fDisableFreeDim && pDim->ValList.getCount())
+		if(GcPack.Rec.Flags & PPGdsCls::fDisableFreeDim && pDim->ValList.getCount()) {
 			if(!pDim->ValList.lsearch(*pVal))
 				ok = PPSetError(PPERR_INVGDSCLSDIM, pDim->Name);
+		}
 	}
 	return ok;
 }
@@ -1854,6 +1921,11 @@ public:
 		setCtrlUInt16(CTL_GOODSVAD_MULTMINSH, BIN(Data.Stock.GseFlags & GoodsStockExt::fMultMinShipm));
 		setCtrlData(CTL_GOODSVAD_NTBRTCOEF, &Data.Stock.NettBruttCoeff);
 		SetPalletData(-1);
+		{ // @v12.8.7
+			PPObjGoods goods_obj;
+			const  bool cs2d = goods_obj.IsSuitableForCuttingStock2D(Data);
+			showButton(cmGoodsCS2DParam, cs2d);
+		}
 		updateList(-1);
 		return 1;
 	}
@@ -1933,6 +2005,7 @@ private:
 	PPObjLocation obj_loc(&loc_filt);
 	StrAssocArray * p_loc_list = obj_loc.MakeList_(0, 0);
 	if(p_loc_list) {
+		StringSet ss(SLBColumnDelim);
 		p_loc_list->SortByText();
 		PPLoadText(PPTXT_ALLWAREHOUSES, buf);
 		loc_list.Add(0, buf);
@@ -1943,7 +2016,7 @@ private:
 		for(uint i = 0; i < loc_list.getCount(); i++) {
 			item = loc_list.Get(i);
 			double qtty = Data.Stock.GetMinStock(item.Id, 0);
-			StringSet ss(SLBColumnDelim);
+			ss.Z();
 			ss.add(item.Txt);
 			ss.add(buf.Z().Cat(qtty, MKSFMTD(0, 3, NMBF_NOZERO|NMBF_NOTRAILZ)));
 			if(!addStringToList(item.Id, ss.getBuf()))
@@ -2152,6 +2225,9 @@ IMPL_HANDLE_EVENT(GoodsVadDialog)
 				setCtrlReal(CTL_GOODSVAD_VOLUME, Data.Stock.CalcVolume(1));
 			}
 		}
+	}
+	else if(event.isCmd(cmGoodsCS2DParam)) { // @v12.8.7
+		PPObjGoods::EditCuttingStock2DParam(Data);
 	}
 	else if(event.wasFocusChanged3(CTL_GOODSVAD_SZWD, CTL_GOODSVAD_SZLN, CTL_GOODSVAD_SZHT)) {
 		getDimentions();

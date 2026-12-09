@@ -8684,7 +8684,7 @@ void PPDialogConstructor::InsertControlItems(TWindow * pW, DlContext & rCtx, con
 						rCtx.GetConst_String(p_scope, DlScope::cuifListBoxColumns, column_description);
 						rCtx.GetConst_Uint32(p_scope, DlScope::cuifOwnerDraw, owner_draw_prop);
 						if(ui_flags & UiItemKind::fLbMultiSel) { // @v12.8.6
-							spc_flags |= SmartListBox::spcfMultisel;
+							// @v12.8.7 (что-то пошло не по плану: списки стали неправильно работать) spc_flags |= SmartListBox::spcfMultisel;
 						}
 						if(column_description.NotEmpty()) {
 							PPExpandString(column_description, CTRANSF_UTF8_TO_INNER);

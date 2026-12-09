@@ -1042,7 +1042,12 @@ public:
 			const  PPID id = static_cast<PPID>(i+1);
 			Data.GetEntry(i, mobTypeClmn);
 			ss.Z();
-			((ss += mobTypeClmn.Zone) += mobTypeClmn.FieldName) += mobTypeClmn.Text;
+			// @v12.8.7 ((ss += mobTypeClmn.Zone) += mobTypeClmn.FieldName) += mobTypeClmn.Text;
+			// @v12.8.7 {
+			ss.add(mobTypeClmn.Zone);
+			ss.add(mobTypeClmn.FieldName);
+			ss.add(mobTypeClmn.Text);
+			// } @v12.8.7 
 			if(!addStringToList(id, ss.getBuf()))
 				ok = 0;
 		}

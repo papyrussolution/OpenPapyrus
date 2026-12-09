@@ -9006,6 +9006,7 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @roptype_draftreceipt                     "Драфт-приход"
 @roptype_draftexpend                      "Драфт-расход"
 @roptype_warehouse                        "Складская операция"
+@roptype_bailment                         "Операция перемещения под ответственным хранением" // @v12.8.7
 @roptype_correction                       "Корректирующий документ"
 @roptype_drafttransit                     "Драфт-транзит"
 @roptype_agreement                        "@{oprcategory_deliveryagreement}"
@@ -9925,6 +9926,7 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @cmd_techroute                            "@{view_techroute}" // @v12.6.0
 @cmd_execsessionontechroute               "Запуск исполнения фазы технологического маршрута" // @v12.6.0
 @cmd_chznmarkinfocollector                "Сбор информации о марках @{brand_chzn}" // @v12.6.12
+@cmd_optiruncuttingstock2d                "Оптимизация 2D-раскроя" // @v12.8.7
 
 @cmdpu_admin           			          "Админ"
 @cmdpu_salesanalyze    			          "Анализ продаж"
@@ -18847,6 +18849,14 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @ortcs2dparam_rawwaregrp "Группа сырьевого товара"
 @ortcs2dparam_rawware    "Сырьевой товар"
 @ortcs2dparam_warehouse  "@{warehouse}"
+
+@gcs2dparam              "Параметры 2D-раскроя"
+@gcs2dparam_kind_undef   "@{undefined_neut}"
+@gcs2dparam_kind_sheet   "Лист для раскроя"
+@gcs2dparam_kind_item    "Деталь"
+@gcs2dparam_fcanrotate90 "Допускается поворот на 90deg"
+@gcs2dparam_kerf         "Ширина разреза, мм"
+@gcs2dparam_padding      "Ширина кромки, мм"
 
 [121]
 1   "Вход"

@@ -4300,9 +4300,74 @@ GoodsStockExt::Pallet::Pallet() : PalletTypeID(0), PacksPerLayer(0), MaxLayers(0
 
 bool GoodsStockExt::Pallet::IsValid() const { return (PalletTypeID && PacksPerLayer > 0 && MaxLayers > 0); }
 
-GoodsStockExt::GoodsStockExt()
+GoodsStockExt::CuttingStock2DParam::CuttingStock2DParam()
 {
-	Z();
+	THISZERO();
+}
+		
+GoodsStockExt::CuttingStock2DParam & GoodsStockExt::CuttingStock2DParam::Z()
+{
+	THISZERO();
+	return *this;
+}
+
+bool FASTCALL GoodsStockExt::CuttingStock2DParam::IsEq(const CuttingStock2DParam & rS) const
+{
+	return (ItemKind == rS.ItemKind && Flags == rS.Flags && Kerf == rS.Kerf && Padding == rS.Padding);
+}
+
+int GoodsStockExt::CuttingStock2DParam::Serialize(int dir, SBuffer & rBuf, SSerializeContext * pSCtx)
+{
+	int    ok = 1;
+	THROW_SL(pSCtx->Serialize(dir, ItemKind, rBuf));
+	THROW_SL(pSCtx->Serialize(dir, Flags, rBuf));
+	THROW_SL(pSCtx->Serialize(dir, Kerf, rBuf));
+	THROW_SL(pSCtx->Serialize(dir, Padding, rBuf));
+	CATCHZOK
+	return ok;
+}
+
+GoodsStockExt::GoodsStockExt() : Brutto(0), Package(0.0), ExpiryPeriod(0), GseFlags(0), MinShippmQtty(0.0), NettBruttCoeff(0.0f), 
+	AvgItemMeasure(0.0f)
+{
+	//Z();
+}
+
+GoodsStockExt & GoodsStockExt::Z()
+{
+	Brutto = 0;
+	Package = 0.0;
+	ExpiryPeriod = 0;
+	GseFlags = 0;
+	MinShippmQtty = 0.0;
+	NettBruttCoeff = 0.0f;
+	AvgItemMeasure = 0.0f;
+	//memzero(this, offsetof(GoodsStockExt, MinStockList));
+	PckgDim.Z();
+	RtlDim.Z();
+	CS2DP.Z(); // @v12.8.7
+	MinStockList.clear();
+	PltList.clear();
+	return *this;
+}
+
+GoodsStockExt & FASTCALL GoodsStockExt::operator = (const GoodsStockExt & rS)
+{
+	#define CPYFLD(f)    f = rS.f
+	CPYFLD(Brutto);
+	CPYFLD(Package);
+	CPYFLD(ExpiryPeriod);
+	CPYFLD(GseFlags);
+	CPYFLD(MinShippmQtty);
+	CPYFLD(NettBruttCoeff);
+	CPYFLD(AvgItemMeasure);
+	CPYFLD(PckgDim);
+	CPYFLD(RtlDim);
+	CPYFLD(CS2DP);
+	CPYFLD(MinStockList);
+	CPYFLD(PltList);
+	#undef CPYFLD
+	return *this;
 }
 
 bool GoodsStockExt::IsEmpty() const
@@ -4315,9 +4380,9 @@ bool GoodsStockExt::IsEmpty() const
 		AvgItemMeasure != 0.0f && !PltList.getCount());
 }
 
-int FASTCALL GoodsStockExt::IsEq(const GoodsStockExt & rS) const
+bool FASTCALL GoodsStockExt::IsEq(const GoodsStockExt & rS) const
 {
-#define CMPFLD(f) if(f != rS.f) return 0
+#define CMPFLD(f) if(f != rS.f) return false
 	CMPFLD(Brutto);
 	CMPFLD(PckgDim);
 	CMPFLD(Package);
@@ -4329,31 +4394,49 @@ int FASTCALL GoodsStockExt::IsEq(const GoodsStockExt & rS) const
 	CMPFLD(AvgItemMeasure); // @v12.7.11
 #undef CMPFLD
 	if(!MinStockList.IsEq(rS.MinStockList))
-		return 0;
+		return false;
 	else if(!PltList.IsEq(rS.PltList))
-		return 0;
+		return false;
+	else if(!CS2DP.IsEq(rS.CS2DP)) // @v12.8.7
+		return false;
 	else
-		return 1;
+		return true;
 }
 
 int GoodsStockExt::Serialize(int dir, SBuffer & rBuf, SSerializeContext * pCtx)
 {
-	constexpr uint32 GoodsStockExt_Signature = 0x3F230FA2U; // @v12.7.11
+	constexpr uint32 GoodsStockExt_Signature_v12711 = 0x3F230FA2U; // @v12.7.11
+	constexpr uint32 GoodsStockExt_Signature_v12807 = 0x3F230FA3U; // @v12.8.7
 	int    ok = 1;
-	int    is_format_ver_12711 = 1;
+	enum {
+		formatOld      = 0,
+		formatVer12711 = 1,
+		formatVer12807 = 2,
+	};
+	int    _format = formatVer12807;
+	//bool   is_format_ver_12711 = false;
+	//bool   is_format_ver_12807 = true;
 	uint32 signature = 0;
 	if(dir < 0) {
 		THROW_SL(rBuf.Read(&signature, sizeof(signature)));
-		if(signature == GoodsStockExt_Signature) {
-			is_format_ver_12711 = 1;
+		if(signature == GoodsStockExt_Signature_v12711) {
+			//is_format_ver_12711 = true;
+			_format = formatVer12711;
+		}
+		else if(signature == GoodsStockExt_Signature_v12807) {
+			//is_format_ver_12807 = true;
+			_format = formatVer12807;
 		}
 		else {
-			is_format_ver_12711 = 0;
+			//is_format_ver_12711 = false;
+			//is_format_ver_12807 = false;
+			_format = formatOld;
 			rBuf.Unread(sizeof(signature));
 		}
 	}
 	else if(dir > 0) {
-		signature = GoodsStockExt_Signature;
+		// @v12.8.7 signature = GoodsStockExt_Signature_v12711;
+		signature = GoodsStockExt_Signature_v12807; // @v12.8.7
 		THROW_SL(rBuf.Write(&signature, sizeof(signature)));
 	}
 	THROW_SL(pCtx->Serialize(dir, Brutto, rBuf));
@@ -4363,17 +4446,24 @@ int GoodsStockExt::Serialize(int dir, SBuffer & rBuf, SSerializeContext * pCtx)
 	// @done (@v12.7.11) @todo RtlDim, MinShippmQtty, NettBruttCoeff, AvgItemMeasure
 	THROW_SL(pCtx->Serialize(dir, &MinStockList, rBuf));
 	THROW_SL(pCtx->Serialize(dir, &PltList, rBuf));
-	if(dir < 0 && !is_format_ver_12711) { 
+	if(dir < 0 && _format == formatOld) { 
 		RtlDim.Z();
 		MinShippmQtty = 0.0;
 		NettBruttCoeff = 0.0f;
 		AvgItemMeasure = 0.0f;
+		CS2DP.Z();
 	}
 	else {
-		THROW_SL(RtlDim.Serialize(dir, rBuf, pCtx));
+		THROW(RtlDim.Serialize(dir, rBuf, pCtx));
 		THROW_SL(pCtx->Serialize(dir, MinShippmQtty, rBuf));
 		THROW_SL(pCtx->Serialize(dir, NettBruttCoeff, rBuf));
 		THROW_SL(pCtx->Serialize(dir, AvgItemMeasure, rBuf));
+		if(dir < 0 && _format == formatVer12711) { 
+			CS2DP.Z();
+		}
+		else { 
+			THROW(CS2DP.Serialize(dir, rBuf, pCtx));
+		}
 	}
 	CATCHZOK
 	return ok;
@@ -4413,22 +4503,6 @@ double GoodsStockExt::CalcVolume(double qtty) const
 
 void GoodsStockExt::SetVolume(double volume)
 	{ PckgDim.SetVolumeM(volume); }
-
-GoodsStockExt & GoodsStockExt::Z()
-{
-	memzero(this, offsetof(GoodsStockExt, MinStockList));
-	MinStockList.clear();
-	PltList.clear();
-	return *this;
-}
-
-GoodsStockExt & FASTCALL GoodsStockExt::operator = (const GoodsStockExt & rSrc)
-{
-	memcpy(this, &rSrc, offsetof(GoodsStockExt, MinStockList));
-	MinStockList = rSrc.MinStockList;
-	PltList = rSrc.PltList;
-	return *this;
-}
 
 double GoodsStockExt::GetMaxMinStock(PPID * pLocID)
 {
@@ -5406,5 +5480,52 @@ int PPObjGoods::AdjustFractionalUnitPrice(PPID goodsID, double qtty, double orgP
 		}
 	}
 	ASSIGN_PTR(pAdjustedPrice, new_price);
+	return ok;
+}
+
+bool PPObjGoods::IsSuitableForCuttingStock2D(const PPGoodsPacket & rPack) // @v12.8.7
+{
+	bool   ok = false;
+	if(rPack.Rec.GdsClsID && rPack.ExtRec.X > 0 && rPack.ExtRec.Y > 0) {
+		ok = true;
+	}
+	else {
+		Goods2Tbl::Rec goods_rec;
+		GoodsExtTbl::Rec ext_rec;
+		if(rPack.Rec.Flags & GF_GENERIC) {
+			PPIDArray gen_list;
+			GetGenericList(rPack.Rec.ID, &gen_list);
+			if(gen_list.getCount()) {
+				for(uint i = 0; !ok && i < gen_list.getCount(); i++) {
+					const  PPID iter_id = gen_list.get(i);
+					if(Fetch(iter_id, &goods_rec) > 0 && goods_rec.GdsClsID) {
+						if(P_Tbl->GetExt(iter_id, &ext_rec) > 0) {
+							if(ext_rec.X > 0 && ext_rec.Y > 0) {
+								ok = true;
+							}
+						}
+					}
+				}
+			}
+		}
+		else if(rPack.Rec.StrucID) {
+			PPGoodsStruc gs;
+			PPGoodsStruc::Ident gsi(rPack.Rec.ID, GSF_SUBST, 0, getcurdate_());
+			if(LoadGoodsStruc(gsi, &gs) > 0) {
+				if(gs.Rec.Flags & GSF_SUBST) {
+					for(uint i = 0; i < gs.Items.getCount(); i++) {
+						const  PPGoodsStrucItem & r_gsi = gs.Items.at(i);
+						if(Fetch(r_gsi.GoodsID, &goods_rec) > 0 && goods_rec.GdsClsID) {
+							if(P_Tbl->GetExt(r_gsi.GoodsID, &ext_rec) > 0) {
+								if(ext_rec.X > 0 && ext_rec.Y > 0) {
+									ok = true;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
 	return ok;
 }

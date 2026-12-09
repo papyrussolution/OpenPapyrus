@@ -577,6 +577,7 @@
 			MENUITEM "@cmd_gathercliactivitystatistics",    cmGatherClientActivityStat // @v12.2.2
 			MENUITEM "@cmd_indexphones",                    cmIndexPhones // @v12.4.10 ранее этот пункт был только в SYSTEM
 			MENUITEM "@cmd_chznmarkinfocollector",          cmChZnMarkInfoCollector // @v12.6.12
+			MENUITEM "@cmd_optiruncuttingstock2d",         cmOptiRunCuttingStock2D // @v12.8.7
 			POPUP "@cmdpu_testing" {
 				MENUITEM "@cmd_generategoodsbills",			cmGenerateGoodsBills
 				MENUITEM "@cmd_generateclibnkimport",		cmGenerateCliBnkImport

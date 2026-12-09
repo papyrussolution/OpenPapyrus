@@ -163,7 +163,7 @@ int PPOptiModule::CuttingStock2D::Config::Serialize(int dir, SBuffer & rBuf, SSe
 	return ok;
 }
 
-PPOptiModule::CuttingStock2D::RawSheet::RawSheet() : Qtty(0), Cost(0.0)
+PPOptiModule::CuttingStock2D::RawSheet::RawSheet() : Qtty(0), Cost(0.0), KerfWidth(0), Padding(0)
 {
 }
 
@@ -172,6 +172,8 @@ int PPOptiModule::CuttingStock2D::RawSheet::Serialize(int dir, SBuffer & rBuf, S
 	int    ok = 1;
 	THROW(pSCtx->Serialize(dir, UedID, rBuf));
 	THROW(Size.Serialize(dir, rBuf, pSCtx));
+	THROW(pSCtx->Serialize(dir, KerfWidth, rBuf)); // @v12.8.7
+	THROW(pSCtx->Serialize(dir, Padding, rBuf)); // @v12.8.7
 	THROW(pSCtx->Serialize(dir, Qtty, rBuf));
 	THROW(pSCtx->Serialize(dir, Cost, rBuf));
 	CATCHZOK
@@ -247,13 +249,83 @@ IMPL_CMPFUNC(SPoint2I_yx_desc, i1, i2)
 	RET_CMPCASCADE2(static_cast<const SPoint2I *>(i2), static_cast<const SPoint2I *>(i1), y, x);
 }
 
+uint PPOptiModule::CuttingStock2D::ExecutionBlock::EstimateUpperBoundStripOnSheetCount(const SPoint2I & rSheetSize, int cuttingdir /*cuttingdirX || cuttingdirY*/) const // @v12.8.7
+{
+	uint   result = 0;
+	const  int sheet_len = (cuttingdir == cuttingdirX) ? rSheetSize.x : ((cuttingdir == cuttingdirY) ? rSheetSize.y : 0);
+	const  int sheet_cross_len = (cuttingdir == cuttingdirX) ? rSheetSize.y : ((cuttingdir == cuttingdirY) ? rSheetSize.x : 0);
+	const  int _kerf = static_cast<int>(TaskCfg.KerfWidth);
+	if(sheet_len && sheet_cross_len) {
+		LongArray item_len_list;
+		for(uint i = 0; i < BomList.getCount(); i++) {
+			const  BomItem & r_item = BomList.at(i);
+			if(r_item.Qtty) {
+				long  _len1 = 0;
+				long  _cross_len1 = 0;
+				long  _len2 = 0;
+				long  _cross_len2 = 0;
+				if(cuttingdir == cuttingdirX) {
+					if(r_item.Size.x > 0) {
+						_len1 = r_item.Size.x;
+						_cross_len1 = r_item.Size.y;
+					}
+					if(r_item.Flags & BomItem::fCanRotate90 && r_item.Size.y > 0) {
+						_len2 = r_item.Size.y;
+						_cross_len2 = r_item.Size.x;
+					}
+				}
+				else if(cuttingdir == cuttingdirY) {
+					if(r_item.Size.y > 0) {
+						_len1 = r_item.Size.y;
+						_cross_len1 = r_item.Size.x;
+					}
+					if(r_item.Flags & BomItem::fCanRotate90 && r_item.Size.x > 0) {
+						_len2 = r_item.Size.x;
+						_cross_len2 = r_item.Size.y;
+					}
+				}
+				{
+					long   _final_len = 0;
+					if(_len1 > 0 && _len1 <= sheet_len && _cross_len1 > 0 && _cross_len1 <= sheet_cross_len) {
+						_final_len = _len1;
+					}
+					if(_len2 > 0 && _len2 <= sheet_len && _cross_len2 > 0 && _cross_len2 <= sheet_cross_len) {
+						_final_len = (_final_len > 0) ? smin(_final_len, _len2) : _len2;
+					}
+					if(_final_len > 0) {
+						// r_item.Qtty раз добавляем размер в список
+						for(uint j = 0; j < r_item.Qtty; j++)
+							item_len_list.add(_final_len);
+					}
+				}
+			}
+		}
+		if(item_len_list.getCount()) {
+			item_len_list.sort();
+			uint   k = 0;
+			uint   acc = 0;
+			while(k < item_len_list.getCount()) {
+				const  long _k_len = item_len_list.get(k);
+				if(static_cast<int>(acc + _k_len + k * _kerf) <= sheet_len) {
+					acc += _k_len;
+					k++;
+				}
+				else
+					break;
+			}
+			result = k;
+		}
+	}
+	return result;
+}
+
 uint PPOptiModule::CuttingStock2D::ExecutionBlock::EstimateUpperBoundSheetCount(const SPoint2I & rSheetSize) const // @v12.8.6
 {
 	uint   result = 0;
 	const  int sheet_len = rSheetSize.x; 
 	const  int sheet_cross_len = rSheetSize.y;
+	const  int _kerf = static_cast<int>(TaskCfg.KerfWidth);
 	if(sheet_len > 0 && sheet_cross_len > 0 && BomList.getCount()) {
-		const  int _kerf = static_cast<int>(TaskCfg.KerfWidth);
 		TSVector <SPoint2I> size_list;
 		for(uint i = 0; i < BomList.getCount(); i++) {
 			const  BomItem & r_item = BomList.at(i);

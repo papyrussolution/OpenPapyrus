@@ -1,5 +1,5 @@
 // OBJQUOTK.CPP
-// Copyright (c) A.Sobolev 1998-2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2019, 2020, 2021, 2023, 2024, 2025
+// Copyright (c) A.Sobolev 1998-2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2019, 2020, 2021, 2023, 2024, 2025, 2026
 // @codepage UTF-8
 //
 #include <pp.h>
@@ -280,9 +280,80 @@ void PPObjQuotKind::Special::GetDefaults(int quotCls, PPID qkID, PPID * pAcsID, 
 	return PPRound(p, prec, dir);	
 }
 
+/*virtual*/void * PPObjQuotKind::CreateObjListWin(uint flags, void * extraPtr)
+{
+	class PPObjQuotKindListWindow : public PPObjListWindow {
+	public:
+		PPObjQuotKindListWindow(PPObject * pObj, uint flags, void * extraPtr) : PPObjListWindow(pObj, flags, extraPtr), CurIterPos(0)
+		{
+			long  filt_flags = 0;
+			if(extraPtr) {
+				filt_flags = reinterpret_cast<long>(extraPtr);
+			}
+			Filt.Flags = filt_flags;
+			ExtraPtr = &Filt;
+			DefaultCmd = cmaEdit;
+			SetToolbar(TOOLBAR_LIST_QUOTKIND);
+		}
+		int InitIteration()
+		{
+			CurIterPos = 0;
+			return 1;
+		}
+		int FASTCALL NextIteration(PPQuotKind * pRec)
+		{
+			int    ok = -1;
+			if(pRec && P_Def) {
+				const StrAssocArray * p_scs_ary = static_cast<const StrAssocListBoxDef *>(P_Def)->getArray();
+				if(p_scs_ary && CurIterPos < p_scs_ary->getCount()) {
+					StrAssocArray::Item item = p_scs_ary->Get(CurIterPos++);
+					PPID   id = item.Id;
+					PPObjQuotKind * p_obj = static_cast<PPObjQuotKind *>(P_Obj);
+					if(p_obj && p_obj->Search(id, pRec) > 0)
+						ok = 1;
+				}
+			}
+			return ok;
+		}
+	private:
+		DECL_HANDLE_EVENT
+		{
+			int    update = 0;
+			PPObjListWindow::handleEvent(event);
+			if(P_Obj) {
+				PPID   current_id = 0;
+				PPObjQuotKind * p_sc_obj = static_cast<PPObjQuotKind *>(P_Obj);
+				getResult(&current_id);
+				if(TVCOMMAND) {
+					switch(TVCMD) {
+						case cmaMore:
+							if(current_id) {
+								QuotFilt filt;
+								filt.QuotKindID = current_id;
+								PPView::Execute(PPVIEW_QUOT, &filt, PPView::exefModeless, 0);
+							}
+							break;
+						case cmPrint:
+							// @todo
+							break;
+						default:
+							break;
+					}
+				}
+				PostProcessHandleEvent(update, current_id);
+			}
+		}
+
+		QuotKindFilt Filt;
+		uint   CurIterPos;
+	};
+	return new PPObjQuotKindListWindow(this, flags, extraPtr);
+}
+
 PPObjQuotKind::PPObjQuotKind(/*void * extraPtr*/) : PPObjReference(PPOBJ_QUOTKIND, /*extraPtr*/0)
 {
-	ImplementFlags |= implStrAssocMakeList;
+	//ImplementFlags |= implStrAssocMakeList;
+	ImplementFlags |= (implStrAssocMakeList|implTreeSelector); // @v12.8.7 implTreeSelector (только для того, чтоб иконки к пунктам цеплять можно было)
 }
 
 int PPObjQuotKind::Classify(PPID id, int * pCls)
@@ -705,6 +776,52 @@ StrAssocArray * PPObjQuotKind::MakeStrAssocList(void * extraPtr)
 	filt.Flags = reinterpret_cast<long>(extraPtr);
 	MakeList(&filt, p_list);
 	return p_list;
+}
+
+int PPObjQuotKind::AssignImages(ListBoxDef * pDef) // @v12.8.7
+{
+	if(pDef && pDef->IsValid()) {
+		LongArray list;
+		pDef->ClearImageAssocList();
+		if(pDef->getIdList(list) > 0) {
+			Special spck(Special::ctrInitializeWithCache);
+			for(uint i = 0; i < list.getCount(); i++) {
+				const  PPID id = list.at(i);
+				long   img_id = 0;
+				if(id == PPQUOTK_BASE) {
+					img_id = PPDV_QK_BASE;
+				}
+				else if(id == PPQUOTK_GIFT) {
+					img_id = PPDV_QK_GIFT;
+				}
+				else if(id == PPQUOTK_ESTBOMVALUE) {
+					img_id = PPDV_QK_BOMEXPCCOST;
+				}
+				else if(spck.IsSupplDealKind(id)) {
+					img_id = PPDV_QK_SUPPLDEAL;
+				}
+				else {
+					const int qc = spck.GetCategory(id);
+					if(qc == PPQC_MATRIX) {
+						img_id = PPDV_QK_MTX;
+					}
+					else if(qc == PPQC_PREDICTCOEFF) {
+						img_id = PPDV_QK_PROGNCOEFF;
+					}
+				}
+				if(img_id)
+					pDef->AddVecImageAssoc(id, img_id);
+			}
+		}
+	}
+	return 1;
+}
+
+/*virtual*/ListBoxDef * PPObjQuotKind::Selector(ListBoxDef * pOrgDef, long flags, void * extraPtr) // @v12.8.7 (отдельная функция из-за расстановки иконок)
+{
+	ListBoxDef * p_def = PPObject::Selector(pOrgDef, flags, extraPtr);
+	AssignImages(p_def);
+	return p_def;
 }
 
 IMPL_CMPFUNC(_QUOTK_LIST_ENTRY, i1, i2) { return stricmp866(static_cast<const PPObjQuotKind::ListEntry *>(i1)->Name, static_cast<const PPObjQuotKind::ListEntry *>(i2)->Name); }
@@ -1187,9 +1304,10 @@ int PPObjQuotKind::HandleMsg(int msg, PPID _obj, PPID _id, void * extraPtr)
 	int    ok = DBRPL_OK;
 	if(msg == DBMSG_OBJDELETE && _obj == PPOBJ_OPRKIND) {
 		int    r;
-		for(PPID id = 0; ok == DBRPL_OK && (r = P_Ref->EnumItems(Obj, &id)) > 0;)
+		for(PPID id = 0; ok == DBRPL_OK && (r = P_Ref->EnumItems(Obj, &id)) > 0;) {
 			if(reinterpret_cast<const PPQuotKind2 *>(&P_Ref->data)->OpID == _id)
 				ok = RetRefsExistsErr(Obj, id);
+		}
 		if(ok == DBRPL_OK && r == 0)
 			ok = DBRPL_ERROR;
 	}

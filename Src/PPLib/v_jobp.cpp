@@ -31,7 +31,7 @@ public:
 		StrAssocArray cmd_txt_list;
 		PPID   cmd_id = 0;
 		RVALUEPTR(Data, pData);
-		PreserveDbSymb = Data.DbSymb; // @v11.3.5
+		PreserveDbSymb = Data.DbSymb;
 		setCtrlString(CTL_JOBITEM_NAME, Data.Name);
 		setCtrlData(CTL_JOBITEM_SYMB, Data.Symb);
 		setCtrlLong(CTL_JOBITEM_ID, Data.ID);
@@ -258,8 +258,13 @@ int JobPoolDialog::setupList()
 	StringSet ss(SLBColumnDelim);
 	for(PPID id = 0; ok && P_Data->Enum(&id, &job, ForAllDb);) {
 		ss.Z();
-		(ss += job.Name) += job.Descr.Symb;
-		ss += job.Dtr.Format(0, buf);
+		// @v12.8.7 {
+		ss.add(job.Name);
+		ss.add(job.Descr.Symb);
+		ss.add(job.Dtr.Format(0, buf));
+		// } @v12.8.7 
+		// @v12.8.7 (ss += job.Name) += job.Descr.Symb;
+		// @v12.8.7 ss += job.Dtr.Format(0, buf);
 		if(job.NextJobID) {
 			const PPJob * p_job = P_Data->GetJobItem(job.NextJobID, ForAllDb);
 			if(p_job)
@@ -267,7 +272,8 @@ int JobPoolDialog::setupList()
 		}
 		else
 			buf.Z();
-		ss += buf;
+		// @v12.8.7 ss += buf;
+		ss.add(buf); // @v12.8.7
 		if(!addStringToList(id, ss.getBuf()))
 			ok = 0;
 	}

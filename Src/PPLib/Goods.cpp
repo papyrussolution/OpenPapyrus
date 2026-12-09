@@ -736,7 +736,7 @@ struct __GoodsStockExt {  // @persistent @store(PropertyTbl)
 	long   ObjID;        // ->Goods2.ID
 	long   Prop;         // const GDSPRP_STOCKDATA
 	long   Brutto;       // Масса брутто, г (Если Package != 0, то масса упаковки)
-	PPDimention PckgDim;  // Габаритные размеры упаковки поставки
+	PPDimension PckgDim;  // Габаритные размеры упаковки поставки
 	// @v12.7.11 uint32  Reserve3;     //
 	float  AvgItemMeasure; // @v12.7.11 Приблизительная количественная характиристика одной единицы товара. Существенно для //
 		// специфических позиций типа головок сыра или чего-то в этом же роде.
@@ -745,7 +745,8 @@ struct __GoodsStockExt {  // @persistent @store(PropertyTbl)
 	int16  ExpiryPeriod;
 	int16  GseFlags;     //
 	double MinShippmQtty; //
-	char   Reserve2[12];
+	// @v12.8.7 char   Reserve2[12];
+	GoodsStockExt::CuttingStock2DParam CS2DP; // @v12.8.7
 	PalletList PltList;   // @last
 };
 
@@ -773,6 +774,7 @@ int GoodsCore::PutStockExt(PPID id, const GoodsStockExt * pData, int use_ta)
 		p_strg->ExpiryPeriod = pData->ExpiryPeriod;
 		p_strg->GseFlags = pData->GseFlags;
 		p_strg->MinShippmQtty = pData->MinShippmQtty;
+		p_strg->CS2DP = pData->CS2DP; // @v12.8.7
 		p_strg->PltList.Count = plt_c;
 		for(uint i = 0; i < plt_c; i++) {
 			p_strg->PltList.Item[i] = pData->PltList.at(i);
@@ -824,13 +826,14 @@ int GoodsCore::GetStockExt(PPID id, GoodsStockExt * pData, int useCache/*=0*/)
 			pData->GseFlags      = p_strg->GseFlags;
 			pData->MinShippmQtty = p_strg->MinShippmQtty;
 			pData->AvgItemMeasure = p_strg->AvgItemMeasure; // @v12.7.11
+			pData->CS2DP = p_strg->CS2DP; // @v12.8.7
 			for(uint i = 0; i < p_strg->PltList.Count; i++) {
 				THROW_SL(pData->PltList.insert(&p_strg->PltList.Item[i]));
 			}
 			if(P_Ref->GetPropArray(PPOBJ_GOODS, id, GDSPRP_MINSTOCKBYLOC, &pData->MinStockList) > 0) {
-				uint min_stock_count = pData->MinStockList.getCount();
+				const  uint min_stock_count = pData->MinStockList.getCount();
 				for(uint i = 0; i < min_stock_count; i++) {
-					double min_stock = pData->MinStockList.at(i).Val;
+					const  double min_stock = pData->MinStockList.at(i).Val;
 					pData->MinStockList.at(i).Val = (SIEEE754::IsValid(min_stock) && min_stock > 0) ? R6(min_stock) : 0;
 				}
 			}
@@ -843,8 +846,7 @@ int GoodsCore::GetStockExt(PPID id, GoodsStockExt * pData, int useCache/*=0*/)
 
 int GoodsCore::GetListByBarcodeLen(const PPIDArray * pLens, PPIDArray & rList)
 {
-	rList.clear();
-
+	rList.Z();
 	int    ok = -1;
 	PPIDArray lens(*pLens);
 	PPIDArray temp_list;
@@ -2498,7 +2500,7 @@ private:
 	struct StockExt {
 		PPID   GoodsID;
 		long   Brutto;
-		PPDimention PckgDim;
+		PPDimension PckgDim;
 		double Package;
 		double MinShippmQtty;
 		float  AvgItemMeasure; // @v12.7.11

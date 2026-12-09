@@ -1722,6 +1722,10 @@ IMPL_INVARIANT_C(DiscountDistribution::Item)
 	S_INVARIANT_EPILOG(pInvP);
 }
 
+DiscountDistribution::Rule::Rule() : Id(0), RuleFlags(0), DiscountSum(0.0), RoundPrec(0), RoundDir(0)
+{
+}
+
 DiscountDistribution::Item::Item(int64 refId, uint64 price, double qtty, uint flags) : RefId(refId), Price(price), Qtty(qtty), Discount(0ULL), Flags(flags),
 	PreservedOrgPrice(0ULL), PreservedOrgDiscount(0LL)
 {
@@ -1782,6 +1786,14 @@ DiscountDistribution::Result::Result() : TSVector <Item>(), RuleId(0), TotalDisc
 
 DiscountDistribution::Result::Result(const Result & rS) : TSVector <Item>(rS), RuleId(rS.RuleId), TotalDiscount(rS.TotalDiscount)
 {
+}
+
+DiscountDistribution::Result & FASTCALL DiscountDistribution::Result::operator = (const Result & rS)
+{
+	TSVector <Item>::operator=(rS);
+	RuleId = rS.RuleId;
+	TotalDiscount = rS.TotalDiscount;
+	return *this;
 }
 
 DiscountDistribution::Result & DiscountDistribution::Result::Z()
@@ -1847,6 +1859,11 @@ double DiscountDistribution::Result::EvaluateDiscount() const
 		result += (r_item.Discount * r_item.Qtty);
 	}
 	return result;
+}
+
+const DiscountDistribution::Item * DiscountDistribution::GetWorkingItemByRefC(int64 refId) const
+{
+	return WorkingList.GetItemByRefC(refId);
 }
 
 int DiscountDistribution::AddItem(int64 refId, uint64 price, double qtty, uint flags)
@@ -2273,7 +2290,7 @@ bool DiscountDistribution::Result::CheckInvariants(double reqDiscount) const
 				p_wl_item = rWorkingList.GetItemByRef(ref);
 			}
 			THROW(p_wl_item); // @todo @err
-			p_r_item = rList.GetItemByRefC(ref);
+			p_r_item = rList.GetItemByRefC(/*ref*/p_wl_item->RefId);
 			THROW(p_r_item); // @todo @err
 			THROW(p_wl_item->GetNetPrice() == p_r_item->Price);
 			// @todo
@@ -2290,7 +2307,7 @@ bool DiscountDistribution::Result::CheckInvariants(double reqDiscount) const
 			THROW(p_wl_item); // @todo @err
 			THROW(p_wl_item->GetNetPrice() == r_r_item.Price);
 			p_wl_item->Discount += r_r_item.Discount;
-			if(r_r_item.GetFlags() & fNoDiscount)
+			if(r_r_item.GetFlags() & fNoDiscount || (rRule.RuleFlags & DiscountDistribution::rfFinal))
 				p_wl_item->SetFlag(fNoDiscount, true);
 		}
 		ok = 1;
@@ -2349,24 +2366,66 @@ int DiscountDistribution::Run(const TSCollection <Rule> & rRuleList, TSCollectio
 	rResult.Z();
 	CALLPTRMEMB(pResultListByRule, freeAll());
 	if(rRuleList.getCount()) {
+		{ // Предварительная верификации правил 
+			for(uint ri = 0; ri < rRuleList.getCount(); ri++) {
+				const  Rule * p_rule = rRuleList.at(ri);
+				if(p_rule) {
+					if(p_rule->RuleFlags & rfRounding) {
+						THROW(ri == rRuleList.getCount()-1); // @todo @err Правило с финальным округлением может быть только последним в списке
+						THROW(checkirange(p_rule->RoundPrec, 1U, 5U)); // @todo @err
+						THROW(p_rule->RefList.getCount() == 0); // @todo @err Это правило может быть применено только ко всей выборке строк (fNoDiscount будет уважено)
+					}
+				}
+			}
+		}
 		if(WorkingList.getCount()) {
 			Result current_set(WorkingList);
 			for(uint ri = 0; ri < rRuleList.getCount(); ri++) {
 				const  Rule * p_rule = rRuleList.at(ri);
 				if(p_rule) {
+					const  bool is_rounding = LOGIC(p_rule->RuleFlags & rfRounding);
 					Result local_wl;
 					const  int r = DiscountDistribution::GetWorkingListByRule(current_set, *p_rule, local_wl);
 					THROW(r);
 					if(r > 0) {
-						double local_discount = p_rule->DiscountSum;
+						double local_discount = 0.0;
 						Result local_result; 
-						THROW(DiscountDistribution::Run(local_wl, local_discount, local_result));
-						THROW(DiscountDistribution::MergeResultWithWorkingListByRule(current_set, *p_rule, local_result));
-						current_set.TotalDiscount = current_set.EvaluateDiscount();
-						if(pResultListByRule) {
-							Result * p_new_step = new Result(current_set);
-							p_new_step->RuleId = p_rule->Id;
-							pResultListByRule->insert(p_new_step);
+						if(is_rounding) {
+							assert(ri == rRuleList.getCount()-1); // Выше мы проверили этот инвариант
+							assert(checkirange(p_rule->RoundPrec, 1U, 5U));
+							assert(local_wl.getCount() == current_set.getCount()); // Выше мы гарантировали то, что правило может применяться только к полному множеству строк
+							double prec_ = fpow10i(static_cast<int>(p_rule->RoundPrec));
+							double init_amt = local_wl.EvaluateInitialAmount(false);
+							double rounded_amt = round(init_amt, prec_, p_rule->RoundDir);
+							local_discount = (init_amt - rounded_amt);
+						}
+						else {
+							local_discount = p_rule->DiscountSum;
+						}
+						if(!feqeps(local_discount, 0.0, 1E-05)) {
+							Result preserve_set;
+							if(is_rounding) {
+								preserve_set = current_set;
+							}
+							THROW(DiscountDistribution::Run(local_wl, local_discount, local_result));
+							THROW(DiscountDistribution::MergeResultWithWorkingListByRule(current_set, *p_rule, local_result));
+							if(is_rounding) {
+								double prec_ = fpow10i(static_cast<int>(p_rule->RoundPrec));
+								double init_amt = current_set.EvaluateAmount();
+								double rounded_amt = round(init_amt, prec_, p_rule->RoundDir);
+								if(!feqeps(init_amt, rounded_amt, 1E-5)) {
+									// Финальное округление не удалось - откатываемся к сохраненному варианту preserve_set
+									current_set = preserve_set;
+								}
+							}
+						}
+						{
+							current_set.TotalDiscount = current_set.EvaluateDiscount();
+							if(pResultListByRule) {
+								Result * p_new_step = new Result(current_set);
+								p_new_step->RuleId = p_rule->Id;
+								pResultListByRule->insert(p_new_step);
+							}
 						}
 						ok = 1;
 					}

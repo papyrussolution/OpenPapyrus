@@ -1292,7 +1292,6 @@ IMPL_HANDLE_EVENT(FastEditRightsDlg)
 	clearEvent(event);
 }
 
-
 void FastEditRightsDlg::disableChild(int disable)
 {
 	SString msg_buf;

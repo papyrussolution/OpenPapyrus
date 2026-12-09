@@ -1795,9 +1795,8 @@ SLTEST_R(DiscountDistribution)
 			}
 		}
 	}
-	{ // @v12.8.6 Каскадное распреление скидок
+	{ // @v12.8.6 Каскадное распределение скидок
 		{
-			//bool ok = true;
 			DiscountDistribution dd;
 			// Исходная корзина:
 			// Поз 1: RefId=101, Price=1000, Qtty=1
@@ -1847,26 +1846,24 @@ SLTEST_R(DiscountDistribution)
 			SLCHECK_EQ(p_item2->Discount, 800LL);
 			SLCHECK_NZ(p_item2->GetFlags() & DiscountDistribution::fNoDiscount); // из-за rfFinal
 		}
-		if(false) { // @v12.8.6 @construction Тяжелый стресс-тест / Монте-Карло каскадного распределения (Multi-rule Pipeline)
-			const uint num_cascade_iterations = 600;
+		if(true) { // @v12.8.6 @construction Тяжелый стресс-тест / Монте-Карло каскадного распределения (Multi-rule Pipeline)
+			const  uint num_cascade_iterations = 600;
 			uint32 lcg = 0xABCDEF01;
 			auto RandU = [&lcg]() -> uint32 {
 				lcg = lcg * 1664525u + 1013904223u;
 				return lcg;
 			};
-			auto RandRange = [&RandU](uint64 lo, uint64 hi) -> uint64 {
-				return (hi > lo) ? (lo + (RandU() % (hi - lo + 1))) : lo;
-			};
+			auto RandRange = [&RandU](uint64 lo, uint64 hi) -> uint64 { return (hi > lo) ? (lo + (RandU() % (hi - lo + 1))) : lo; };
 
-			uint total_rules_applied = 0;
-			uint total_final_locks_checked = 0;
-			uint step_eval_count = 0;
-
+			uint   total_rules_applied = 0;
+			uint   total_final_locks_checked = 0;
+			uint   step_eval_count = 0;
 			for(uint iter = 0; iter < num_cascade_iterations; iter++) {
 				DiscountDistribution dd;
 				const uint item_count = static_cast<uint>(RandRange(2, 20)); // от 2 до 20 позиций в чеке
-			
+				//	
 				// 1. Формируем исходную корзину со случайными параметрами
+				//
 				for(uint i = 0; i < item_count; i++) {
 					const  int64  ref_id = static_cast<int64>(i + 100);
 					const  uint64 price  = static_cast<uint64>(RandRange(100, 200000)); // 1.00 .. 2000.00 руб
@@ -1880,7 +1877,6 @@ SLTEST_R(DiscountDistribution)
 						qtty = 0.0; // краевой: нулевой объем
 					else
 						qtty = 1.0;
-
 					uint flags = 0;
 					if((RandU() % 15) == 0)
 						flags |= DiscountDistribution::fNoDiscount; // стартовый запрет скидки
@@ -1905,8 +1901,8 @@ SLTEST_R(DiscountDistribution)
 						const uint subset_count = static_cast<uint>(RandRange(1, item_count));
 						for(uint s = 0; s < subset_count; s++) {
 							const int64 target_ref = static_cast<int64>(100 + (RandU() % item_count));
-							if(!p_rule->RefList.lsearch(target_ref, 0))
-								p_rule->RefList.add(target_ref);
+							if(dd.GetWorkingItemByRefC(target_ref))
+								p_rule->RefList.addUnique(target_ref);
 						}
 					}
 					else {
@@ -1915,36 +1911,60 @@ SLTEST_R(DiscountDistribution)
 						const uint subset_count = static_cast<uint>(RandRange(1, item_count));
 						for(uint s = 0; s < subset_count; s++) {
 							const int64 row_no = static_cast<int64>(RandU() % item_count);
-							if(!p_rule->RefList.lsearch(row_no, 0))
-								p_rule->RefList.add(row_no);
+							p_rule->RefList.addUnique(row_no);
 						}
 					}
-
 					// Величина скидки: от наценки (-20%) до сильного превышения (120% от примерной суммы)
 					const double disc_sign = ((RandU() % 10) == 0) ? -1.0 : 1.0; // 10% вероятность наценки
 					const double disc_val  = static_cast<double>(RandRange(50, 50000));
 					p_rule->DiscountSum    = disc_sign * disc_val;
 				}
-
+				/*{ // @v12.8.7
+					// В цикле стресс-теста при генерации правил (после генерации обычных правил):
+					if((RandU() % 3) == 0) { // В 33% чеков добавляем финальное округление
+						DiscountDistribution::Rule * p_round_rule = rules.CreateNewItem();
+						p_round_rule->Id = static_cast<int>(rules.getCount());
+						p_round_rule->RuleFlags = DiscountDistribution::rfRounding;
+						p_round_rule->RoundPrec = static_cast<uint>(RandRange(1, 3)); // округление до 10, 100 или 1000
+						const int r_dir = static_cast<int>(RandRange(0, 2)) - 1;     // -1, 0, +1
+						p_round_rule->RoundDir = r_dir;
+					}
+				}*/
+				//
 				// 3. Запуск каскада (чередуем передачу pResultListByRule: nullptr vs валидный указатель)
+				//
 				TSCollection <DiscountDistribution::Result> steps;
 				TSCollection <DiscountDistribution::Result> * p_steps_arg = ((iter % 2) == 0) ? &steps : 0;
 				DiscountDistribution::Result final_res;
-
-				const int run_res = dd.Run(rules, p_steps_arg, final_res);
+				const  int run_res = dd.Run(rules, p_steps_arg, final_res);
 				SLCHECK_NZ(run_res > 0);
-
+				/*{ // @v12.8.7
+					// ... после dd.Run(rules, ...) проверяем:
+					if(rules.getCount() && (rules.at(rules.getCount() - 1)->RuleFlags & DiscountDistribution::rfRounding)) {
+						const DiscountDistribution::Rule * p_last_r = rules.at(rules.getCount() - 1);
+						const double prec = fpow10i(static_cast<int>(p_last_r->RoundPrec));
+						const double final_payable_amount = final_res.EvaluateAmount();
+						// Проверяем, что итоговая сумма к оплате кратна требуемому кванту prec:
+						const double rem = fabs(fmod(final_payable_amount, prec));
+						const bool is_divisible = (rem < 1e-5) || (fabs(rem - prec) < 1e-5);
+						SLCHECK_NZ(is_divisible);
+					}
+				}*/
+				//
 				// 4. Валидация структуры и инвариантов финального результата
+				//
 				SLCHECK_EQ(final_res.getCount(), item_count);
-			
+				//
 				// Проверка базового арифметического тождества корзины: InitialAmount - Discount == Amount
-				const double init_amt = final_res.EvaluateInitialAmount(false);
-				const double fin_disc = final_res.EvaluateDiscount();
-				const double fin_amt  = final_res.EvaluateAmount();
+				//
+				const  double init_amt = final_res.EvaluateInitialAmount(false);
+				const  double fin_disc = final_res.EvaluateDiscount();
+				const  double fin_amt  = final_res.EvaluateAmount();
 				SLCHECK_NZ(feqeps(init_amt - fin_disc, fin_amt, 1E-5 * (fabs(init_amt) + 1.0)));
 				SLCHECK_NZ(feqeps(final_res.TotalDiscount, fin_disc, 1E-5 * (fabs(fin_disc) + 1.0)));
-
+				//
 				// Поэлементная проверка инвариантов
+				//
 				for(uint i = 0; i < final_res.getCount(); i++) {
 					const DiscountDistribution::Item & r_item = final_res.at(i);
 					// (a) Скидка не может превышать исходную цену
@@ -1964,46 +1984,40 @@ SLTEST_R(DiscountDistribution)
 						SLCHECK_EQ(org_price - org_disc, r_item.Price);
 					}
 				}
-
+				//
 				// 5. Валидация пошаговой истории (Step-by-Step History & Flag propagation)
+				//
 				if(p_steps_arg) {
 					SLCHECK_EQ(steps.getCount(), rules.getCount());
 					total_rules_applied += steps.getCount();
-
-					// Отслеживаем позиции, которые получили rfFinal на шаге k
-					LongArray permanently_locked_indices;
-
+					LongArray permanently_locked_indices; // Отслеживаем позиции, которые получили rfFinal на шаге k
 					for(uint s = 0; s < steps.getCount(); s++) {
-						const DiscountDistribution::Result * p_step = steps.at(s);
-						const DiscountDistribution::Rule   * p_rule = rules.at(s);
+						const  DiscountDistribution::Result * p_step = steps.at(s);
+						const  DiscountDistribution::Rule   * p_rule = rules.at(s);
 						SLCHECK_NZ(p_step);
 						SLCHECK_NZ(p_rule);
 						SLCHECK_EQ(p_step->RuleId, p_rule->Id);
 						SLCHECK_EQ(p_step->getCount(), item_count);
-
 						// Проверка: TotalDiscount на шаге s соответствует вычисленному
-						const double step_disc = p_step->EvaluateDiscount();
+						const  double step_disc = p_step->EvaluateDiscount();
 						SLCHECK_NZ(feqeps(p_step->TotalDiscount, step_disc, 1E-5 * (fabs(step_disc) + 1.0)));
-
 						// Проверка заблокированных строк: ни одна строка с rfFinal из предыдущих шагов
 						// не должна изменить свою скидку на текущем шаге
 						for(uint lk = 0; lk < permanently_locked_indices.getCount(); lk++) {
-							const uint locked_idx = static_cast<uint>(permanently_locked_indices.get(lk));
-							const DiscountDistribution::Item & cur_item = p_step->at(locked_idx);
-							SLCHECK_NZ(cur_item.GetFlags() & DiscountDistribution::fNoDiscount);
-
+							const  uint locked_idx = static_cast<uint>(permanently_locked_indices.get(lk));
+							const  DiscountDistribution::Item & cur_item = p_step->at(locked_idx);
+							SLCHECK_NZ(cur_item.GetFlags() & DiscountDistribution::fNoDiscount); // @todo iter==6 s==2 здесь сбой
 							if(s > 0) {
-								const DiscountDistribution::Item & prev_item = steps.at(s - 1)->at(locked_idx);
+								const  DiscountDistribution::Item & prev_item = steps.at(s - 1)->at(locked_idx);
 								SLCHECK_EQ(cur_item.Discount, prev_item.Discount); // Скидка не изменилась!
 								total_final_locks_checked++;
 							}
 						}
-
 						// Если текущее правило имело rfFinal, регистрируем затронутые строки для проверки в следующих шагах
 						if(p_rule->RuleFlags & DiscountDistribution::rfFinal) {
 							for(uint i = 0; i < item_count; i++) {
-								const DiscountDistribution::Item & cur_item = p_step->at(i);
-								bool targeted = false;
+								const  DiscountDistribution::Item & cur_item = p_step->at(i);
+								bool   targeted = false;
 								if(p_rule->RefList.getCount() == 0) {
 									targeted = true;
 								}
@@ -2013,15 +2027,13 @@ SLTEST_R(DiscountDistribution)
 								else {
 									targeted = p_rule->RefList.lsearch(cur_item.RefId, 0);
 								}
-
-								if(targeted && !permanently_locked_indices.lsearch(static_cast<long>(i), 0)) {
-									permanently_locked_indices.add(static_cast<long>(i));
+								if(targeted) {
+									permanently_locked_indices.addUnique(static_cast<long>(i));
 								}
 							}
 						}
 						step_eval_count++;
 					}
-
 					// Финальный срез steps[last] обязан быть идентичен final_res
 					if(steps.getCount() > 0) {
 						const DiscountDistribution::Result * p_last_step = steps.at(steps.getCount() - 1);
@@ -2030,8 +2042,10 @@ SLTEST_R(DiscountDistribution)
 						}
 					}
 				}
+				if(!CurrentStatus) {
+					debug_mark = true;
+				}
 			}
-
 			// Вывод итоговой статистики стресс-теста каскадов в лог
 			temp_buf.Z().Cat("DiscountDistribution Cascade Stress:").CR();
 			temp_buf.Tab().CatEq("Iterations", num_cascade_iterations).CatDiv(',', 2).

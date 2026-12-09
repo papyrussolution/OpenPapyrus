@@ -4436,7 +4436,7 @@ public:
 	//int    operator !() const { return Empty(); }
 	bool   NotEmpty() const { return (Len() != 0); }
 	//
-	// Descr: Возвращает true если после применения метода Strip строка становится пустой.
+	// Descr: Возвращает true если после применения метода Strip строка все еще не пустая.
 	//
 	bool   NotEmptyS();
 	bool   FASTCALL IsEq(const SString & rS) const;
@@ -5377,8 +5377,8 @@ public:
 	//
 	int    reverse();
 	StringSet & FASTCALL operator =  (const StringSet &);
-	StringSet & FASTCALL operator +  (const char * s);
-	StringSet & FASTCALL operator += (const char * s);
+	// @v12.8.7 StringSet & FASTCALL operator +  (const char * s);
+	// @v12.8.7 StringSet & FASTCALL operator += (const char * s);
 	const char * getBuf() const;
 	//
 	// Descr: Возвращает размер данных в буфере.
@@ -14853,14 +14853,19 @@ public:
 		fNoDiscount  = 0x0001, // Если флаг установлен, то на элемент общая скидка не распределяется //
 	};
 	enum {
-		rfRefAsRowNo = 0x0001, // Ссылки в RefList обозначают номера строк [0..] в списке DiscountDistribution, а не Item::RefId
-		rfFinal      = 0x0002, // Скидка является финальной - после нее никакие скидки (кроме последнего выравнивания суммы) к соответствующим позициям не применяются //
+		rfRefAsRowNo  = 0x0001, // Ссылки в RefList обозначают номера строк [0..] в списке DiscountDistribution, а не Item::RefId
+		rfFinal       = 0x0002, // Скидка является финальной - после нее никакие скидки (кроме последнего выравнивания суммы) к соответствующим позициям не применяются //
+		rfRounding    = 0x0004, // Специальное правило, форсирующее округление конечной суммы набора по заданным параметрам.
 	};
 
 	struct Rule { // @v12.8.6 @construction
+		Rule();
 		int    Id;
 		uint   RuleFlags;
 		double DiscountSum;
+		uint   RoundPrec; // Количество десятичных разрядов с хвоста значения суммы, которые должны быть обнулены. 
+			// Например: 2 - приведет к округлению 56128-->56100. 0 - не округлять.
+		int    RoundDir;  // 0 - до ближайшего (по бухгалтерскому правилу), <0 - в меньшую сторону, >0 - в большую сторону
 		Int64Array RefList; // Если список пуст, то правило применяется ко всем строкам
 	};
 
@@ -14909,6 +14914,7 @@ public:
 	public:
 		Result();
 		Result(const Result & rS);
+		Result & FASTCALL operator = (const Result & rS);
 		Result & Z();
 		bool   CheckInvariants(double reqDiscount) const;
 		//
@@ -14944,6 +14950,7 @@ public:
 	DiscountDistribution();
 	DiscountDistribution(const DiscountDistribution & rS);
 	int    AddItem(int64 refId, uint64 price, double qtty, uint flags);
+	const  Item * GetWorkingItemByRefC(int64 refId) const;
 	static int GetWorkingListByRule(const Result & rWorkingList, const Rule & rRule, Result & rList);
 	static int MergeResultWithWorkingListByRule(Result & rWorkingList, const Rule & rRule, const Result & rList);
 	static int Run(const Result & rWorkingList, double totalDiscount, Result & rResult);

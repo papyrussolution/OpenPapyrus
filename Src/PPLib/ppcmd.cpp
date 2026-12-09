@@ -5349,3 +5349,64 @@ public:
 };
 
 IMPLEMENT_CMD_HDL_FACTORY(QUERYCHZN);
+//
+// 
+//
+class CMD_HDL_CLS(OPTIRUNCUTTINGSTOCK2D) : public PPCommandHandler { // @v12.8.7
+public:
+	CMD_HDL_CLS(OPTIRUNCUTTINGSTOCK2D)(const PPCommandDescr * pDescr) : PPCommandHandler(pDescr)
+	{
+	}
+	virtual int EditParam(SBuffer * pParam, long, void * extraPtr)
+	{
+		int    ok = -1;
+		const  size_t preserve_offs = pParam ? pParam->GetRdOffs() : 0;
+		PrcssrOrtCuttingStock2D prcssr;
+		OrtCuttingStock2DFilt param;
+		if(pParam && pParam->GetAvailableSize() != 0) {
+			param.Read(*pParam, 0);
+		}
+		if(prcssr.EditParam(&param) > 0) {
+			if(pParam) {
+				THROW(param.Write(pParam->Z(), 0));
+			}
+			ok = 1;
+		}
+		else if(pParam) {
+			pParam->SetRdOffs(preserve_offs);
+		}
+		CATCH
+			CALLPTRMEMB(pParam, SetRdOffs(preserve_offs));
+			ok = 0;
+		ENDCATCH
+		return ok;
+	}
+	virtual int Run(SBuffer * pParam, long, void * extraPtr)
+	{
+		int    ok = -1;
+		PrcssrOrtCuttingStock2D prcssr;
+		OrtCuttingStock2DFilt param;
+		OrtCuttingStock2DFilt * p_param = 0;
+		if(pParam && param.Read(*pParam, 0) > 0) {
+			p_param = &param;
+		}
+		if(!p_param) {
+			prcssr.InitParam(&param);
+			if(prcssr.EditParam(&param) > 0) {
+				p_param = &param;
+			}
+		}
+		if(p_param) {
+			prcssr.Run();
+			if(!prcssr.Init(p_param)) {
+				PPError();
+			}
+			else if(prcssr.Run()) {
+				ok = 1;
+			}
+		}
+		return ok;
+	}
+};
+
+IMPLEMENT_CMD_HDL_FACTORY(OPTIRUNCUTTINGSTOCK2D);

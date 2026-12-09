@@ -3266,7 +3266,7 @@ PPALDD_DESTRUCTOR(SCardSerView) { Destroy(); }
 
 int PPALDD_SCardSerView::InitData(PPFilt & rFilt, long rsrv)
 {
-	Extra[1].Ptr = static_cast<SCardSeriesView *>(rFilt.Ptr);
+	Extra[1].Ptr = static_cast<PPObjSCardSeriesListWindow *>(rFilt.Ptr);
 	return DlRtm::InitData(rFilt, rsrv);
 }
 

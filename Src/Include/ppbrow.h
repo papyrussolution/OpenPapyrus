@@ -36,12 +36,13 @@
 #define TOOLBAR_LIST_BILLSTATUS               32
 #define TOOLBAR_LIST_PSNOPKIND                33
 #define TOOLBAR_LIST_SCARDSERIES              34
-#define TOOLBAR_LIST_GOODSCLASS               35
-#define TOOLBAR_LIST_NAMEDGOODSSTRUC          36
-#define TOOLBAR_LIST_WORKBOOK                 37
-#define TOOLBAR_LIST_GOODSSTRUC               38
-#define TOOLBAR_WBPUBLICGOODS                 39
-#define TOOLBAR_LIST_BIZSC2                   40
+#define TOOLBAR_LIST_QUOTKIND                 35
+#define TOOLBAR_LIST_GOODSCLASS               36
+#define TOOLBAR_LIST_NAMEDGOODSSTRUC          37
+#define TOOLBAR_LIST_WORKBOOK                 38
+#define TOOLBAR_LIST_GOODSSTRUC               39
+#define TOOLBAR_WBPUBLICGOODS                 40
+#define TOOLBAR_LIST_BIZSC2                   41
 #define BROWSER_EMPTY                                    1 // %s
 	#define HELP_BROWSER_EMPTY                                    1
 #define BROWSER_PERSON_INMEM                             2 // @{person_pl} {%s}
@@ -108,7 +109,7 @@
 	#define HELP_BROWSER_ATURNGRPNG_CYCLE                        32
 #define BROWSER_BALANCE                                 33 // @{view_balance} (%s)
 	#define HELP_BROWSER_BALANCE                                 33
-#define TOOLBAR_DEBTTRNOVR                    41
+#define TOOLBAR_DEBTTRNOVR                    42
 #define BROWSER_SELLTRNOVR_CT                           34 // @{view_debttrnovr} {%s}
 	#define HELP_BROWSER_SELLTRNOVR_CT                           34
 #define BROWSER_SELLTRNOVR_CT_PAYM                      35 // @{view_debttrnovr} {%s}
@@ -221,7 +222,7 @@
 	#define HELP_BROWSER_SHIPMANLZBYBILL                         88
 #define BROWSER_PSALESGOODS                             89 // @{view_predictsales} (%s)
 	#define HELP_BROWSER_PSALESGOODS                             89
-#define TOOLBAR_TRFRANLZ                      42
+#define TOOLBAR_TRFRANLZ                      43
 #define BROWSER_GOODSCARD                               90 // @{view_trfranlz_goodscard} {%s}
 	#define HELP_BROWSER_GOODSCARD                               90
 #define BROWSER_TRFRANLZ                                91 // @{view_trfranlz}
@@ -348,7 +349,7 @@
 	#define HELP_BROWSER_PLINES_BYALLQUOTS                      151
 #define BROWSER_QCERT                                  152 // @{qcert}
 	#define HELP_BROWSER_QCERT                                  152
-#define TOOLBAR_VATBOOK                       43
+#define TOOLBAR_VATBOOK                       44
 #define BROWSER_VATSELL                                153 // @{salesledger}
 	#define HELP_BROWSER_VATSELL                                153
 #define BROWSER_VATBUY                                 154 // @{purchaseledger}
@@ -367,7 +368,7 @@
 	#define HELP_BROWSER_QUOT_SER                               160
 #define BROWSER_CCHECK                                 161 // @{poscheck_pl}
 	#define HELP_BROWSER_CCHECK                                 161
-#define TOOLBAR_CCHECKGRP                     44
+#define TOOLBAR_CCHECKGRP                     45
 #define BROWSER_CCHECKGRP_TM                           162 // @{view_ccheck} с группировкой по часам
 	#define HELP_BROWSER_CCHECKGRP_TM                           162
 #define BROWSER_CCHECKGRP_DT                           163 // @{view_ccheck} @{_groupedbydate}
@@ -434,7 +435,7 @@
 	#define HELP_BROWSER_STAFFCAL_DTGRP                         193
 #define BROWSER_CURRATE                                194 // @{view_currate}
 	#define HELP_BROWSER_CURRATE                                194
-#define TOOLBAR_CSESS                         45
+#define TOOLBAR_CSESS                         46
 #define BROWSER_CSESS                                  195 // @{view_csess} {%s}
 	#define HELP_BROWSER_CSESS                                  195
 #define BROWSER_CSESS_EXT                              196 // @{view_csessext}
@@ -445,7 +446,7 @@
 	#define HELP_BROWSER_OBJSYNC                                198
 #define BROWSER_OBJSYNCQUEUE                           199 // @{view_objsyncqueue}
 	#define HELP_BROWSER_OBJSYNCQUEUE                           199
-#define TOOLBAR_SCARD                         46
+#define TOOLBAR_SCARD                         47
 #define BROWSER_SCARD                                  200 // @{scard_pl} {%s}
 	#define HELP_BROWSER_SCARD                                  200
 #define BROWSER_SCARDCRD                               201 // @{crdcard_pl} {%s}
@@ -488,7 +489,7 @@
 	#define HELP_BROWSER_PROJECT                                219
 #define BROWSER_PRJPHASE                               220 // @{prjphase_pl} '%s'
 	#define HELP_BROWSER_PRJPHASE                               220
-#define TOOLBAR_PRJTASK                       47
+#define TOOLBAR_PRJTASK                       48
 #define BROWSER_PRJTASK_INMEM                          221 // @{prjtask_pl} {%s}
 	#define HELP_BROWSER_PRJTASK_INMEM                          221
 #define BROWSER_PRJTASK                                222 // @{prjtask_pl} {%s}
@@ -1575,6 +1576,7 @@
 #define PPCMD_CONSTRUCTIONFACADEWINDOW              1365
 #define PPCMD_EXECSESSIONONTECHROUTE                1366
 #define PPCMD_LAUNCHAPP                             1367
+#define PPCMD_OPTIRUNCUTTINGSTOCK2D                 1368
 //
 // PPJOB definitions
 //
@@ -2015,6 +2017,7 @@
 #define PPFILT_EXECSESSIONONTECHROUTE                1471
 #define PPFILT_OUTERPROCESSEXECUTION                 1481
 #define PPFILT_CHZNINTERACTIVEQUERY                  1491
+#define PPFILT_OPTIRUNCUTTINGSTOCK2D                 1501
 //
 // RECORD definitions
 //
@@ -5261,4 +5264,11 @@ struct Sdr_FiasRawAddrObj {
 #define PPDV_CAPSLOCK01                      33054
 #define PPDV_FOLDER_ADD01                    33055
 #define PPDV_DOCUMENT_TEXT01                 33056
+#define PPDV_QK_BASE                         33057
+#define PPDV_QK_BOMEXPCCOST                  33058
+#define PPDV_QK_GIFT                         33059
+#define PPDV_QK_MTX                          33060
+#define PPDV_QK_PROGNCOEFF                   33061
+#define PPDV_QK_SUPPLDEAL                    33062
+#define PPDV_QUOT_FRAME                      33063
 

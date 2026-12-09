@@ -680,7 +680,7 @@ enum PredefinedImpExpFormat { // @persistent
 //
 // Descr: Очень общая утилитарная конструкция, содержащая товар и количество
 // 
-struct PPBTE_Q { // @v12.8.5
+struct PPBTE_Q { // @v12.8.5 @persistent
 	PPBTE_Q();
 	PPBTE_Q(PPID goodsID, double qtty = 0.0);
 	PPID   GoodsID;
@@ -689,7 +689,7 @@ struct PPBTE_Q { // @v12.8.5
 //
 // Descr: Очень общая утилитарная конструкция, содержащая товар и количество и цену
 // 
-struct PPBTE_QP : public PPBTE_Q { // @v12.8.5
+struct PPBTE_QP : public PPBTE_Q { // @v12.8.5 @persistent
 	PPBTE_QP();
 	PPBTE_QP(PPID goodsID, double qtty = 0.0, double price = 0.0);
 	double GetAmount() const { return (Qtty * Price); }
@@ -698,12 +698,13 @@ struct PPBTE_QP : public PPBTE_Q { // @v12.8.5
 //
 // Descr: Габаритные размеры (mm).
 //
-struct PPDimention { // @noctr @novtbl
-	PPDimention & Z();
+struct PPDimension { // /* @v12.8.7 @noctr*/ @novtbl
+	PPDimension(); // @v12.8.7
+	PPDimension & Z();
 	int    operator !() const;
-	bool   FASTCALL IsEq(const PPDimention & rS) const;
-	bool   FASTCALL operator == (const PPDimention & rS) const;
-	bool   FASTCALL operator != (const PPDimention & rS) const;
+	bool   FASTCALL IsEq(const PPDimension & rS) const;
+	bool   FASTCALL operator == (const PPDimension & rS) const;
+	bool   FASTCALL operator != (const PPDimension & rS) const;
 	int    Serialize(int dir, SBuffer & rBuf, SSerializeContext * pCtx);
 	//
 	// Descr: Возвращает объем в куб.метрах
@@ -4910,7 +4911,7 @@ struct GoodsStockExt { // @persistent(DBX) @size=28+2*sizeof(SArray)
 	//
 	// Descr: Описание упаковки товара на паллете
 	//
-	struct Pallet { // @persistent @size=12
+	struct Pallet { // @persistent @flat @size=12
 		Pallet();
 		bool   IsValid() const;
 
@@ -4919,10 +4920,29 @@ struct GoodsStockExt { // @persistent(DBX) @size=28+2*sizeof(SArray)
 		int16  MaxLayers;      // Максимальное число слоев на паллете
 		uint32 Reserve;
 	};
+	struct CuttingStock2DParam { // @v12.8.7 @persistent @flat @size(12)
+		CuttingStock2DParam();
+		CuttingStock2DParam & Z();
+		bool   FASTCALL IsEq(const CuttingStock2DParam & rS) const;
+		int    Serialize(int dir, SBuffer & rBuf, SSerializeContext * pCtx);
+		enum {
+			kUndef = 0, // Не определено (товар вообще не соотносится с проблемой 2D-раскроя)
+			kSheet = 1, // плита, подлежащая раскрою
+			kItem  = 2, // деталь, выкраиваемая из плиты
+		};
+		enum {
+			fCanRotate90 = 0x0001, // Деталь можно поворачивать на 90deg при выкраивании из листа
+		};
+		uint16 ItemKind; // Вид материала (kXXX)
+		uint16 Flags;
+		uint16 Kerf;     // Ширина пропила в 0.1mm (только для kSheet)
+		uint16 Padding;  // Ширина среза кромки листа в 0.1mm (только для kSheet)
+		uint8  Reserve[4];
+	};
 	GoodsStockExt();
 	GoodsStockExt & Z();
 	GoodsStockExt & FASTCALL operator = (const GoodsStockExt & rSrc);
-	int    FASTCALL IsEq(const GoodsStockExt & rS) const;
+	bool   FASTCALL IsEq(const GoodsStockExt & rS) const;
 	bool   IsEmpty() const;
 	int    Serialize(int dir, SBuffer & rBuf, SSerializeContext * pCtx);
 	//
@@ -4961,7 +4981,7 @@ struct GoodsStockExt { // @persistent(DBX) @size=28+2*sizeof(SArray)
 		fMultMinShipm = 0x0001 // MinShippmQtty одновременно определяет кратность отгужаемого количества
 	};
 	long   Brutto;         // Масса брутто, г (Если Package > 0, то масса упаковки поставки)
-	PPDimention PckgDim;   // Габаритные размеры упаковки поставки, мм
+	PPDimension PckgDim;   // Габаритные размеры упаковки поставки, мм
 	double Package;        // Емкость упаковки поставки (торговых единиц)
 	int16  ExpiryPeriod;   // Срок годности товара (дней).
 	int16  GseFlags;       //
@@ -4969,7 +4989,8 @@ struct GoodsStockExt { // @persistent(DBX) @size=28+2*sizeof(SArray)
 	float  NettBruttCoeff; // Коэффициент пересчета брутто-массы в нетто (для товарных структур)
 	float  AvgItemMeasure; // @v12.7.11 Приблизительная количественная характиристика одной единицы товара. Существенно для //
 		// специфических позиций типа головок сыра или чего-то в этом же роде.
-	PPDimention RtlDim;    // Габаритные размеры торговой единицы, мм
+	PPDimension RtlDim;    // Габаритные размеры торговой единицы, мм
+	CuttingStock2DParam CS2DP; // @v12.8.7
 	RAssocArray MinStockList; // @anchor Минимальный запас товара по складам
 	TSVector <Pallet> PltList; // Список описаний укладки упаковок на паллете
 };
@@ -8727,20 +8748,17 @@ private:
 //
 // Interobject message codes
 //
-#define DBMSG_OBJDELETE          1
-#define DBMSG_OBJUPDATE          2
-#define DBMSG_PERSONLOSEKIND     3
-#define DBMSG_PERSONACQUIREKIND  4 // Посылается объектом PPOBJ_PERSON в ответ на изменении персоналии для каждого вида, которой персоналия принадлежит.
+#define DBMSG_OBJDELETE           1
+#define DBMSG_OBJUPDATE           2
+#define DBMSG_PERSONLOSEKIND      3
+#define DBMSG_PERSONACQUIREKIND   4 // Посылается объектом PPOBJ_PERSON в ответ на изменении персоналии для каждого вида, которой персоналия принадлежит.
 	// Сообщение посылается целенаправленно объектам PPOBJ_PROCESSOR и PPOBJ_ARTICLE
-#define DBMSG_OBJNAMEUPDATE      5
-#define DBMSG_COMPUTERACQUIRECAT 6 // @v12.0.1 Посылается объектом PPOBJ_COMPUTER при изменении категории компьютера.
-	// Сообщение посылается целенаправленно объекту PPOBJ_PROCESSOR 
-#define DBMSG_COMPUTERLOSECAT    7 // @v12.0.1 Посылается объектом PPOBJ_COMPUTER при изменении категории компьютера (для предотвращения появления 'висячего' процессора) 
+#define DBMSG_OBJNAMEUPDATE       5
 //
 // Запрос на существование ссылок. Если существуют, то DBRPL_REFSFOUNDED иначе DBRPL_OK
 // (пока работает лишь для избранных объектов. Полагаться на это сообщение в общем случае не следует).
 //
-#define DBMSG_CHECKREFS          6
+#define DBMSG_CHECKREFS           6
 //
 // Запрос на существование ограничителей прав доступа. Если объект каким-либо образом
 // квалифицирует права доступа, то в ответ на сообщение должен вернуть DBRPL_OK.
@@ -8749,23 +8767,26 @@ private:
 // о правах. Это значение должно быть присвоено по адресу, передаваемому параметром extra
 // функции HandleMsg как size_t.
 //
-#define DBMSG_SECURITY           7
+#define DBMSG_SECURITY            7
 //
 // Извещение о том, что один объект замещается другим. Если объект, получивший это сообщение
 // ссылается на замещаемый объект, то он должен либо заменить все ссылки новым идентификатором,
 // либо, если не может этого сделать, вернуть код ошибки.
 //
-#define DBMSG_OBJREPLACE         8
+#define DBMSG_OBJREPLACE          8
 //
 // Добавлен склад.
 // Частное сообщение, посылаемое объектом PPOBJ_LOCATION объекту
 // PPOBJ_ARTICLE при создании нового склада для того, чтобы объект
 // PPOBJ_ARTICLE мог создать статью, соответствующую этому складу.
 //
-#define DBMSG_WAREHOUSEADDED     9
-#define DBMSG_DUMMY             10 // Пустое сообщение, необходимое для того, чтобы все объекты данных создали необходимые таблицы в БД.
-#define DBMSG_GLOBALACCADDED    11 // Посылается при создании новой глобальной учетной записи
-#define DBMSG_PROCESSORADDED    12 // @v11.3.12 Посылается при создании нового процессора
+#define DBMSG_WAREHOUSEADDED      9
+#define DBMSG_DUMMY              10 // Пустое сообщение, необходимое для того, чтобы все объекты данных создали необходимые таблицы в БД.
+#define DBMSG_GLOBALACCADDED     11 // Посылается при создании новой глобальной учетной записи
+#define DBMSG_PROCESSORADDED     12 // @v11.3.12 Посылается при создании нового процессора
+#define DBMSG_COMPUTERACQUIRECAT 13 // @v12.8.7 6-->13 @v12.0.1 Посылается объектом PPOBJ_COMPUTER при изменении категории компьютера.
+	// Сообщение посылается целенаправленно объекту PPOBJ_PROCESSOR 
+#define DBMSG_COMPUTERLOSECAT    14 // @v12.8.7 7-->14 @v12.0.1 Посылается объектом PPOBJ_COMPUTER при изменении категории компьютера (для предотвращения появления 'висячего' процессора) 
 //
 // Object message reply codes
 //
@@ -8898,7 +8919,7 @@ public:
 		//
 		int    Write(SBuffer & rBuf) const;
 
-		uint32 S; // (0xaaaa & ObjType)
+		uint32 S; // (0xAAAA0000 | ObjType)
 		SVerT  V; // Версия Papyrus, создавшая пакет
 	};
 	static int ReplaceObj(PPID objType, PPID dest, PPID src, uint options /*= user_request*/);
@@ -25391,7 +25412,7 @@ struct PPPallet {
 	long   ID;             // @id
 	char   Name[48];       // @name
 	char   Symb[20];       //
-	PPDimention Dim;       // Габариты (мм).
+	PPDimension Dim;       // Габариты (мм).
 	long   MaxLoad;        // Максимальная загрузка (кг)
 	char   Reserve[48];    // @reserve
 	long   Flags;
@@ -26482,6 +26503,7 @@ public:
 	virtual int  Edit(PPID * pID, void * extraPtr);
 	virtual int  Browse(void * extraPtr);
 	virtual StrAssocArray * MakeStrAssocList(void * extraPtr);
+	virtual ListBoxDef * Selector(ListBoxDef * pOrgDef, long flags, void * extraPtr); // @v12.8.7 (отдельная функция из-за расстановки иконок)
 	int    IsPacketEq(const PPQuotKindPacket & rS1, const PPQuotKindPacket & rS2, long flags);
 	//
 	// Descr: осуществляет кэшированное извлечение записи по идентификатору id.
@@ -26542,6 +26564,8 @@ private:
 	virtual int  HandleMsg(int, PPID, PPID, void * extraPtr);
 	virtual int  EditRights(uint, ObjRights *, EmbedDialog * pDlg = 0);
 	virtual int  MakeReserved(long flags);
+	virtual void * CreateObjListWin(uint flags, void * extraPtr); // @v12.8.7
+	int    AssignImages(ListBoxDef * pDef); // @v12.8.7
 	int    Helper_GetRtlList(const LDATETIME & rDtm, PPIDArray * pList, PPIDArray * pTmList, long flags);
 	int    FetchRtlList(PPIDArray & rList, PPIDArray & rTmList);
 };
@@ -30733,8 +30757,8 @@ public:
 		fUseIndepWtOnly    = 0x80000000L  // Только с флагом GF_USEINDEPWT
 	};
 	enum {
-		f2ShowWhPlace      = 0x00000001L, // @v11.5.8 Показывать место хранения // 
-		f2SoonExpiredOnly  = 0x00000002L, // @v11.6.2 Показывать только те позиции, для которых в ближайшее время закончится срок годности (или уже закончился)
+		f2ShowWhPlace      = 0x00000001L, // Показывать место хранения // 
+		f2SoonExpiredOnly  = 0x00000002L, // Показывать только те позиции, для которых в ближайшее время закончится срок годности (или уже закончился)
 	};
 	enum { // @persistent
 		bcrLength = 1,
@@ -30783,14 +30807,14 @@ public:
 	int    ReadFromProp(PPID obj, PPID id, PPID prop, PPID propBefore8604);
 	int    WriteToProp(PPID obj, PPID id, PPID prop, PPID propBefore8604);
 
-	char   ReserveStart[8];    // @anchor Проецируется на __GoodsFilt::Reserve // @v11.5.8 [4]-->[28] // @v11.6.2 [28]-->[26] // @v11.8.1 [26]-->[8]
+	char   ReserveStart[8];    // @anchor Проецируется на __GoodsFilt::Reserve // @v11.8.1 [26]-->[8]
 	IntRange IdRange;          // @v11.8.1 @construction Диапазон идентификаторов товаров
 	IntRange GrpCountRange;    // @v11.8.1 @construction Диапазон мощностей родительских групп (по-человечески: диапазон, в который попадает количество товаров, 
 		// находящихся в родительской группе). Критерий нужен для извлечения товаров, принадлежащих группам, в которых либо очень мало, либо очень много товаров
 		// для наведения порядка в справочнике.
 	uint16 Reserve;            // @v11.8.1 @alignment  
-	int16  AheadExpiryDays;    // @v11.6.2 Минимальное количество дней до истечения срока, при котором товарная позиция попадает в риск-категорию (see f2SoonExpiredOnly)
-	PPID   GoodsLocAssocID;    // @v11.5.8 Если установлен флаг Flags2 & f2ShowWhPlace то в этом поле может быть определен id именованной ассоциации.
+	int16  AheadExpiryDays;    // Минимальное количество дней до истечения срока, при котором товарная позиция попадает в риск-категорию (see f2SoonExpiredOnly)
+	PPID   GoodsLocAssocID;    // Если установлен флаг Flags2 & f2ShowWhPlace то в этом поле может быть определен id именованной ассоциации.
 	PPID   UhttStoreID;        // Магазин Universe-HTT в контексте которого извлекаются товары.
 	PPID   RestrictQuotKindID; // Вид ограничивающей котировки (извлекаются только те товары, которые имеют котировку этого вида)
 	int32  InitOrder;          // PPViewGoods::IterOrder::OrdByXXX
@@ -30798,23 +30822,23 @@ public:
 		// определяет склад, по которому проверяется принадлежность (не принадлежность) матрице.
 		// Если (Flags & (fRestrictByMatrix|fOutOfMatrix)) и MtxLocID == 0, то принадлежность (не принадлежность) матрице
 		// проверяется относительно склада LocID_.
-	PPID   BrandOwnerID;       //
+	PPID   BrandOwnerID;
 	PPID   CodeArID;           // Статья, по которой фильтровать коды, связанные со статьями
-	PPID   GrpID;              //
-	PPID   ManufID;            //
-	PPID   ManufCountryID;     //
-	PPID   UnitID;             //
-	PPID   PhUnitID;           //
-	PPID   SupplID;            //
-	PPID   GoodsTypeID;        //
-	PPID   TaxGrpID;           //
-	DateRange LotPeriod;       //
-	long   Flags;              //
-	long   Flags2;             // @v11.5.8
+	PPID   GrpID;
+	PPID   ManufID;
+	PPID   ManufCountryID;
+	PPID   UnitID;
+	PPID   PhUnitID;
+	PPID   SupplID;
+	PPID   GoodsTypeID;
+	PPID   TaxGrpID;
+	DateRange LotPeriod;
+	long   Flags;
+	long   Flags2;
 	long   VatRate;            // Ставка НДС, которой облагается товар. Ненулевое значение этого поля исключает фильтрацию по полю TaxGrpID.
 	LDATE  VatDate;            // Дата, на которую следует брать ставку НДС. Используется только если VatRate != 0
 	PPID   GoodsStrucID;       // Товарная структура, на которую ссылаются товары
-	PPID   LocID_Obsolete;     //
+	PPID   LocID_Obsolete;
 	PPID   BrandID_Obsolete;   // Товарный бренд
 	ClsdGoodsFilt Ep;          // @anchor
 	//
@@ -30829,10 +30853,10 @@ public:
 	SString BarcodeLen;        // Список длин штрихкодов (через запятую)
 	ObjIdListFilt GrpIDList;   // Список групп
 	ObjIdListFilt ManufList;   // Helper (not filter) field
-	ObjIdListFilt LocList;     //
-	ObjIdListFilt BrandList;   //
-	ObjIdListFilt BrandOwnerList; //
-	SysJournalFilt * P_SjF;    //
+	ObjIdListFilt LocList;
+	ObjIdListFilt BrandList;
+	ObjIdListFilt BrandOwnerList;
+	SysJournalFilt * P_SjF;
 	TagFilt * P_TagF;          // Фильтр по тегам
 private:
 	int    InitInstance();
@@ -31148,12 +31172,12 @@ enum GoodsGroupTag {
 // Виды товарных пакетов
 //
 enum GoodsPacketKind {
-	gpkndUndef = 0, // Неопределенный (необходимо инициализировать)
-	gpkndGoods = 1, // @gpkind_goods         Товар
+	gpkndUndef         = 0, // Неопределенный (необходимо инициализировать)
+	gpkndGoods         = 1, // @gpkind_goods         Товар
 	gpkndOrdinaryGroup = 2, // @gpkind_ordinarygroup Обыкновенная группа
 	gpkndFolderGroup   = 3, // @gpkind_foldergroup   Папка (содержит подгруппы)
 	gpkndAltGroup      = 4, // @gpkind_altgroup      Альтернативная группа
-	gpkndPckgType      = 5  // @v3.3.4 @UnderConstruction
+	gpkndPckgType      = 5  // @v3.3.4 @construction
 };
 //
 // Коды дополнительных текстовых полей товара
@@ -31385,6 +31409,7 @@ public:
 	static int EditConfig();
 	static int FASTCALL ReadGoodsExTitles(PPID grpID, SString & rBuf);
 	static int ProcessBomEstimatedValues(); // @v11.7.11
+	static int EditCuttingStock2DParam(PPGoodsPacket & rData); // @v12.8.7
 
 	struct ExtUniteBlock {
 		ExtUniteBlock();
@@ -32093,6 +32118,7 @@ public:
 	//    0 - error
 	//   
 	int    AdjustFractionalUnitPrice(PPID goodsID, double qtty, double orgPrice, int roundingDir, double * pAdjustedPrice); // @v12.6.1
+	bool   IsSuitableForCuttingStock2D(const PPGoodsPacket & rPack); // @v12.8.7
 
 	struct ProcessNameBlock {
 		long   Flags;
@@ -33516,14 +33542,14 @@ public:
 			int16  ProofClsDim;   // PPGdsCls2::e... Размерность класса, определяющая крепость алкоголя в одной торговой единице (в объемных %)
 			uint16 Reserve2;
 			PPID   ImporterPersonKindID; // Вид персоналии, идентифицирующий импортера
-			long   Flags;                //
-			long   WrOffShopWay;         //
+			long   Flags;
+			long   WrOffShopWay;
 			PPID   EgaisInvOpID;         // Вид операции инвентаризации - необходим для идентификации видов операций
 				// списания излишков и недостач.
             TimeRange RtlSaleAllwTime;   // Время, в течении которого разрешена розничная торговля алкоголем
 			PPID   ManufOpID;            // Вид операции производства (PPOPT_GOODSMODIF). Используется для обмена с ВЕТИС
-			PPID   SupplAgentID;         // @v11.0.8 ->Article.ID Агент поставщика
-			uint8  Reserve[20];          // @v11.0.8 [24]-->[20]
+			PPID   SupplAgentID;         // ->Article.ID Агент поставщика
+			uint8  Reserve[20];
 		};
 		ExtBlock  E;                 // @anchor
 		PPIDArray StorageLocList;    // @anchor
@@ -33739,15 +33765,15 @@ private:
 struct GoodsViewItem : public Goods2Tbl::Rec {
 	char   Barcode[24];    //
 	long   Brutto;         //
-	PPDimention PckgDim;   //
-	PPDimention RtlDim;    // Габаритные размеры торговой единицы, мм
+	PPDimension PckgDim;   //
+	PPDimension RtlDim;    // Габаритные размеры торговой единицы, мм
 	int16  ExpiryPeriod;   // Срок годности товара (дней).
 	int16  GseFlags;       //
 	double MinStock;
 	double Package;
 	double MinShippmQtty;  // Минимальное количество, которое можно отгрузить в одном документе
 	char   StrucType[16];
-	PPID   AssocLocID;     // @v11.5.8 Ассоциированная с товаром локация (если GoodsFilt::Flags2 & GoodsFilt::f2ShowWhPlace)
+	PPID   AssocLocID;     // Ассоциированная с товаром локация (если GoodsFilt::Flags2 & GoodsFilt::f2ShowWhPlace)
 };
 
 class PPViewGoods : public PPView {
@@ -58742,6 +58768,8 @@ public:
 	int    PutOps(PPChZnPrcssr::CodeOpsCollection & rSet, int use_ta); // @v12.7.3
 	int    GetOps(const char * pCode, PPChZnPrcssr::CodeOpsCollection & rResult); // @v12.7.3
 	int    Export(const char * pOutFilePath); // @v12.8.6
+private:
+	int    ReadInfoForCurrentRec(PPChZnPrcssr::CodeInfoCollection & rResult); // @v12.8.7
 };
 //
 // Панель чеков
@@ -63712,6 +63740,8 @@ public:
 
 			ued_t  UedID; // @firstmember
 			SPoint2I Size;
+			uint   KerfWidth; // @v12.8.7 Ширина разреза, мм. Если 0, то берется из Config
+			uint   Padding;   // @v12.8.7 Ширина кромки по краям листа, которая должна быть срезана, мм
 			uint   Qtty;
 			double Cost;
 		};
@@ -63787,6 +63817,7 @@ public:
 			bool   GetItemSizeListInDirection(int dir/*cuttingdirX||cuttingdirY*/, LongArray & rList) const;
 			bool   GetSheetSizeListInDirection(int dir/*cuttingdirX||cuttingdirY*/, LongArray & rList) const;
 			uint   EstimateUpperBoundSheetCount(const SPoint2I & rSheetSize) const; // @v12.8.6
+			uint   EstimateUpperBoundStripOnSheetCount(const SPoint2I & rSheetSize, int cuttingdir /*cuttingdirX || cuttingdirY*/) const; // @v12.8.7
 
 			Config TaskCfg;
 			TSVector <RawSheet> SheetList;
@@ -63838,6 +63869,58 @@ public:
 
 		ExecutionBlock EB; // Данные задачи
 	};
+};
+//
+//
+//
+class OrtCuttingStock2DFilt : public PPBaseFilt {
+public:
+	typedef PPBTE_QP DemandItem;
+
+	struct RawItem { // @flat @persistent
+		RawItem();
+		PPID   GoodsID;
+		PPID   LocID; // Склад, с которого мы возьмем сырье для раскроя //
+	};
+	OrtCuttingStock2DFilt();
+	OrtCuttingStock2DFilt & FASTCALL operator = (const OrtCuttingStock2DFilt & rS);
+	//
+	// Returns:
+	//   >0 - индекс [1..DL.getCount()] добавленного или измененного элемента
+	//    0 - error
+	//
+	int    AddDemandItem(PPID goodsID, double qtty, double price);
+	//
+	// Returns:
+	//   >0 - индекс [1..DL.getCount()] добавленного или измененного элемента
+	//    0 - error
+	//
+	int    UpdateDemandItem(uint idx/*0..*/, PPID goodsID, double qtty, double price);
+	int    RemoveDemandItem(uint idx/*0..*/);
+	const  TSVector <DemandItem> & GetDemandList() const { return DL; }
+	bool   GetDemandQtty(PPID goodsID, double * pQtty) const;
+	
+	uint8  ReserveStart[64];
+	RawItem RawI;
+	uint8  ReserveEnd;
+	TSVector <DemandItem> DL;
+private:
+	int    Helper_UpdateDemandItemWithSameGoods(uint idx/*0..*/, PPID goodsID, double qtty, double price);
+};
+//
+// Descr: Процессор для запуска задачи 2D-раскроя //
+//
+class PrcssrOrtCuttingStock2D {
+public:
+	PrcssrOrtCuttingStock2D();
+	~PrcssrOrtCuttingStock2D();
+	int    InitParam(OrtCuttingStock2DFilt *);
+	int    EditParam(OrtCuttingStock2DFilt *);
+	int    Init(const OrtCuttingStock2DFilt *);
+	int    Run();
+private:
+	PPObjGoods GObj;
+	OrtCuttingStock2DFilt P;
 };
 //
 // @erik {

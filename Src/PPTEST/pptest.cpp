@@ -2043,7 +2043,6 @@ int DoConstructionTest()
 		}
 	}
 #endif // } 0
-	DoOrtCuttingStock2D(); // @v12.8.5 @construction
 	/*{ // @v12.8.3
 		// Тест взаимодействия с сервером ORTools_support
 		PPOptiModule::CuttingStock2D::ExecutionBlock eb;

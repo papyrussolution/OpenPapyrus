@@ -648,6 +648,7 @@ DRAFTBEER HORECA @v11.9.4
 		SString preprocessed_code_buf; // Код, из которого удалены специальные символы и, если надо, переведенный из кириллической клавиатуры в латинскую.
 		{
 			temp_buf = _code_buf;
+			temp_buf.Chomp(); // @v12.8.7 изредка встречается хвостовой перевод каретки
 			temp_buf.ShiftLeftChr('\xE8'); // Специальный символ. Может присутствовать в начале кода 
 			// "]C1"
 			if(temp_buf.HasPrefixIAscii("]C1")) { // Выяснилось, что и такие служебные префиксы встречаются //
@@ -5142,20 +5143,6 @@ int PPChZnPrcssr::DoQuery(const ChZnInteractiveQueryFilt & rParam, SString & rRe
 						//
 						SETIFZQ(P_EcRefC, new ExtCodeRefCore());
 						//
-						/* @debug if(P_EcRefC) {
-							temp_buf = rParam.ParamString;
-							if(P_EcRefC->GetOps(temp_buf, info_from_db) > 0) {
-								temp_buf.Space().Cat("found in db");
-								Log(temp_buf);
-								result_buf.Z();
-								for(uint i = 0; i < info_from_db.getCount(); i++) {
-									if(info_from_db.EntryToStr(i, 0, temp_buf)) {
-										result_buf.Cat(temp_buf).CR();
-									}
-								}
-								Log(result_buf);
-							}
-						}*/
 						SString code_buf;
 						StringSet ss_code;
 						const  uint code_count = GetMarkSetFromQueryParam(rParam, ss_code); // @v12.7.4
@@ -5214,23 +5201,6 @@ int PPChZnPrcssr::DoQuery(const ChZnInteractiveQueryFilt & rParam, SString & rRe
 						//
 						SETIFZQ(P_EcRefC, new ExtCodeRefCore());
 						const  uint code_count = GetMarkSetFromQueryParam(rParam, ss_code); // @v12.7.3 
-						/* @debug
-						if(P_EcRefC) {
-							PPLotExtCodeContainer::MarkSet set_from_db;	
-							for(uint ssp = 0; ss_code.get(&ssp, temp_buf);) {
-								if(P_EcRefC->GetInfo(temp_buf, info_from_db) > 0) {
-									temp_buf.Space().Cat("found in db");
-									Log(temp_buf);
-									result_buf.Z();
-									for(uint i = 0; i < info_from_db.getCount(); i++) {
-										if(info_from_db.EntryToStr(i, 0, temp_buf)) {
-											result_buf.Cat(temp_buf).CR();
-										}
-									}
-									Log(result_buf);
-								}
-							}
-						}*/
 						{
 							TSCollection <StringSet> ss_list;
 							if(code_count <= max_items_per_query) {
@@ -5308,7 +5278,6 @@ int PPChZnPrcssr::DoQuery(const ChZnInteractiveQueryFilt & rParam, SString & rRe
 					}
 					break;
 				case ChZnInteractiveQueryFilt::_afQueryAggrMarkList: // @v12.6.7 //qGetAggrCodeList
-					//rParam.InfoText
 					if(rParam.ParamString.NotEmpty()) {
 						StringSet ss_code;
 						PPLotExtCodeContainer::MarkSet result;
@@ -5316,18 +5285,6 @@ int PPChZnPrcssr::DoQuery(const ChZnInteractiveQueryFilt & rParam, SString & rRe
 						//
 						SETIFZQ(P_EcRefC, new ExtCodeRefCore());
 						const  uint code_count = GetMarkSetFromQueryParam(rParam, ss_code); // @v12.7.4
-						//
-						//ss_code.add(rParam.ParamString);
-						// @v12.7.4 rParam.ParamString.Tokenize(" ", ss_code);
-						/* @debug if(P_EcRefC) {
-							PPLotExtCodeContainer::MarkSet set_from_db;	
-							for(uint ssp = 0; ss_codeget(&ssp, temp_buf);) {
-								if(P_EcRefC->GetAggregation(temp_buf, true, set_from_db) > 0) {
-									temp_buf.Space().Cat("found in db");
-									Log(temp_buf);
-								}
-							}
-						}*/
 						// @construction OpenOutputFileForQuery(rParam, "QueryAggrMarkList", f_out);
 						if(ifc.GetAggrMarkList(*p_ib, ss_code, result)) {
 							temp_buf.Z();
@@ -8504,6 +8461,7 @@ int	PrcssrChZnMarkInfoCollector::Run()
 			if(P_EcrT) {
 				PPChZnPrcssr::CodeInfoCollection cic;
 				ss_global.sortAndUndup();
+				StringSet ss_secondary;
 				const  uint ss_global_count = ss_global.getCount();
 				const  uint max_items_per_query = 500; // Не более 1000!
 				uint   part_count = 0;
@@ -8529,6 +8487,9 @@ int	PrcssrChZnMarkInfoCollector::Run()
 							part_count = 0;
 							ss_part.Z();
 						}
+					}
+					{
+						//if(cic.)
 					}
 					ss_global_iter_no++;
 					PPWaitPercent(ss_global_iter_no, ss_global_count, msg_buf);

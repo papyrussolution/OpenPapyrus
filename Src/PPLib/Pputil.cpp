@@ -269,7 +269,11 @@ PPBTE_QP::PPBTE_QP(PPID goodsID, double qtty, double price) : PPBTE_Q(goodsID, q
 //
 //
 //
-PPDimention & PPDimention::Z()
+PPDimension::PPDimension() : Length(0), Width(0), Height(0) // @v12.8.7
+{
+}
+
+PPDimension & PPDimension::Z()
 {
 	Length = 0;
 	Width = 0;
@@ -277,21 +281,21 @@ PPDimention & PPDimention::Z()
 	return *this;
 }
 
-int    PPDimention::operator !() const { return BIN(Length == 0 && Width == 0 && Height == 0); }
-bool   FASTCALL PPDimention::IsEq(const PPDimention & rS) const { return (Length == rS.Length && Width == rS.Width && Height == rS.Height); }
-bool   FASTCALL PPDimention::operator == (const PPDimention & rS) const { return IsEq(rS); }
-bool   FASTCALL PPDimention::operator != (const PPDimention & rS) const { return !IsEq(rS); }
-double PPDimention::CalcVolumeM() const { return (fdiv1000i(Width) * fdiv1000i(Length) * fdiv1000i(Height)); }
-double PPDimention::CalcVolumeMM() const { return (Width * Length * Height); }
+int    PPDimension::operator !() const { return BIN(Length == 0 && Width == 0 && Height == 0); }
+bool   FASTCALL PPDimension::IsEq(const PPDimension & rS) const { return (Length == rS.Length && Width == rS.Width && Height == rS.Height); }
+bool   FASTCALL PPDimension::operator == (const PPDimension & rS) const { return IsEq(rS); }
+bool   FASTCALL PPDimension::operator != (const PPDimension & rS) const { return !IsEq(rS); }
+double PPDimension::CalcVolumeM() const { return (fdiv1000i(Width) * fdiv1000i(Length) * fdiv1000i(Height)); }
+double PPDimension::CalcVolumeMM() const { return (Width * Length * Height); }
 
-void PPDimention::SetVolumeM(double volume)
+void PPDimension::SetVolumeM(double volume)
 {
 	Width  = 100L;
 	Height = 100L;
 	Length = R0i(volume * fpow10i(5));
 }
 
-int PPDimention::Serialize(int dir, SBuffer & rBuf, SSerializeContext * pCtx)
+int PPDimension::Serialize(int dir, SBuffer & rBuf, SSerializeContext * pCtx)
 {
 	int    ok = 1;
 	THROW_SL(pCtx->Serialize(dir, Length, rBuf));

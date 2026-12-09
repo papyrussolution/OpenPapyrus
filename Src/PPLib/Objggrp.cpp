@@ -145,7 +145,7 @@ int PPObjGoodsGroup::GetListOfCounts(const IntRange * pRange, LAssocArray & rRes
 }
 
 //int PPObjGoodsGroup::Remove(PPID id, long extraData, uint flags /* = user_request | use_transaction */)
-/*virtual*/int  PPObjGoodsGroup::RemoveObjV(PPID id, ObjCollection * pObjColl, uint options, void * pExtraParam)
+/*virtual*/int PPObjGoodsGroup::RemoveObjV(PPID id, ObjCollection * pObjColl, uint options, void * pExtraParam)
 {
 	int    ok = -1;
 	const  bool user_request = LOGIC(options & PPObject::user_request);
@@ -1585,7 +1585,7 @@ int PPObjTransport::Put(PPID * pID, const PPTransportPacket * pPack, int use_ta)
 					THROW(MakeStorage(*pID, &pPack->Rec, &raw_rec, &bc_list));
 					THROW(P_Tbl->Update(pID, &raw_rec, 0));
 					THROW(P_Tbl->UpdateBarcodes(*pID, &bc_list, 0));
-					THROW(SetTagList(*pID, &pPack->TagL, 0)); // @v11.2.12
+					THROW(SetTagList(*pID, &pPack->TagL, 0));
 					action = PPACN_OBJUPD;
 				}
 				else
@@ -1594,7 +1594,7 @@ int PPObjTransport::Put(PPID * pID, const PPTransportPacket * pPack, int use_ta)
 			else {
 				THROW(P_Tbl->Update(pID, 0, 0));
 				THROW(P_Tbl->UpdateBarcodes(*pID, 0, 0));
-				THROW(SetTagList(*pID, 0, 0)); // @v11.2.12
+				THROW(SetTagList(*pID, 0, 0));
 			}
 		}
 		else if(pPack) {
@@ -1605,7 +1605,7 @@ int PPObjTransport::Put(PPID * pID, const PPTransportPacket * pPack, int use_ta)
 			//
 			THROW(MakeStorage(*pID, &pPack->Rec, &raw_rec, &bc_list));
 			THROW(P_Tbl->UpdateBarcodes(*pID, &bc_list, 0));
-			THROW(SetTagList(*pID, &pPack->TagL, 0)); // @v11.2.12
+			THROW(SetTagList(*pID, &pPack->TagL, 0));
 			action = PPACN_OBJADD;
 		}
 		if(action)

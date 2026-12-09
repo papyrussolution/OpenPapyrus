@@ -294,7 +294,7 @@ dialog DLG_TLST2TLST [title: "" vertical size: (724, 431)] {
 	}
 }
 
-dialog DLG_LST2LST [title: "" vertical size: (724, 431)] {
+dialog DLG_LST2LST [title: "" vertical size: (725, 430)] {
 	view [horizontal width: bycontainer growfactor: 1] {
 		listbox CTL_LST2LST_LST1 [growfactor: 1 height: bycontainer multisel];
 		view [vertical width: 42 height: bycontainer justifycontent: spaceevenly alignitems: center] {
@@ -988,7 +988,7 @@ dialog DLG_CHKPANV [vertical title: "@poscheck" size: (888, 489)] {
 	}
 }
 
-dialog DLG_LOCTRFILT [vertical title: "@loctransffilt" size: (530, 350) minsize: (530, 350)] {
+dialog DLG_LOCTRFILT [vertical title: "@loctransffilt" size: (550, 370) minsize: (550, 370) padding: 8 justifycontent: spacebetween] {
 	radiocluster CTL_LOCTRFILT_DOMAIN [width: bycontainer(60) margin: 4] {
 		radiobutton [title: "@loctransffilt_domain_wms"];
 		radiobutton [title: "@loctransffilt_domain_bailment"];
@@ -1060,7 +1060,7 @@ dialog DLG_LOCTRANSF [vertical title: "@roptype_warehouse" size: (800, 400) mins
 	}
 }
 
-dialog DLG_LOCTRANSF_BAILMENT [vertical title: "@roptype_warehouse" size: (720, 450) minsize: (600, 450)] {
+dialog DLG_LOCTRANSF_BAILMENT [vertical title: "@roptype_bailment" size: (720, 470) minsize: (620, 470) padding: 8 justifycontent: spacebetween] {
 	statictext CTL_LOCTRANSF_BILLTITLE [width: bycontainer height: 16 margin: 4 staticedge];
 	view [horizontal width: bycontainer height: 140] {
 		view [horizontal growfactor: 3 height: bycontainer] {
@@ -1102,7 +1102,7 @@ dialog DLG_LOCTRANSF_BAILMENT [vertical title: "@roptype_warehouse" size: (720, 
 			input CTL_LOCTRANSF_BILLQTTY [design: B width: 80 height: 21 margin: 4 tabstop readonly fmtprec: 3 label: "@loctransf_billqtty"] double;
 		}
 	}
-	view [horizontal width: bycontainer height: 32 margin_right: 12] {
+	view [horizontal width: bycontainer height: 30 margin_right: 12] {
 		view [horizontal growfactor: 2 height: bycontainer] {
 			button STDCTL_TAGSBUTTON [title: "@but_tags" tabstop size: (90, 21) margin: 4 command: cmTags];
 			button STDCTL_TODOBUTTON [title: "@but_todo" tabstop size: (90, 21) margin: 4 command: cmToDo]; // @v12.5.1
@@ -4221,9 +4221,14 @@ dialog DLG_GOODSVAD [vertical title: "@goods_vad" size: (860 610) minsize: (860 
 			}
 		}
 	}
-	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
-		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
-		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	view [horizontal width: bycontainer height: 30] {
+		view [horizontal growfactor: 3 height: bycontainer justifycontent: start] {
+			button CTL_GOODSVAD_CMD_CS2DP [title: "@{gcs2dparam}..." tabstop size: (150, 21) margin: 4 command: cmGoodsCS2DParam]; // @v12.8.7 CuttingStock2D
+		}
+		view [horizontal growfactor: 2 height: bycontainer margin_right: 12 justifycontent: end] {
+			button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+			button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+		}
 	}
 }
 
@@ -4413,8 +4418,9 @@ dialog DLG_SG [vertical title: "" size: (695, 315) minsize: (695, 315) padding: 
 		}
 	}
 	view [horizontal width: bycontainer height: 30] {
-		view [horizontal growfactor: 1 height: bycontainer justifycontent: start] {
-			button CTL_SG_FULLDLGBUTTON [title: "@{goodsclass_fstdeditdlg}..." tabstop size: (145, 21) margin: 4 command: cmFullGoodsDialog];
+		view [horizontal growfactor: 2 height: bycontainer justifycontent: start] {
+			button CTL_SG_FULLDLGBUTTON [title: "@{goodsclass_fstdeditdlg}..." tabstop size: (150, 21) margin: 4 command: cmFullGoodsDialog];
+			button CTL_SG_CMD_CS2DP [title: "@{gcs2dparam}..." tabstop size: (150, 21) margin: 4 command: cmGoodsCS2DParam]; // @v12.8.7 CuttingStock2D
 		}
 		view [horizontal growfactor: 2 height: bycontainer margin_right: 12 justifycontent: end] {
 			button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
@@ -9589,7 +9595,7 @@ dialog DLG_GDSCLS [vertical title: "@goodsclass" size: (645, 550) minsize: (645,
 				button CTL_GDSCLS_CMD_GRADE [title: "@goodsclass_fusepropgrade" tabstop size: (100, 21) margin: 4 command: cmGdsClsGrade];
 			}
 			view [horizontal width: bycontainer height: 30 justifycontent: spacebetween] {
-				checkbox CTL_GDSCLS_E_ADD2 [title: " " tabstop size: (15, 21) margin: 4];
+				checkbox CTL_GDSCLS_E_ADD2 [title: " " tabstop size: (23, 21) margin: 4];
 				button CTL_GDSCLS_CMD_ADD2 [title: "@goodsclass_fusepropadd2" tabstop size: (100, 21) margin: 4 command: cmGdsClsAdd2];
 			}
 			view [horizontal width: bycontainer height: 30 justifycontent: spacebetween] {
@@ -9605,7 +9611,7 @@ dialog DLG_GDSCLS [vertical title: "@goodsclass" size: (645, 550) minsize: (645,
 				button CTL_GDSCLS_CMD_Z [title: "@goodsclass_fusedimz" tabstop size: (100, 21) margin: 4 command: cmGdsClsZ];
 			}
 			view [horizontal width: bycontainer height: 30 justifycontent: spacebetween] {
-				checkbox CTL_GDSCLS_E_W [title: " " tabstop size: (15, 21) margin: 4];
+				checkbox CTL_GDSCLS_E_W [title: " " tabstop size: (23, 21) margin: 4];
 				button CTL_GDSCLS_CMD_W [title: "@goodsclass_fusedimw" tabstop size: (100, 21) margin: 4 command: cmGdsClsW];
 			}
 			button CTL_GDSCLS_CMD_DYNGENMASK [title: "@generalization" tabstop size: (128, 21) margin: 4 command: cmGdsClsDynGenMask alignself: center];
@@ -10075,7 +10081,7 @@ dialog DLG_BU_BACKUP [vertical title: "@dbbackup_backup" size: (480, 245) minsiz
 	}
 	view [horizontal width: bycontainer height: 30] {
 		view [horizontal growfactor: 3 height: bycontainer justifycontent: start] {
-			button CTL_BU_CMD_BUBACKUP [title: "@dbbackup_dorestore" tabstop size: (105, 21) margin: 4 command: cmBuBackup];
+			button CTL_BU_CMD_BUBACKUP [title: "@dbbackup_dobackup" tabstop size: (105, 21) margin: 4 command: cmBuBackup];
 			button CTL_BU_CMD_BUREMOVE [title: "@dormvbackupcopy" tabstop size: (105, 21) margin: 4 command: cmBuRemove];
 			button CTL_BU_CMD_BUCHECK [title: "@verify" tabstop size: (105, 21) margin: 4 command: cmBuCheck];
 		}
@@ -10784,7 +10790,7 @@ dialog DLG_ORTCS2DPARAM [vertical title: "@ortcs2dparam" size: (600, 400) minsiz
 			button STDCTL_OKBUTTON [title: "@but_ok" tabstop size: (75, 21) margin: 4 command: cmOK];
 			button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
 		}
-	}	
+	}
 }
 
 dialog DLG_ORTCS2DPARAM_ITEM [vertical title: "@ortcs2dparam" size: (400, 250) minsize: (400, 250) padding: 8 justifycontent: spacebetween] {
@@ -10802,5 +10808,146 @@ dialog DLG_ORTCS2DPARAM_ITEM [vertical title: "@ortcs2dparam" size: (400, 250) m
 	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
 		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
 		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	}
+}
+
+dialog DLG_FRGHTTOTAL [vertical title: "@freighttotal" size: (340, 250) minsize: (340, 250) padding: 8 justifycontent: spacebetween] { // @v12.8.7
+	view [horizontal width: bycontainer height: 30] {
+		input CTL_FRGHTTOTAL_COUNT [design: B size: (100, 21) margin: 4 tabstop readonly text_align_right label: "@documentcount"] int32;
+	}
+	view [horizontal width: bycontainer height: 30] {
+		input CTL_FRGHTTOTAL_AMOUNT [design: B size: (100, 21) margin: 4 tabstop readonly text_align_right fmtf: (nozero) fmtprec: 2 label: "@freighttotal_billamount" ] double;
+	}
+	view [horizontal width: bycontainer height: 30] {
+		input CTL_FRGHTTOTAL_PACKCOUNT [design: B size: (100, 21) margin: 4 tabstop readonly text_align_right fmtf: (nozero notrailz) fmtprec: 2 label: "@packqtty" ] double;
+	}
+	view [horizontal width: bycontainer height: 30] {
+		input CTL_FRGHTTOTAL_BRUTTO [design: B size: (100, 21) margin: 4 tabstop readonly text_align_right fmtf: (nozero notrailz) fmtprec: 6 label: "@{grossweight}, @{munit_kg}" ] double;
+	}
+	view [horizontal width: bycontainer height: 30] {
+		input CTL_FRGHTTOTAL_VOLUME [design: B size: (100, 21) margin: 4 tabstop readonly text_align_right fmtf: (nozero notrailz) fmtprec: 6 label: "@{volume}, @{munit_cbmeter_s}" ] double;
+	}
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_close" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+	}
+}
+
+dialog DLG_GCS2DPARAM [vertical title: "@gcs2dparam" size: (420, 200) minsize: (420, 200) padding: 8 justifycontent: spacebetween] { // @v12.8.7
+	view [horizontal width: bycontainer growfactor: 1] {
+		radiocluster CTL_GCS2DPARAM_KIND [vertical growfactor: 1 margin: 4 padding: 4] {
+			radiobutton [title: "@gcs2dparam_kind_undef"];
+			radiobutton [title: "@gcs2dparam_kind_sheet"];
+			radiobutton [title: "@gcs2dparam_kind_item"];
+		}
+		view [vertical growfactor: 1.5 height: bycontainer] {
+			checkbox CTL_GCS2DPARAM_FLAGS [title: "@gcs2dparam_fcanrotate90" tabstop width: bycontainer height: 16 margin: 4];
+			view [horizontal width: bycontainer height: 30] {
+				input CTL_GCS2DPARAM_KERF [design: B size: (60, 21) margin: 4 tabstop fmtf: (nozero notrailz) fmtprec: 1 label: "@gcs2dparam_kerf"] double;
+			}
+			view [horizontal width: bycontainer height: 30] {
+				input CTL_GCS2DPARAM_PADDING [design: B size: (60, 21) margin: 4 tabstop fmtf: (nozero notrailz) fmtprec: 1 label: "@gcs2dparam_padding"] double;
+			}
+		}
+	}
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	}
+}
+
+dialog DLG_CSESSFILT [vertical title: "@csessfilt" size: (600, 290) minsize: (600, 290) padding: 8 justifycontent: spacebetween] { // @v12.8.7
+	view [horizontal width: bycontainer growfactor: 1] {
+		view [vertical growfactor: 1.7 height: bycontainer] {
+			input CTL_CSESSFILT_PERIOD [width: bycontainer(60) height: 21 margin: 4 tabstop label: "@csessfilt_period" ] string[30] supplement daterangecalbutton(CTLCAL_CSESSFILT_PERIOD);
+			combobox CTLSEL_CSESSFILT_NODE [width: bycontainer height: 21 margin: 4 tabstop label: "@posnode" cblinesymb: CTL_CSESSFILT_NODE] supplement listbutton(STDCTL_POSNODELISTBUTTON cmPosNodeList);
+				//button STDCTL_POSNODELISTBUTTON [title: "@but_list" tabstop size: (60, 21)  command: cmPosNodeList];
+			view [horizontal width: bycontainer growfactor: 1] {
+				checkcluster CTL_CSESSFILT_FLAGS [tabstop growfactor: 2 margin: 4 padding: 4] {
+					checkbox [title: "@csessfilt_fextbill"];
+					checkbox [title: "@csessfilt_fonlysupersess"];
+				}
+				input CTL_CSESSFILT_CASHN [growfactor: 1 height: 21 margin: 4 tabstop label: "@csessfilt_cashnumber"] int32;
+			}
+		}
+		radiocluster CTL_CSESSFILT_ORDER [tabstop title: "@sorting" growfactor: 1 margin: 4 padding: (4, 12, 4, 4)] {
+			radiobutton [title: "@bydefault"];
+			radiobutton [title: "@csessfilt_ordbyid"];
+			radiobutton [title: "@csessfilt_ordbydtm_cashnode"];
+			radiobutton [title: "@csessfilt_ordbydtm_cashnumber"];
+			radiobutton [title: "@csessfilt_ordbydtm_sessnumber"];
+			radiobutton [title: "@csessfilt_ordbycashnode_dtm"];
+			radiobutton [title: "@csessfilt_ordbycashnumber_dtm"];
+			radiobutton [title: "@csessfilt_ordbysessnumber"];
+			radiobutton [title: "@csessfilt_ordbyamount"];
+		}
+	}
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	}
+}
+
+dialog DLG_QUOTUPD [vertical title: "@quotupd" size: (760, 550) minsize: (760, 550) padding: 8 justifycontent: spacebetween] { // @v12.8.7
+	view [horizontal width: bycontainer growfactor: 1] {
+		view [vertical growfactor: 1.5 height: bycontainer] {
+			framebox [vertical width: bycontainer growfactor: 1 margin: 4 padding: 4] {
+				radiocluster CTL_QUOTUPD_WHAT [tabstop width: bycontainer margin: 4 padding: 4] {
+					radiobutton [title: "@quotes"];
+					radiobutton [title: "@qkcls_suppldeal"];
+					radiobutton [title: "@goodsmatrix"];
+					radiobutton [title: "@qkcls_predictcoeff"];
+				}
+				combobox CTLSEL_QUOTUPD_KIND [width: bycontainer  height: 21 margin: 4 tabstop label: "@quotupd_quotkind" cblinesymb: CTL_QUOTUPD_KIND];
+			}
+			combobox CTLSEL_QUOTUPD_LOC [width: bycontainer height: 21 margin: 4 tabstop label: "@quotupd_loclist" cblinesymb: CTL_QUOTUPD_LOC] 
+				supplement listbutton(STDCTL_LOCLISTBUTTON cmLocList);
+			framebox [vertical width: bycontainer height: 100 margin: 4 padding: 4] {
+				combobox CTLSEL_QUOTUPD_GGRP [width: bycontainer height: 21 margin: 4 tabstop label: "@quotupd_goodsgroup" cblinesymb: CTL_QUOTUPD_GGRP]
+					supplement filtbutton(STDCTL_GOODSFILTBUTTON cmGoodsFilt);
+					//button STDCTL_GOODSFILTBUTTON [title: "@but_filt" tabstop size: (62, 21)  command: cmGoodsFilt];
+				combobox CTLSEL_QUOTUPD_GOODS [width: bycontainer height: 21 margin: 4 tabstop label: "@quotupd_goods" cblinesymb: CTL_QUOTUPD_GOODS];
+			}
+			combobox CTLSEL_QUOTUPD_AR [width: bycontainer height: 21 margin: 4 tabstop label: "@quotupd_article" cblinesymb: CTL_QUOTUPD_AR]
+				supplement listbutton(STDCTL_ARLISTBUTTON cmArList);
+				//button CTL_CMD_ARLIST [title: "..." tabstop size: (30, 21)  command: cmArList];
+		}
+		view [vertical growfactor: 1 height: bycontainer] {
+			framebox [vertical width: bycontainer height: 260 margin: 4 padding: 4] {
+				radiocluster CTL_QUOTUPD_HOW [tabstop width: bycontainer margin: 4 padding: 4] {
+					radiobutton [title: "@quotupd_bylots"];
+					radiobutton [title: "@quotupd_bylastreval"];
+					radiobutton [title: "@quotupd_bypctval"];
+					radiobutton [title: "@quotupd_byabsval"];
+					radiobutton [title: "@quotupd_byformula"];
+					radiobutton [title: "@quotupd_byaddedquot"];
+					radiobutton [title: "@quotupd_bydelete"];
+				}
+				view [horizontal width: bycontainer height: 45] {
+					input CTL_QUOTUPD_PCT [growfactor: 1 height: 21 margin: (4, 4, 1, 4) tabstop label: "@quotupd_quotval"] string[255];
+					button CTL_QUOTUPD_CMD_SETQUOT [title: "* F2" tabstop size: (30, 21) margin: (1, 17, 4, 4) command: cmQuotUpdSetQuot];
+				}
+				statictext CTL_QUOTUPD_ST_VALEXT [width: bycontainer height: 21 margin: 4 staticedge];
+			}
+			radiocluster CTL_QUOTUPD_NEXS [tabstop width: bycontainer margin: 4 padding: 4] {
+				radiobutton [title: "@quotupd_fexistonly"];
+				radiobutton [title: "@quotupd_fsetupifnotexists"];
+				radiobutton [title: "@quotupd_fnonexistonly"];
+			}
+		}
+	}
+	checkcluster CTL_QUOTUPD_WARN [tabstop width: bycontainer margin: 4 padding: 4] {
+		checkbox [title: "@quotupd_fwarnexistsabsquot"];
+		checkbox [title: "@quotupd_fskipnodisgoods"];
+		checkbox [title: "@quotupd_fskipdatedquot"];
+		checkbox [title: "@quotupd_ftest"];
+	}
+	view [horizontal width: bycontainer height: 30] {
+		view [horizontal growfactor: 2 height: bycontainer gravity: left justifycontent: start] {
+			button CTL_QUOTUPD_CMD_ADVOPTIONS [title: "@but_addendum" tabstop size: (150, 21) margin: 4 command: cmAdvOptions];
+		}
+		view [horizontal growfactor: 2 height: bycontainer margin_right: 8 justifycontent: end] {
+			button STDCTL_OKBUTTON [title: "@but_ok" tabstop size: (75, 21) margin: 4 command: cmOK];
+			button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+		}
 	}
 }

@@ -290,53 +290,24 @@ private:
 //   Таким образом, мы понимаем какие детали из какого сырья будем кроить. После этого уточняем остатки и цену сырья на скаде RawI.LocID,
 //   формулирем задачу раскроя и отправляем ее ortools'у.
 // 
-class PrcssrOrtCuttingStock2D {
-public:
-	typedef PPBTE_QP DemandItem;
+OrtCuttingStock2DFilt::RawItem::RawItem() : GoodsID(0), LocID(0)
+{
+}
 
-	struct RawItem {
-		RawItem() : GoodsID(0), LocID(0)
-		{
-		}
-		PPID   GoodsID;
-		PPID   LocID; // Склад, с которого мы возьмем сырье для раскроя //
-	};
-	
-	class Param {
-	public:
-		//
-		// Returns:
-		//   >0 - индекс [1..DL.getCount()] добавленного или измененного элемента
-		//    0 - error
-		//
-		int    AddDemandItem(PPID goodsID, double qtty, double price);
-		//
-		// Returns:
-		//   >0 - индекс [1..DL.getCount()] добавленного или измененного элемента
-		//    0 - error
-		//
-		int    UpdateDemandItem(uint idx/*0..*/, PPID goodsID, double qtty, double price);
-		int    RemoveDemandItem(uint idx/*0..*/);
-		const  TSVector <DemandItem> & GetDemandList() const { return DL; }
-		bool   GetDemandQtty(PPID goodsID, double * pQtty) const;
+IMPLEMENT_PPFILT_FACTORY(OrtCuttingStock2D); OrtCuttingStock2DFilt::OrtCuttingStock2DFilt() : PPBaseFilt(PPFILT_OPTIRUNCUTTINGSTOCK2D, 0, 0)
+{
+	SetFlatChunk(offsetof(OrtCuttingStock2DFilt, ReserveStart), offsetof(OrtCuttingStock2DFilt, ReserveEnd)-offsetof(OrtCuttingStock2DFilt, ReserveStart)+sizeof(ReserveEnd));
+	SetBranchSVector(offsetof(OrtCuttingStock2DFilt, DL));
+	Init(1, 0);
+}
 
-		RawItem RawI;
-	private:
-		int    Helper_UpdateDemandItemWithSameGoods(uint idx/*0..*/, PPID goodsID, double qtty, double price);
-		TSVector <DemandItem> DL;
-	};
-	PrcssrOrtCuttingStock2D();
-	~PrcssrOrtCuttingStock2D();
-	int    InitParam(Param *);
-	int    EditParam(Param *);
-	int    Init(const Param *);
-	int    Run();
-private:
-	PPObjGoods GObj;
-	Param  P;
-};
+OrtCuttingStock2DFilt & FASTCALL OrtCuttingStock2DFilt::operator = (const OrtCuttingStock2DFilt & rS)
+{
+	Copy(&rS, 1);
+	return *this;
+}
 
-bool PrcssrOrtCuttingStock2D::Param::GetDemandQtty(PPID goodsID, double * pQtty) const
+bool OrtCuttingStock2DFilt::GetDemandQtty(PPID goodsID, double * pQtty) const
 {
 	bool   ok = false;
 	double qtty = 0.0;
@@ -351,7 +322,7 @@ bool PrcssrOrtCuttingStock2D::Param::GetDemandQtty(PPID goodsID, double * pQtty)
 	return ok;
 }
 
-int PrcssrOrtCuttingStock2D::Param::Helper_UpdateDemandItemWithSameGoods(uint idx/*0..*/, PPID goodsID, double qtty, double price)
+int OrtCuttingStock2DFilt::Helper_UpdateDemandItemWithSameGoods(uint idx/*0..*/, PPID goodsID, double qtty, double price)
 {
 	int    result = 0;
 	if(idx < DL.getCount()) {
@@ -378,7 +349,7 @@ int PrcssrOrtCuttingStock2D::Param::Helper_UpdateDemandItemWithSameGoods(uint id
 	return result;
 }
 
-int PrcssrOrtCuttingStock2D::Param::AddDemandItem(PPID goodsID, double qtty, double price)
+int OrtCuttingStock2DFilt::AddDemandItem(PPID goodsID, double qtty, double price)
 {
 	int    result = 0;
 	if(goodsID > 0 && qtty > 0.0 && price >= 0.0) {
@@ -399,7 +370,7 @@ int PrcssrOrtCuttingStock2D::Param::AddDemandItem(PPID goodsID, double qtty, dou
 	return result;
 }
 
-int PrcssrOrtCuttingStock2D::Param::UpdateDemandItem(uint idx/*0..*/, PPID goodsID, double qtty, double price)
+int OrtCuttingStock2DFilt::UpdateDemandItem(uint idx/*0..*/, PPID goodsID, double qtty, double price)
 {
 	int    result = 0;
 	if(idx < DL.getCount()) {
@@ -427,7 +398,7 @@ int PrcssrOrtCuttingStock2D::Param::UpdateDemandItem(uint idx/*0..*/, PPID goods
 	return result;
 }
 
-int PrcssrOrtCuttingStock2D::Param::RemoveDemandItem(uint idx/*0..*/)
+int OrtCuttingStock2DFilt::RemoveDemandItem(uint idx/*0..*/)
 {
 	int    ok = 0;
 	if(idx < DL.getCount()) {
@@ -445,7 +416,7 @@ PrcssrOrtCuttingStock2D::~PrcssrOrtCuttingStock2D()
 {
 }
 
-int PrcssrOrtCuttingStock2D::InitParam(Param * pParam)
+int PrcssrOrtCuttingStock2D::InitParam(OrtCuttingStock2DFilt * pParam)
 {
 	if(pParam) {
 		pParam->RawI.LocID = LConfig.Location;
@@ -453,15 +424,15 @@ int PrcssrOrtCuttingStock2D::InitParam(Param * pParam)
 	return 1;
 }
 
-int PrcssrOrtCuttingStock2D::EditParam(Param * pParam)
+int PrcssrOrtCuttingStock2D::EditParam(OrtCuttingStock2DFilt * pParam)
 {
 	class CuttingStock2DTestParamDialog : public PPListDialog {
 		enum {
 			ctlgroupGoods = 1
 		};
-		DECL_DIALOG_DATA(PrcssrOrtCuttingStock2D::Param);
+		DECL_DIALOG_DATA(OrtCuttingStock2DFilt);
 	public:
-		int    EditItem(DemandItem & rData)
+		int    EditItem(OrtCuttingStock2DFilt::DemandItem & rData)
 		{
 			int    ok = -1;
 			TDialog * dlg = new TDialog(DLG_ORTCS2DPARAM_ITEM);
@@ -525,7 +496,7 @@ int PrcssrOrtCuttingStock2D::EditParam(Param * pParam)
 			SString temp_buf;
 			StringSet ss(SLBColumnDelim);
 			for(uint i = 0; i < Data.GetDemandList().getCount(); i++) {
-				const  DemandItem & r_item = Data.GetDemandList().at(i);
+				const  OrtCuttingStock2DFilt::DemandItem & r_item = Data.GetDemandList().at(i);
 				ss.Z();
 				GetGoodsName(r_item.GoodsID, temp_buf);
 				ss.add(temp_buf);
@@ -542,7 +513,7 @@ int PrcssrOrtCuttingStock2D::EditParam(Param * pParam)
 			int   ok = -1;
 			long  pos = 0;
 			long  id = 0;
-			DemandItem new_item;
+			OrtCuttingStock2DFilt::DemandItem new_item;
 			new_item.Qtty = 1.0;
 			if(EditItem(new_item) > 0) {
 				int new_idx = Data.AddDemandItem(new_item.GoodsID, new_item.Qtty, new_item.Price);
@@ -560,7 +531,7 @@ int PrcssrOrtCuttingStock2D::EditParam(Param * pParam)
 		{
 			int    ok = -1;
 			if(pos >= 0 && pos < Data.GetDemandList().getCountI()) {
-				DemandItem _item = Data.GetDemandList().at(pos);
+				OrtCuttingStock2DFilt::DemandItem _item = Data.GetDemandList().at(pos);
 				if(EditItem(_item) > 0) {
 					if(Data.UpdateDemandItem(pos, _item.GoodsID, _item.Qtty, _item.Price) > 0) 
 						ok = 1;
@@ -581,7 +552,7 @@ int PrcssrOrtCuttingStock2D::EditParam(Param * pParam)
 	DIALOG_PROC_BODY(CuttingStock2DTestParamDialog, pParam);
 }
 	
-int PrcssrOrtCuttingStock2D::Init(const Param * pParam)
+int PrcssrOrtCuttingStock2D::Init(const OrtCuttingStock2DFilt * pParam)
 {
 	int    ok = 0;
 	if(pParam) {
@@ -624,7 +595,7 @@ int PrcssrOrtCuttingStock2D::Run()
 		TSCollection <PPObjGoodsStruc::ComplPath> compl_path_list;
 		{
 			for(uint dli = 0; dli < P.GetDemandList().getCount(); dli++) {
-				const  DemandItem & r_di = P.GetDemandList().at(dli);
+				const  OrtCuttingStock2DFilt::DemandItem & r_di = P.GetDemandList().at(dli);
 				if(gs_obj.FindComplPath(r_di.GoodsID, P.RawI.GoodsID, &compl_path_list) > 0) {
 					compl_path_result_list.add(r_di.GoodsID);
 				}
@@ -666,10 +637,36 @@ int PrcssrOrtCuttingStock2D::Run()
 			raw_subst_list.GetKeyList(raw_id_list, false); // Эта функция добавит (не заместит) идентификаторы в raw_id_list
 			raw_id_list.sortAndUndup();
 		}
+
+		uint  base_kerf = 0;
+		uint  base_padding = 0;
+		GoodsStockExt gse;
+		if(GObj.GetStockExt(P.RawI.GoodsID, &gse, 0) > 0 && gse.CS2DP.ItemKind == GoodsStockExt::CuttingStock2DParam::kSheet) {
+			if(gse.CS2DP.Kerf > 0) {
+				base_kerf = R0i(gse.CS2DP.Kerf * 10.0);
+			}
+			if(gse.CS2DP.Padding > 0) {
+				base_padding = R0i(gse.CS2DP.Padding * 10.0);
+			}
+		}
 		for(uint rli = 0; rli < raw_id_list.getCount(); rli++) {
 			const  PPID raw_id = raw_id_list.get(rli);
 			bool   local_ok = false;
 			if(GObj.Fetch(raw_id, &goods_rec) > 0) {
+				uint  local_kerf = 0;
+				uint  local_padding = 0;
+				{
+					if(GObj.GetStockExt(raw_id, &gse, 0) > 0 && gse.CS2DP.ItemKind == GoodsStockExt::CuttingStock2DParam::kSheet) {
+						if(gse.CS2DP.Kerf > 0) {
+							local_kerf = R0i(gse.CS2DP.Kerf * 10.0);
+						}
+						if(gse.CS2DP.Padding > 0) {
+							local_padding = R0i(gse.CS2DP.Padding * 10.0);
+						}
+					}
+					SETIFZQ(local_kerf, base_kerf);
+					SETIFZQ(local_padding, base_padding);
+				}
 				if(gc_obj.Fetch(goods_rec.GdsClsID, &gc_pack) > 0 && GObj.P_Tbl->GetExt(raw_id, &goodsext_rec) > 0) {
 					SPoint2R raw_size;
 					raw_size.Z();
@@ -688,6 +685,8 @@ int PrcssrOrtCuttingStock2D::Run()
 							if(gr.Total.Rest > 0.0) {
 								sh.Qtty = static_cast<uint>(gr.Total.Rest);
 								sh.Cost = gr.Total.Cost;
+								sh.KerfWidth = local_kerf;
+								sh.Padding = local_padding;
 								eblk.AddSheet(sh);
 								if(f_debug_out.IsValid()) {
 									out_buf.Z();
@@ -720,6 +719,8 @@ int PrcssrOrtCuttingStock2D::Run()
 									sh.Size.Set(R0i(ld.DimX), R0i(ld.DimY));
 									sh.Qtty = static_cast<uint>(r_lot_rec.Rest);
 									sh.Cost = r_lot_rec.Cost;
+									sh.KerfWidth = local_kerf;
+									// (здесь padding не применяем, ибо это, скорее всего, обрезки где кромка будет ситуативной) sh.Padding = local_padding;
 									eblk.AddSheet(sh);
 									if(f_debug_out.IsValid()) {
 										out_buf.Z();
@@ -775,6 +776,11 @@ int PrcssrOrtCuttingStock2D::Run()
 										{
 											bomitem.Qtty = R0i(r_cpe.Qtty * demand_qtty);
 											bomitem.Cost = 0.0;
+											if(GObj.GetStockExt(r_cpe.GoodsID, &gse, 0) > 0 && gse.CS2DP.ItemKind == GoodsStockExt::CuttingStock2DParam::kItem) {
+												if(gse.CS2DP.Flags & GoodsStockExt::CuttingStock2DParam::fCanRotate90) {
+													bomitem.Flags |= PPOptiModule::CuttingStock2D::BomItem::fCanRotate90;
+												}
+											}
 											eblk.AddBomItem(bomitem);
 											if(f_debug_out.IsValid()) {
 												out_buf.Z();
@@ -816,14 +822,14 @@ int PrcssrOrtCuttingStock2D::Run()
 int DoOrtCuttingStock2D()
 {
 	int    ok = -1;
-	PrcssrOrtCuttingStock2D::Param p;
-	PrcssrOrtCuttingStock2D proc;
-	proc.InitParam(&p);
-	while(proc.EditParam(&p) > 0) {
-		if(!proc.Init(&p)) {
+	OrtCuttingStock2DFilt p;
+	PrcssrOrtCuttingStock2D prcssr;
+	prcssr.InitParam(&p);
+	while(prcssr.EditParam(&p) > 0) {
+		if(!prcssr.Init(&p)) {
 			PPError();
 		}
-		else if(proc.Run()) {
+		else if(prcssr.Run()) {
 			ok = 1;
 			break;
 		}

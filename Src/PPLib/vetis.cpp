@@ -4752,7 +4752,7 @@ int PPVetisInterface::ParseReply(const SString & rReply, VetisApplicationBlock &
 										strtodatetime(temp_buf, rResult.PrdcRsltDate, DATF_ISO8601, TIMF_HMS);
 									else if(SXml::IsName(p_a, "result")) {
 										for(const xmlNode * p_r = p_a->children; p_r; p_r = p_r->next) {
-											if(SXml::IsName(p_r, "checkShipmentRegionalizationResponse")) { // @v11.0.11
+											if(SXml::IsName(p_r, "checkShipmentRegionalizationResponse")) {
 												for(const xmlNode * p_l = p_r->children; p_l; p_l = p_l->next) {
 													if(SXml::IsName(p_l, "r13nRouteSection")) {
 														VetisRouteSectionR13nRules * p_r13rules = rResult.R13RulesList.CreateNewItem();
@@ -6048,7 +6048,7 @@ int PPVetisInterface::SubmitRequest(VetisApplicationBlock & rAppBlk, VetisApplic
 								n_req.PutInner(SXml::nst("merc", "localTransactionId"), temp_buf.Z().Cat(rAppBlk.LocalTransactionId));
 								{
 									SXml::WNode n_n2(srb, SXml::nst("merc", "initiator"));
-									n_n2.PutInner(_xmlnst_vd("login"), rAppBlk.User);
+									n_n2.PutInner(_xmlnst_vd("login"), rAppBlk.User); // ! Здесь передается просто логин сотрудника
 								}
 								{
 									SXml::WNode n_n2(srb, SXml::nst("merc", "delivery"));
@@ -11747,7 +11747,8 @@ public:
 	}
 	S_GUID RegionGuid_From;
 	S_GUID RegionGuid_To;
-	S_GUID LocGuid_To; // @v11.2.8 GUID предприятия-получателя (точка доставки)
+	S_GUID LocGuid_From; // @v12.8.7 @construction GUID предприятия-отправителя //
+	S_GUID LocGuid_To; // GUID предприятия-получателя (точка доставки)
 	UuidArray SubProductGuidList;
 	PPIDArray SrcIdList; // Список локальных идентификаторов записей подготовки расхода, которым соответствует данное отношение
 	TSCollection <VetisRouteSectionR13nRules> R13RulesList;
@@ -11763,7 +11764,7 @@ public:
 				const _VetisRegionRouteEntry * p_entry = at(i);
 				assert(p_entry);
 				if(p_entry) {
-					// @v11.2.8 Переводим идентификацию региональных маршрутов на склад-получатель вместо регион-получатель
+					// Переводим идентификацию региональных маршрутов на склад-получатель вместо регион-получатель
 					if(p_entry->RegionGuid_From == rRegFrom) {
 						if(p_entry->LocGuid_To == rLocGuid_To)
 							found_pos = i+1;
@@ -11776,7 +11777,7 @@ public:
 				_VetisRegionRouteEntry * p_new_entry = CreateNewItem();
 				p_new_entry->RegionGuid_From = rRegFrom;
 				p_new_entry->RegionGuid_To = rRegTo;
-				p_new_entry->LocGuid_To = rLocGuid_To; // @v11.2.8
+				p_new_entry->LocGuid_To = rLocGuid_To;
 				if(!!rSubp)
 					p_new_entry->SubProductGuidList.insert(&rSubp);
 				if(srcRecID)
@@ -11918,9 +11919,12 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 							p_new_sp->P_Enterprise = new VetisEnterprise;
 							p_new_sp->P_Enterprise->Guid = p_rrl_item->LocGuid_To;
 						}
-						if(ifc.CheckShipmentRegionalizationOperation(p_rrl_item->SubProductGuidList, srplist, _regionalization_ent_reply) > 0) {
+						const  int cr = ifc.CheckShipmentRegionalizationOperation(p_rrl_item->SubProductGuidList, srplist, _regionalization_ent_reply);
+						if(cr > 0) {
 							TSCollection_Copy(p_rrl_item->R13RulesList, _regionalization_ent_reply.R13RulesList);
 						}
+						else if(!cr) // @v12.8.7
+							logger.LogLastError();
 					}
 				}
 			}
@@ -11934,7 +11938,7 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 				assert(!(vd_rec.Flags & VetisVetDocument::fManufExpense));
 				if(!(vd_rec.Flags & VetisVetDocument::fManufExpense)) {
 					if(vd_rec.Flags & VetisVetDocument::fDiscrepancy) {
-						int cr = ifc.ResolveDiscrepancy(entity_id, &ure_list, reply);
+						const  int cr = ifc.ResolveDiscrepancy(entity_id, &ure_list, reply);
 						if(cr > 0)
 							ok = 1;
 						else if(!cr)
@@ -11944,7 +11948,7 @@ int PPViewVetisDocument::ProcessOutcoming(PPID entityID__)
 						assert(manuf_id_list.lsearch(entity_id));
 						LongArray expense_list;
 						manuf_assoc_list.GetListByKey(entity_id, expense_list);
-						int cr = ifc.RegisterProduction(entity_id, expense_list, &ure_list, reply);
+						const  int cr = ifc.RegisterProduction(entity_id, expense_list, &ure_list, reply);
 						if(cr > 0)
 							ok = 1;
 						else if(!cr)

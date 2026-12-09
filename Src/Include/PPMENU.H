@@ -575,6 +575,7 @@
 #define cmLaunchApp                    680 // @v12.6.5 Запуск приложения или открытие каталога
 #define cmChZnMarkInfoCollector        681 // @v12.6.12 Коллектор информации о марках чзн, зафиксированных в базе данных 
 #define cmAccPersonal                  682 // @v12.7.4 Персональные счета @construction
+#define cmOptiRunCuttingStock2D        683 // @v12.8.7 @construction Запуск задачи 2D-раскроя материалов
 //
 // Далее, команды проекта Centrigo
 //

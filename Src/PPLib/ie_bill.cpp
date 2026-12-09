@@ -7314,6 +7314,11 @@ int DocNalogRu_Generator::WriteMarkListOnInvoiceItem3(xmlTextWriter * pX, int co
 		StringSet ss_pak;
 		for(uint ecsp = 0; ss.get(&ecsp, mark_buf);) {
 			GtinStruc gts;
+			// @debug {
+			/*if(mark_buf == "0105060895745160215XfAiu9c*eU&D93dGvZ") {
+				mark_buf.CR();
+			}*/
+			// } @debug
 			const int pczcr = PPChZnPrcssr::ParseChZnCode(mark_buf, gts, 0);
 			if(oneof2(pczcr, SNTOK_SSCC, SNTOK_CHZN_PALLET_MOTOROIL)) {
 				ss_pak.add(mark_buf);
@@ -7711,7 +7716,9 @@ int DocNalogRu_Generator::WriteWareInfoAddendum(const PPBillImpExpParam & rParam
 				if(batch_mark.Len() >= 14) {
 					batch_mark.Sub(0, 14, batch_gtin);
 				}
-				n_e.PutAttribSkipEmpty(GetToken_Ansi(PPHSC_RU_WAREIDENT_GTIN), batch_gtin);
+				if(!is_weighted_ware) { // @v12.8.7 @condition (для весового товара этот аттр приведет к проблемам)
+					n_e.PutAttribSkipEmpty(GetToken_Ansi(PPHSC_RU_WAREIDENT_GTIN), batch_gtin);
+				}
 			}
 			// } @v12.8.5 
 			if(!IsVer503()) {

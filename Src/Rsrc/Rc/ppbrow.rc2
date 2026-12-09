@@ -1029,6 +1029,19 @@ toolbar export LIST_SCARDSERIES TB_FIRST_TOOLBAR {
 	cmSysJournalByObj, "@{view_sysjournal}\tCtrl-J",  PPDV_SYSJOURNAL
 }
 
+toolbar export LIST_QUOTKIND TB_FIRST_TOOLBAR { // @v12.8.7
+	cmaEdit,           "@{edit}\tEnter",              PPDV_EDITFILE02
+	cmaInsert,         "@{add}\tInsert",              PPDV_ADDFILE02
+	cmaDelete,         "@{delete}\tDelete",           PPDV_DELETEFILE02
+	separator
+	cmaMore,           "@{quotes}\tF11",              PPDV_QUOT_FRAME
+	//cmPrint,           "@{print}\tF7",                PPDV_PRINTER01
+	//separator
+	cmTransmit,        "@{dotransmit_short}\tCtrl-H", PPDV_SYNC01
+	separator
+	cmSysJournalByObj, "@{view_sysjournal}\tCtrl-J",  PPDV_SYSJOURNAL
+}
+
 toolbar export LIST_GOODSCLASS TB_FIRST_TOOLBAR { // @v12.5.12
 	cmaEdit,           "@{edit}\tEnter",              PPDV_EDITFILE02
 	cmaInsert,         "@{add}\tInsert",              PPDV_ADDFILE02
@@ -7398,6 +7411,7 @@ cmd TestGlobalSvcAccessibility { "@{testglobalserviceaccessibility}"          PP
 cmd ConstructionFacadeWindow  { "@{cmd_constructionfacadewindow}"             none                   none cmConstructionFacadeWindow } // @v12.5.3
 cmd ExecSessionOnTechRoute    { "@{cmd_execsessionontechroute}"               none                   none cmExecSessionOnTechRoute } // @v12.6.12
 cmd LaunchApp                 { "@{job_launchapp}"                            none                   none cmLaunchApp } // @v12.6.5
+cmd OptiRunCuttingStock2D     { "@{cmd_optiruncuttingstock2d}"                none                   none cmOptiRunCuttingStock2D } // @v12.8.7
 //
 // -------------- Описания серверных задач
 //
@@ -7613,6 +7627,7 @@ view   TechRoute                    { "@view_techroute" } // @v12.6.0
 filter ExecSessionOnTechRoute       { "" } // @v12.6.1
 filter OuterProcessExecution        { "@{filter_outerprocessexecution}" } // @v12.6.5
 filter ChZnInteractiveQuery         { "" } // @v12.7.4
+filter OptiRunCuttingStock2D        { "" } // @v12.8.7 @construction
 //
 // lastviewfilter ATTENTION: put new VIEWS and FILTERS before this line!
 //
@@ -9687,4 +9702,11 @@ drawvector "..\rsrc\svg" #000000 {
 	PPDV_CAPSLOCK01          // @v12.6.9
 	PPDV_FOLDER_ADD01        // @v12.6.11
 	PPDV_DOCUMENT_TEXT01     // @v12.7.2
+	PPDV_QK_BASE             // @v12.8.7
+	PPDV_QK_BOMEXPCCOST      // @v12.8.7
+	PPDV_QK_GIFT             // @v12.8.7
+	PPDV_QK_MTX              // @v12.8.7 
+	PPDV_QK_PROGNCOEFF       // @v12.8.7
+	PPDV_QK_SUPPLDEAL        // @v12.8.7
+	PPDV_QUOT_FRAME          // @v12.8.7
 }

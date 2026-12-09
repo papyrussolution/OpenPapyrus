@@ -1381,7 +1381,10 @@ ExtCodeRefCore::ExtCodeRefCore() : ExtCodeRefTbl()
 int ExtCodeRefCore::Export(const char * pOutFilePath) // @v12.8.6
 {
 	int    ok = -1;
+	bool   debug_mark = false;
 	SString temp_buf;
+	SString ci_buf;
+	const  SrUedContainer_Rt * p_uedc = DS.GetUedContainer();
 	if(!isempty(pOutFilePath)) {
 		SFile f_out(pOutFilePath, SFile::mWrite);
 		if(f_out.IsValid()) {
@@ -1403,8 +1406,46 @@ int ExtCodeRefCore::Export(const char * pOutFilePath) // @v12.8.6
 							temp_buf.Z();
 						line_buf.Semicol().Cat(temp_buf);
 					}
-					line_buf.Semicol().Cat(data.GuaID).CR();
-					f_out.WriteLine(line_buf);
+					line_buf.Semicol().Cat(data.GuaID);
+					if(data.Kind == 3) {
+						PPChZnPrcssr::CodeInfoCollection info;
+						const  int rr = ReadInfoForCurrentRec(info);
+						const  PPChZnPrcssr::CodeInfo * p_ci = 0;
+						if(rr > 0) {
+							if(info.getCount() == 1) {
+								p_ci  = info.at(0);
+							}
+							else if(info.getCount() > 1) {
+								debug_mark = true;
+							}
+						}
+						else if(rr < 0) {
+						}
+						else {
+						}
+						if(p_ci) {
+							SUniTime_Internal ut;
+							ci_buf.Z();
+							info.GetS(p_ci->ProductNameP, temp_buf);
+							ci_buf.Cat(temp_buf).Semicol();
+							temp_buf.Z();
+							CALLPTRMEMB(p_uedc, GetSymb(p_ci->UedChZnProdType, temp_buf));
+							ci_buf.Cat(temp_buf).Semicol();
+							ci_buf.CatHex(p_ci->Flags).Semicol();
+							temp_buf.Z();
+							if(UED::_GetRaw_Time(p_ci->UedExpiryTm, ut)) {
+								ut.ToStr(DATF_ISO8601CENT, 0, temp_buf);
+							}
+							ci_buf.Cat(temp_buf).Semicol();
+							UED::GetRaw_Ru_INN(p_ci->UedOwnerINN, temp_buf, 0);
+							ci_buf.Cat(temp_buf).Semicol();
+							temp_buf.Z();
+							info.GetS(p_ci->OwnerNameP, temp_buf);
+							ci_buf.Cat(temp_buf).Semicol();
+							line_buf.Semicol().Cat(ci_buf);
+						}
+					}
+					f_out.WriteLine(line_buf.CR());
 				} while(search(0, &k0, spNext));
 			}
 			else {
@@ -1505,6 +1546,32 @@ int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta)
 	return ok;
 }
 
+int ExtCodeRefCore::ReadInfoForCurrentRec(PPChZnPrcssr::CodeInfoCollection & rResult) // @v12.8.7
+{
+	int    ok = -1;
+	if(data.Kind == kCodeInfo) {
+		SBuffer temp_sbuf;
+		readLobData(this->VT, temp_sbuf);
+		{
+			SBuffer _sbuf;
+			THROW_SL(temp_sbuf.DecompressOptional(_sbuf));
+			{
+				SSerializeContext sctx;
+				THROW(rResult.Serialize(-1, _sbuf, &sctx));
+				for(uint i = 0; i < rResult.getCount(); i++) {
+					PPChZnPrcssr::CodeInfo * p_item = rResult.at(i);
+					if(p_item) {
+						p_item->UedRecModifTm = data.UedModTm;
+					}
+				}
+			}
+		}
+		ok = 1;		
+	}
+	CATCHZOK
+	return ok;
+}
+
 int ExtCodeRefCore::GetInfo(const char * pCode, PPChZnPrcssr::CodeInfoCollection & rResult) // @v12.6.9
 {
 	rResult.freeAll();
@@ -1568,6 +1635,11 @@ int ExtCodeRefCore::GetInfo(const char * pCode, PPChZnPrcssr::CodeInfoCollection
 		}
 	}
 	if(found) {
+		const  int rr = ReadInfoForCurrentRec(rResult); // @v12.8.7
+		THROW(rr);
+		if(rr > 0)
+			ok = 1;
+		/* @v12.8.7
 		SBuffer temp_sbuf;
 		readLobData(this->VT, temp_sbuf);
 		{
@@ -1584,7 +1656,7 @@ int ExtCodeRefCore::GetInfo(const char * pCode, PPChZnPrcssr::CodeInfoCollection
 				}
 			}
 		}
-		ok = 1;
+		ok = 1;*/
 	}
 	else {
 		THROW_DB(BTROKORNFOUND);

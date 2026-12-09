@@ -153,7 +153,7 @@ int EditCmdItem(const PPCommandGroup * pGrp, PPCommand * pData, /*int isDekstopC
 				if(f & USEDEFICON) {
 					long   cmd_id = getCtrlLong(CTLSEL_CMDITEM_CMD);
 					PPCommandDescr cmd_descr;
-					if(cmd_id && CmdSymbList.Search(cmd_id) > 0 && cmd_descr.LoadResource(cmd_id) > 0) {
+					if(cmd_id && CmdSymbList.Search(cmd_id) && cmd_descr.LoadResource(cmd_id) > 0) {
 						SString icon;
 						icon.Cat(cmd_descr.IconId);
 						setCtrlString(CTL_CMDITEM_ICON, icon);
@@ -432,7 +432,8 @@ int EditCommandGroup(PPCommandGroup * pData, const S_GUID & rInitUuid, PPCommand
 				disableCtrls(!CheckRight(PPR_INS), CTL_MENULIST_EDASSCBTN, CTL_MENULIST_EDASSCCBTN, 0L);
 			}
 			else if(CmdGrpC == cmdgrpcMenu) {
-				RECT   rect, img_rect;
+				RECT   rect;
+				RECT   img_rect;
 				::GetWindowRect(H(), &rect);
 				::GetWindowRect(::GetDlgItem(H(), CTL_MENULIST_IMAGE), &img_rect);
 				rect.bottom -= (img_rect.bottom - img_rect.top);
@@ -511,10 +512,12 @@ int EditCommandGroup(PPCommandGroup * pData, const S_GUID & rInitUuid, PPCommand
 			List.Z();
 			PPCommandFolder::GetCommandGroupList(&Data, CmdGrpC, List);
 			List.GetStrAssocList(items);
+			StringSet ss(SLBColumnDelim);
 			for(uint i = 0; i < items.getCount(); i++) {
 				StrAssocArray::Item item = items.Get(i);
-				StringSet ss(SLBColumnDelim);
-				ss += item.Txt;
+				ss.Z();
+				ss.add(item.Txt);
+				// @v12.8.7 ss += item.Txt;
 				THROW_SL(P_Box->addItem(item.Id, ss.getBuf()))
 			}
 			CATCHZOK

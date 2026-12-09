@@ -652,6 +652,7 @@ public:
 		AddClusterAssoc(CTL_LOCTRFILT_MODE, 2, LocTransfFilt::modeEmpty);
 		AddClusterAssoc(CTL_LOCTRFILT_MODE, 3, LocTransfFilt::modeDisposition);
 		SetClusterData(CTL_LOCTRFILT_MODE, Data.Mode);
+		SetupDomain(Data.Domain); // @v12.8.7 @fix 
 		return ok;
 	}
 	DECL_DIALOG_GETDTS()

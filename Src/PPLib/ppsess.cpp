@@ -1990,7 +1990,7 @@ static void InitTest()
 	STATIC_ASSERT(sizeof(PPDynanicObjItem) == sizeof(Reference2Tbl::Rec));
 	STATIC_ASSERT(sizeof(PPStaffEntry) == sizeof(Reference2Tbl::Rec));
 	STATIC_ASSERT(sizeof(PPAccount) == sizeof(Reference2Tbl::Rec));
-	STATIC_ASSERT(sizeof(PPQuotKind2) == sizeof(Reference2Tbl::Rec)); // @v11.7.1
+	STATIC_ASSERT(sizeof(PPQuotKind2) == sizeof(Reference2Tbl::Rec));
 	STATIC_ASSERT(sizeof(PPBizScore2) == sizeof(Reference2Tbl::Rec)); // @v11.9.1
 	STATIC_ASSERT(sizeof(PPComputerCategory) == sizeof(Reference2Tbl::Rec)); // @v12.0.10
 	STATIC_ASSERT(sizeof(PPRawMaterial) == sizeof(Reference2Tbl::Rec)); // @v12.0.10
@@ -2064,6 +2064,7 @@ static void InitTest()
 	STATIC_ASSERT(sizeof(PPCycleFilt) == 4);
 	// @v12.5.11 (это правило более не действует поскольку хранимый блок теперь отделен от прикладного) STATIC_ASSERT(sizeof(PPBill::AgreementBlock) == offsetof(PropertyTbl::Rec, VT));
 	STATIC_ASSERT(sizeof(PrjTaskTbl::Rec) == 144); // @v12.4.7 (проверка в предверье конвертации - вводится поле LinkBillID за счет резерва)
+	STATIC_ASSERT(sizeof(GoodsStockExt::CuttingStock2DParam) == 12); // @v12.8.7
 	//
 	// Гарантируем, что функции семейства PPSetError всегда возвращают 0
 	// БОльшая часть кода закладывается на этот факт.
@@ -2093,7 +2094,6 @@ static void InitTest()
 		Evnt test_stop_event(SLS.GetStopEventName(evnam), Evnt::modeOpen);
 		assert(test_stop_event.IsValid());
 	}
-	// @v11.0.4 {
 #if _MSC_VER >= 1900
 	{
 		assert(HarfBuzzTestAlgs());
@@ -2105,8 +2105,6 @@ static void InitTest()
 		assert(HarfBuzzTestMeta());
 	}
 #endif
-	// } @v11.0.4 
-	// @v11.2.4 {
 	{
 		//
 		// Экспресс-тест проверки консистентности указателей на SUiLayout и коллекции ссылок на лейауты SUiLayout::RefCollection
@@ -2147,8 +2145,6 @@ static void InitTest()
 			assert(!pp_lo[k]->IsConsistent());
 		}
 	}
-	// } @v11.2.4
-	// @v11.2.12 {
 	{
 		// Проверка наименований видов потоков PPThread
 		static const int thread_kind_list[] = {
@@ -2174,15 +2170,12 @@ static void InitTest()
 			assert(r_nm.NotEmpty());
 		}
 	}
-	// } @v11.2.12
-	// @v11.3.11 {
 	{
 		// Проверка функции нахождения установки Visua Studio, той, что собрала данный модуль
 		//StrAssocArray msc_ver_list;
 		//SString msc_path;
 		//PrcssrBuild::FindMsvs(_MSC_VER, msc_ver_list, &msc_path);
 	}
-	// } @v11.3.11
 	// @v11.7.5 {
 	{
 		SString get_vs_inst_msg;

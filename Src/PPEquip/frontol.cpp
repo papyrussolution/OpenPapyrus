@@ -667,7 +667,7 @@ int ACS_FRONTOL::ExportData(int updOnly)
 									case GTCHZNPT_MEDICALDEVICES: mark_type = 21; break; // @v12.1.2
 									case GTCHZNPT_SOFTDRINKS: mark_type = 23; break; // @v12.1.10
 									case GTCHZNPT_NONALCBEER: mark_type = 25; break; // @v12.2.6 
-									case GTCHZNPT_PETFOOD: mark_type = 7/*@?*/; break; // @v12.3.9
+									case GTCHZNPT_PETFOOD: mark_type = 29/*@?*/; break; // @v12.3.9 // @v12.8.7 @fix 7-->29
 									case GTCHZNPT_VEGETABLEOIL: mark_type = 30/*@?*/; break; // @v12.4.8
 									case GTCHZNPT_NCP:        mark_type = 16/*@?*/; break; // @v12.7.0
 									case GTCHZNPT_MOTOROIL:   mark_type = 34/*@?*/; break; // @v12.7.0

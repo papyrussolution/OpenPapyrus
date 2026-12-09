@@ -905,7 +905,8 @@ int PPApp::processCommand(uint cmd)
 		case cmSourceCodeProcessing:    /*@todo*/ break; // @v12.2.10 @internal
 		case cmConstructionFacadeWindow: Launch_TFacadeWindow(); break; // @v12.5.3 @construction
 		case cmExecSessionOnTechRoute: PPObjTSession::ExecSessionOnTechRoute(0); break; // @v12.6.0
-		case cmChZnMarkInfoCollector:  DoChZnMarkInfoCollector(); break; // @v12.6.12 @construction
+		case cmChZnMarkInfoCollector:  DoChZnMarkInfoCollector(); break; // @v12.6.12
+		case cmOptiRunCuttingStock2D:  DoOrtCuttingStock2D(); break; // @v12.8.7 @construction
 		// @underconstruction case cmGenerateGoodsBills:   GenerateGoodsBills(); break;
 		// @v12.4.1 case cmConvert4405:          Convert4405();                   break;
 		// @v12.4.1 case cmConvert4707:          Convert4707();                   break;

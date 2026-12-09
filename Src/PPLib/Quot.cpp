@@ -683,7 +683,7 @@ static int SetupQuotList(const QuotUpdFilt & rFilt, PPID locID, PPID goodsID, PP
 					for(uint j = 0; j < ar_list.getCount(); j++) {
 						const  PPID    ar_id = ar_list.get(j);
 						const  QuotIdent qi(locID, *p_qk_id, 0L/*@curID*/, ar_id);
-						const  int is_exist = BIN(pList->SearchQiList(qi, qp_list) > 0);
+						const  bool is_exist = (pList->SearchQiList(qi, qp_list) > 0);
 						assert(!is_exist || qp_list.getCount()); // Уверенность в корректности SearchQiList
 						if(is_exist) {
 							if(!(rFilt.Flags & QuotUpdFilt::fNonExistOnly)) {
@@ -691,7 +691,8 @@ static int SetupQuotList(const QuotUpdFilt & rFilt, PPID locID, PPID goodsID, PP
 									const uint pos = (uint)qp_list.get(p);
 									const PPQuot & r_ex_q = pList->at(pos);
 									assert(r_ex_q.ArID == ar_id); // Тест инварианта
-									if(rFilt.IsQuotSuitesToAdvOpt(r_ex_q) && !(rFilt.Flags & QuotUpdFilt::fSkipDatedQuot) || r_ex_q.Period.IsZero()) {
+									if(rFilt.IsQuotSuitesToAdvOpt(r_ex_q) && (!(rFilt.Flags & QuotUpdFilt::fSkipDatedQuot) || r_ex_q.Period.IsZero())) {
+										// @v12.8.7 @fix обрамляющие скобки (!(rFilt.Flags & QuotUpdFilt::fSkipDatedQuot) || r_ex_q.Period.IsZero()))
 										QuotIdent temp_qi(r_ex_q);
 										THROW(_SetQuot(p_dest_list, temp_qi, price, 0, r_ex_q.MinQtty, &r_ex_q.Period));
 										ok = 1;
@@ -699,7 +700,8 @@ static int SetupQuotList(const QuotUpdFilt & rFilt, PPID locID, PPID goodsID, PP
 								}
 							}
 						}
-						else if(rFilt.Flags & (QuotUpdFilt::fExistOnly|QuotUpdFilt::fSetupIfNotExists)) {
+						// @v12.8.7 @fix else if(rFilt.Flags & (QuotUpdFilt::fExistOnly|QuotUpdFilt::fSetupIfNotExists)) {
+						else if(rFilt.Flags & (QuotUpdFilt::fNonExistOnly|QuotUpdFilt::fSetupIfNotExists)) { // @v12.8.7 @fix 
 							THROW(_SetQuot(p_dest_list, qi, price, 0, 0, p_period));
 							ok = 1;
 						}
@@ -778,13 +780,12 @@ static int SetupQuotList(const QuotUpdFilt & rFilt, PPID locID, PPID goodsID, PP
 							}
 						}
 					}
-					else {
-						if(rFilt.Flags & (QuotUpdFilt::fExistOnly|QuotUpdFilt::fSetupIfNotExists)) {
-							THROW(_SetQuot(p_dest_list, qi, qval, qf, 0, p_period));
-							ok = 1;
-						}
+					// @v12.8.7 @fix else if(rFilt.Flags & (QuotUpdFilt::fExistOnly|QuotUpdFilt::fSetupIfNotExists)) {
+					else if(rFilt.Flags & (QuotUpdFilt::fNonExistOnly|QuotUpdFilt::fSetupIfNotExists)) { // @v12.8.7 @fix 
+						THROW(_SetQuot(p_dest_list, qi, qval, qf, 0, p_period));
+						ok = 1;
 					}
-					ok = 1;
+					// @v12.8.7 @fix ok = 1;
 				}
 			}
 			break;
@@ -942,7 +943,8 @@ int UpdateQuots(const QuotUpdFilt * pFilt)
 						THROW(tra);
 						for(uint i = 0; pack.EnumTItems(&i, &p_ti);) {
 							const  PPID goods_id = labs(p_ti->GoodsID);
-							if(!flt.GoodsID || (goods_id == flt.GoodsID) && goods_obj.BelongToGroup(goods_id, flt.GoodsGrpID)) {
+							if((!flt.GoodsID || goods_id == flt.GoodsID) && goods_obj.BelongToGroup(goods_id, flt.GoodsGrpID)) {
+								// @v12.8.7 @fix !flt.GoodsID || (goods_id == flt.GoodsID)-->(!flt.GoodsID || goods_id == flt.GoodsID)
 								if(flt.GoodsID || !(flt.Flags & flt.fSkipNoDisGoods) || !goods_obj.CheckFlag(goods_id, GF_NODISCOUNT)) {
 									double price = 0.0;
 									THROW(r = ::GetCurGoodsPrice(goods_id, p_ti->LocID, GPRET_MOSTRECENT, &price));
@@ -1292,16 +1294,24 @@ int RollbackQuots(const LDATETIME * pDateTime)
 							q_before.Z();
 							state_flag = p_qc2->GetBeforeDT(date_time, r_vola_q.GoodsID, r_vola_q.RelID, &q_before);
 							if(state_flag == 1) {
-								//r_vola_q.Flags = r_vola_q.Flags & (~PPQuot().fActual);  // меняю флаг у актуальной котировки на не аутуальный(это все в массиве котировок, доступ по ссылке)
+								//r_vola_q.Flags = r_vola_q.Flags & (~PPQuot().fActual);  // меняю флаг у актуальной котировки на не актуальный (это все в массиве котировок, доступ по ссылке)
 								q_before.Flags |= PPQuot::fActual;
 								tmp_qlist.insert(&q_before);
 							}
 							else if(state_flag == 2) {
-								for(uint del_index = 0; del_index < tmp_qlist.getCount(); del_index++) {
+								// @v12.8.7 @fix {
+								uint   del_idx = tmp_qlist.getCount();
+								if(del_idx) do {
+									PPQuot & r_local_item = tmp_qlist.at(--del_idx);
+									if(r_local_item.IsEq(r_vola_q))
+										tmp_qlist.atFree(del_idx);
+								} while(del_idx);
+								// } @v12.8.7 @fix 
+								/* @v12.8.7 @fix for(uint del_index = 0; del_index < tmp_qlist.getCount(); del_index++) {
 									if(tmp_qlist.at(del_index).IsEq(r_vola_q)) {
 										tmp_qlist.atFree(del_index);
 									}
-								}
+								}*/
 							}
 							else {
 								THROW(state_flag);
@@ -1592,7 +1602,7 @@ int PrcssrQuotTester::Test_SetQuot(const PPQuot & rQuot, int use_ta)
 					const PPQuot & r_item = q_list.at(i);
 					int found = 0;
 					for(j = 0; j < q_list2.getCount(); j++) {
-						const PPQuot & r_item2 = q_list2.at(i);
+						const PPQuot & r_item2 = q_list2.at(j); // @v12.8.7 @fix i-->j
 						if(r_item.ID == r_item2.ID) {
 							found = 1;
 							if(r_item.ID != rQuot.ID) {
@@ -1625,7 +1635,7 @@ int PrcssrQuotTester::Test_SetQuot(const PPQuot & rQuot, int use_ta)
 					const PPQuot & r_item2 = q_list2.at(i);
 					int found = 0;
 					for(j = 0; j < q_list.getCount(); j++) {
-						const PPQuot & r_item = q_list.at(i);
+						const PPQuot & r_item = q_list.at(j); // @v12.8.7 @fix i-->j
 						if(r_item.ID == r_item2.ID) {
 							found = 1;
 							if(r_item.ID != rQuot.ID) {
