@@ -7412,6 +7412,7 @@ cmd ConstructionFacadeWindow  { "@{cmd_constructionfacadewindow}"             no
 cmd ExecSessionOnTechRoute    { "@{cmd_execsessionontechroute}"               none                   none cmExecSessionOnTechRoute } // @v12.6.12
 cmd LaunchApp                 { "@{job_launchapp}"                            none                   none cmLaunchApp } // @v12.6.5
 cmd OptiRunCuttingStock2D     { "@{cmd_optiruncuttingstock2d}"                none                   none cmOptiRunCuttingStock2D } // @v12.8.7
+cmd ChZnMarkInfoCollector     { "@{cmd_chznmarkinfocollector}"                PPDV_LOGOCHZN          none cmChZnMarkInfoCollector } // @v12.8.8
 //
 // -------------- Описания серверных задач
 //
@@ -7628,6 +7629,7 @@ filter ExecSessionOnTechRoute       { "" } // @v12.6.1
 filter OuterProcessExecution        { "@{filter_outerprocessexecution}" } // @v12.6.5
 filter ChZnInteractiveQuery         { "" } // @v12.7.4
 filter OptiRunCuttingStock2D        { "" } // @v12.8.7 @construction
+filter PrcssrChZnMarkInfoCollector  { "@{prcssrchznmarkinfocollector}" } // @v12.8.8 
 //
 // lastviewfilter ATTENTION: put new VIEWS and FILTERS before this line!
 //

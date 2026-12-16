@@ -1325,25 +1325,119 @@ int STDCALL LoadSdRecord(uint rezID, SdRecord * pRec, int headerOnly /*=0*/)
 //
 //
 //
+constexpr bool PPExtStringStorage_UseMethod2 = true; // @v12.8.8 @tested
+
 PPExtStringStorage::PPExtStringStorage() : Re("<[0-9]+>", cpANSI, SRegExp2::syntaxDefault, 0)
 {
+}
+
+uint PPExtStringStorage::GetTag(const SString & rLine, uint fromPos, int * pFldID) const // @v12.8.8
+{
+	uint   len = 0;
+	int    fld_id = 0;
+	if(rLine.C(fromPos) == '<') {
+		uint    dec_pos = fromPos+1;
+		if(isdec(rLine.C(dec_pos))) {
+			char   dec_buf[32];
+			uint   dec_buf_idx = 0;
+			do {
+				dec_buf[dec_buf_idx++] = rLine.C(dec_pos++);
+			} while(isdec(rLine.C(dec_pos)));
+			if(rLine.C(dec_pos) == '>') {
+				len = dec_buf_idx+2;
+				fld_id = static_cast<int>(_texttodec32(dec_buf, dec_buf_idx));
+			}
+		}
+	}
+	ASSIGN_PTR(pFldID, fld_id);
+	return len;
+}
+
+bool PPExtStringStorage::SearchTag(const SString & rLine, int fldID, uint fromPos, uint * pPos) const // @v12.8.8
+{
+	bool   ok = false;
+	uint   result_pos = 0;
+	if(fromPos < rLine.Len()) {
+		size_t pattern_pos = 0;
+		if(fldID >= 0) {
+			// .....
+			// <123>
+			// 01234
+			//
+			char   pattern[32];
+			memzero(pattern, sizeof(pattern));
+			char * p_dec = format_decimal32(static_cast<uint32>(fldID), pattern+1, sizeof(pattern)-4);
+			const  size_t dec_len = sstrlen(p_dec);
+			p_dec[-1] = '<';
+			p_dec[dec_len] = '>';
+			p_dec[dec_len+1] = 0; // @paranoic
+			const  char * p_pattern = p_dec-1;
+			const  size_t pattern_len = strlen(p_pattern);
+			if(rLine.Search(p_pattern, fromPos, 0, &pattern_pos)) {
+				result_pos = pattern_pos;
+				ok = true;
+			}
+		}
+		else {
+			uint   start_pos = fromPos;
+			while(!ok && rLine.SearchCharPos(start_pos, '<', &pattern_pos)) {
+				uint    dec_pos = pattern_pos+1;
+				if(isdec(rLine.C(dec_pos))) {
+					do {
+						dec_pos++;
+					} while(isdec(rLine.C(dec_pos)));
+					if(rLine.C(dec_pos) == '>') {
+						result_pos = pattern_pos;
+						ok = true;
+					}
+					else {
+						start_pos = dec_pos;
+					}
+				}
+				else {
+					start_pos++;
+				}
+			}
+		}
+	}
+	ASSIGN_PTR(pPos, result_pos);
+	return ok;
 }
 
 int PPExtStringStorage::Excise(SString & rLine, int fldID)
 {
 	int    ok = -1;
-	if(rLine.NotEmpty()) {
-		SStrScan scan(rLine);
-		SString temp_buf;
-		while(ok <= 0 && Re.Find(&scan, 0)) {
-			scan.Get(temp_buf).TrimRight().ShiftLeft();
-			const size_t tag_offs = scan.IncrLen();
-			if(temp_buf.ToLong() == fldID) {
-				if(Re.Find(&scan, 0))
-					rLine.Excise(tag_offs, scan.Offs - tag_offs);
-				else
+	if(fldID >= 0 && rLine.NotEmpty()) {
+		if(PPExtStringStorage_UseMethod2) { // @construction
+			uint   tag_offs = 0;
+			if(SearchTag(rLine, fldID, 0, &tag_offs)) {
+				int    check_fld_id = 0;
+				uint   tag_len = GetTag(rLine, tag_offs, &check_fld_id);
+				assert(tag_len);
+				assert(check_fld_id == fldID);
+				uint   next_tag_offs = 0;
+				if(SearchTag(rLine, -1, tag_offs+tag_len, &next_tag_offs)) {
+					rLine.Excise(tag_offs, next_tag_offs - tag_offs);
+				}
+				else {
 					rLine.Trim(tag_offs);
+				}
 				ok = 1;
+			}
+		}
+		else {
+			SStrScan scan(rLine);
+			SString temp_buf;
+			while(ok <= 0 && Re.Find(&scan, 0)) {
+				scan.Get(temp_buf).TrimRight().ShiftLeft();
+				const size_t tag_offs = scan.IncrLen();
+				if(temp_buf.ToLong() == fldID) {
+					if(Re.Find(&scan, 0))
+						rLine.Excise(tag_offs, scan.Offs - tag_offs);
+					else
+						rLine.Trim(tag_offs);
+					ok = 1;
+				}
 			}
 		}
 	}
@@ -1381,21 +1475,44 @@ int PPExtStringStorage::Get(const SString & rLine, int fldID, SString & rBuf)
 	int    ok = -2;
 	rBuf.Z();
 	if(rLine.NotEmpty()) {
-		SStrScan scan(rLine);
-		SString & r_temp_buf = SLS.AcquireRvlStr();
-		while(ok <= 0 && Re.Find(&scan, 0)) {
-			scan.Get(r_temp_buf).TrimRight().ShiftLeft();
-			size_t tag_offs = scan.IncrLen();
-			if(r_temp_buf.ToLong() == fldID) {
-				const size_t start = scan.Offs;
-				if(Re.Find(&scan, 0))
-					rBuf.CopyFromN(rLine+start, scan.Offs-start);
-				else
-					rBuf.CopyFrom(rLine+start);
+		if(PPExtStringStorage_UseMethod2) { // @construction
+			uint   tag_offs = 0;
+			if(SearchTag(rLine, fldID, 0, &tag_offs)) {
+				int    check_fld_id = 0;
+				uint   tag_len = GetTag(rLine, tag_offs, &check_fld_id);
+				assert(tag_len);
+				assert(check_fld_id == fldID);
+				uint   next_tag_offs = 0;
+				const  uint _offs = tag_offs+tag_len;
+				if(SearchTag(rLine, -1, _offs, &next_tag_offs)) {
+					rBuf.CatN(rLine.cptr()+_offs, next_tag_offs-_offs);
+				}
+				else {
+					rBuf.Cat(rLine.cptr()+tag_offs+tag_len);
+				}
 				ok = 1;
 			}
-			else
+			else if(SearchTag(rLine, -1, 0, &tag_offs)) { // Если хоть один какой-то тег в строке есть, то надо вернуть 0, иначе -2 (see above)
 				ok = 0;
+			}
+		}
+		else {
+			SStrScan scan(rLine);
+			SString & r_temp_buf = SLS.AcquireRvlStr();
+			while(ok <= 0 && Re.Find(&scan, 0)) {
+				scan.Get(r_temp_buf).TrimRight().ShiftLeft();
+				size_t tag_offs = scan.IncrLen();
+				if(r_temp_buf.ToLong() == fldID) {
+					const size_t start = scan.Offs;
+					if(Re.Find(&scan, 0))
+						rBuf.CopyFromN(rLine+start, scan.Offs-start);
+					else
+						rBuf.CopyFrom(rLine+start);
+					ok = 1;
+				}
+				else
+					ok = 0;
+			}
 		}
 	}
 	return ok;
@@ -1406,15 +1523,32 @@ int PPExtStringStorage::GetFieldIdList(const SString & rLine, LongArray & rIdLis
 	rIdList.Z();
 	int    ok = 0;
 	if(rLine.NotEmpty()) {
-		SStrScan scan(rLine);
-		SString & r_temp_buf = SLS.AcquireRvlStr();
-		while(Re.Find(&scan, 0)) {
-			scan.Get(r_temp_buf);
-			scan.IncrLen();
-			const  long fld_id = r_temp_buf.ToLong();
-			if(fld_id) {
-				rIdList.add(fld_id);
-				ok = 1;
+		if(PPExtStringStorage_UseMethod2) { // @construction
+			uint   from_pos = 0;
+			uint   tag_offs = 0;
+			while(SearchTag(rLine, -1, from_pos, &tag_offs)) {
+				int    fld_id = 0;
+				uint   tag_len = GetTag(rLine, tag_offs, &fld_id);
+				assert(tag_len);
+				if(fld_id) {
+					rIdList.add(fld_id);
+					ok = 1;
+				}
+				from_pos = tag_offs+tag_len;
+			}
+		}
+		else {
+			SStrScan scan(rLine);
+			SString & r_temp_buf = SLS.AcquireRvlStr();
+			while(Re.Find(&scan, 0)) {
+				scan.Get(r_temp_buf);
+				scan.IncrLen();
+				r_temp_buf.ShiftLeftChr('<').TrimRightChr('>'); // @v12.8.8 @fix
+				const  long fld_id = r_temp_buf.ToLong();
+				if(fld_id) {
+					rIdList.add(fld_id);
+					ok = 1;
+				}
 			}
 		}
 	}
@@ -1428,24 +1562,45 @@ int PPExtStringStorage::Enum(const SString & rLine, uint * pPos, int * pFldID, S
 	int    fld_id = 0;
     uint   pos = DEREFPTRORZ(pPos);
     if(pos < rLine.Len()) {
-		SStrScan scan(rLine);
-		scan.Incr(pos);
-		if(Re.Find(&scan, 0)) {
-			SString temp_buf;
-			scan.Get(temp_buf).TrimRight().ShiftLeft();
-			size_t tag_offs = scan.IncrLen();
-			fld_id = temp_buf.ToLong();
-			size_t start = scan.Offs;
+		if(PPExtStringStorage_UseMethod2) { // @construction
+			uint   tag_offs = 0;
+			if(SearchTag(rLine, -1, pos, &tag_offs)) {
+				uint   tag_len = GetTag(rLine, tag_offs, &fld_id);
+				assert(tag_len);
+
+				uint   next_tag_offs = 0;
+				const  uint _offs = tag_offs+tag_len;
+				if(SearchTag(rLine, -1, _offs, &next_tag_offs)) {
+					pos = next_tag_offs;
+					rBuf.CatN(rLine.cptr()+_offs, next_tag_offs-_offs);
+				}
+				else {
+					pos = rLine.Len32();
+					rBuf.Cat(rLine.cptr()+tag_offs+tag_len);
+				}
+				ok = 1;
+			}
+		}
+		else {
+			SStrScan scan(rLine);
+			scan.Incr(pos);
 			if(Re.Find(&scan, 0)) {
-				//pos = scan.Offs+scan.Len;
-				pos = (uint)scan.Offs;
-				rBuf.CopyFromN(rLine+start, scan.Offs-start);
+				SString temp_buf;
+				scan.Get(temp_buf).TrimRight().ShiftLeft();
+				size_t tag_offs = scan.IncrLen();
+				fld_id = temp_buf.ToLong();
+				size_t start = scan.Offs;
+				if(Re.Find(&scan, 0)) {
+					//pos = scan.Offs+scan.Len;
+					pos = (uint)scan.Offs;
+					rBuf.CopyFromN(rLine+start, scan.Offs-start);
+				}
+				else {
+					pos = rLine.Len32();
+					rBuf.CopyFrom(rLine+start);
+				}
+				ok = 1;
 			}
-			else {
-				pos = rLine.Len32();
-				rBuf.CopyFrom(rLine+start);
-			}
-			ok = 1;
 		}
     }
     ASSIGN_PTR(pPos, pos);

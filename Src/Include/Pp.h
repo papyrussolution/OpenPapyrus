@@ -449,6 +449,7 @@ struct ExecSessionOnTechRouteBlock; // @v12.6.1
 class  ExtCodeRefCore;
 class  PPSyncCashNode;
 class  SalaryContext; // @v12.8.0
+class  ChZnInterface; // @v12.8.8
 
 typedef struct bignum_st BIGNUM; // OpenSSL
 typedef int32 PPID; // @v11.6.8 long-->int32
@@ -8523,6 +8524,13 @@ public:
 	//
 	int    GetFieldIdList(const SString & rLine, LongArray & rIdList) const; // @v12.8.0
 private:
+	//
+	// Descr: Ищет тег начиная с позиции fromPos. Если fldID >= 0, то функция ищет тег с конкретным значением fldID,
+	//   в противном случае - любой тег.
+	//   Если искомый тег обнаружен, то функция возвращает true и по указателю pPos присваивает позицию начала тега.
+	//
+	bool   SearchTag(const SString & rLine, int fldID, uint fromPos, uint * pPos) const; // @v12.8.8
+	uint   GetTag(const SString & rLine, uint fromPos, int * pFldID) const; // @v12.8.8
 	int    Excise(SString & rLine, int fldID);
 	const  SRegExp2 Re;
 };
@@ -42267,6 +42275,7 @@ public:
 			// пункту назначения (не принимать во внимание адрес доставки и дочерние географические объекты)
 		fShippedOnly       = 0x0010, // Только отгруженные
 		fShowChZnMarking   = 0x0020, // @v12.7.11 Показывать количество марок в документе и индикацию адекватности этого количества
+		fShowChZnExtDiag   = 0x0040, // @v12.8.8  Рассчитывать и отображать расширенную диагностику чзн-марок 
 	};
 	char   ReserveStart[20]; // @anchor
 	PPID   DlvrLocID;        // 
@@ -42357,6 +42366,7 @@ private:
 	FreightFilt Filt;
 	TempFreightTbl * P_TmpTbl;
 	PPObjBill * P_BObj;
+	ExtCodeRefCore * P_EcrC; // @v12.8.8
 	PPObjTransport TrObj;
 	PPObjWorld WObj;
 	PPObjLocation LocObj;
@@ -55198,10 +55208,10 @@ public:
 	virtual bool IsEmpty() const;
 
 	enum {
-		fLog  = 0x0001,
-		fReplace      = 0x0002,
-		fSignal       = 0x0004,
-		fDebug        = 0x0008,
+		fLog     = 0x0001,
+		fReplace = 0x0002,
+		fSignal  = 0x0004,
+		fDebug   = 0x0008,
 		// @v12.6.4 fNnClassifier = 0x0010  // @construction Нейронный классификатор товаров
 	};
 	enum {
@@ -57704,7 +57714,7 @@ protected:
 	//
 	int    getCurItem(long * pPos, long * pID) const;
 	int    getCurString(SString & rBuf) const;
-	int    getText(long itemN /* 0.. */, SString & rBuf);
+	int    getText(long itemN/*0..*/, SString & rBuf);
 	void   updateList(long pos);
 	void   updateListById(long id);
 };
@@ -58317,7 +58327,7 @@ public:
 		chznpmcritNotOwner       = 0x0020, // PPChZnPrcssr::CodeStatus::fIsOwner       symb="NotOwner"
 		chznpmcritBlocked        = 0x0040, // PPChZnPrcssr::CodeStatus::fIsBlocked     symb="Blocked"
 		chznpmcritSold           = 0x0080, // PPChZnPrcssr::CodeStatus::fSold          symb="Sold"
-		chznpmcritExpiry         = 0x0100, // Срок годности истек                      symb="Expiry"
+		chznpmcritExpired        = 0x0100, // Срок годности истек                      symb="Expiry"
 		chznpmcritNotRlzblGzExcl = 0x0200, // symb="NotRealizableGrayZoneExclusion". Исключение для chznpmcritNotRealizable если есть флаг PPChZnPrcssr::CodeStatus::fGreyZone
 	};
 	//
@@ -58345,7 +58355,7 @@ public:
 		else
 			return chznciNone;
 	}
-	static constexpr uint GetDefaultCnZnPmCritFlags() { return (PPChZnPrcssr::chznpmcritSold|PPChZnPrcssr::chznpmcritExpiry); }
+	static constexpr uint GetDefaultCnZnPmCritFlags() { return (PPChZnPrcssr::chznpmcritSold|PPChZnPrcssr::chznpmcritExpired); }
 	enum {
 		pchzncfPretendEverythingIsOk = 0x0001
 	};
@@ -58551,6 +58561,7 @@ public:
 		uint   ProducerNameP;
 		uint   ProductNameP;
 		uint   BrandNameP;
+		uint   ParentCodeP;     // @v12.8.8 Ссылка на код родительской марки (упаковки)
 		StringSet Children;     // Для упаковки: вложенные марки
 		ued_t  UedRecModifTm;   // @transient(не обрабатывается при сериализации) Время внесения записи в базу данных Papyrus
 		uint64 ExtraValue;      // @transient(не обрабатывается при сериализации) Дополнительное значение, 
@@ -58561,6 +58572,10 @@ public:
 	public:
 		CodeInfoCollection();
 		CodeInfoCollection & Z();
+		//
+		// Descr: возвращает true если хоть один элемент коллекции содержить дочерние коды
+		//
+		bool   IsThereChildren() const;
 		bool   SearchCode(const char * pPattern, uint * pIdx) const;
 		bool   SearchExtraValue(uint64 key, uint * pIdx) const;
 		int    MoveEntryTo(uint entryIdx/*[0..]*/, CodeInfoCollection & rDest) const;
@@ -58759,6 +58774,12 @@ public:
 			// Хвост переменной длины хранит сериализованную структуру PPChZnPrcssr::CodeInfoCollection
 		kCodeOps     = 4, // @v12.7.3 Информация о движении марки относительно предприятия, запрашивающего информацию //
 	};
+	//
+	// Descr: Флаги записей 
+	//
+	enum { // @persistent
+		fMarkNotFound = 0x0001 // При запросе сервер ответил, что код маркировки не найден
+	};
 	ExtCodeRefCore();
 	int    PutAggregation(const char * pCode, PPLotExtCodeContainer::MarkSet & rSet, int use_ta);
 	int    PutAggregation2(const PPLotExtCodeContainer::MarkSet & rSet, int use_ta);
@@ -58767,9 +58788,53 @@ public:
 	int    GetInfo(const char * pCode, PPChZnPrcssr::CodeInfoCollection & rResult); // @v12.6.9
 	int    PutOps(PPChZnPrcssr::CodeOpsCollection & rSet, int use_ta); // @v12.7.3
 	int    GetOps(const char * pCode, PPChZnPrcssr::CodeOpsCollection & rResult); // @v12.7.3
+	int    AnalyzeBillPacket(const PPBillPacket & rBPack, TSCollection <SCompoundError> & rResult); // @v12.8.8 @construction
 	int    Export(const char * pOutFilePath); // @v12.8.6
 private:
 	int    ReadInfoForCurrentRec(PPChZnPrcssr::CodeInfoCollection & rResult); // @v12.8.7
+};
+//
+// Descr: Процессор для сборки информации о марках чзн.
+//   Извлекает марки из документов, отправляет запросы на сервер чзн и сохраняет результаты в базе данных.
+//   Потом этими результатами могут пользоваться разные инфраструктурные компоненты.
+//
+struct PrcssrChZnMarkInfoCollectorFilt : public PPBaseFilt {
+	PrcssrChZnMarkInfoCollectorFilt();
+	PrcssrChZnMarkInfoCollectorFilt & FASTCALL operator = (const PrcssrChZnMarkInfoCollectorFilt & rS);
+	enum {
+		fExportRefDbList = 0x0001, // @v12.8.6 Экспортировать данные о сохраненных в базе данных марках
+	};
+	uint8  ReserveStart[64]; // @anchor
+	uint   Flags;
+	PPID   GuaID;            // Глобальная учетная запись для доступа к сервису чзн
+	DateRange Period;        // Период обзора документов
+	PPID   OpID;             // Вид операции перечисляемых документов 
+	uint   LimitStoreDays;   // Предельное время хранения информации о марке в базе данных (в сутках)
+	uint8  Reserve[64];      // @anchor
+	ObjIdListFilt LocList;   // Список складов, по которым следует перебирать документы
+};
+
+class PrcssrChZnMarkInfoCollector { // @v12.6.11
+public:
+	struct Stat {
+		Stat();
+		Stat & Z();
+		uint   MarkCount;
+		uint   MarkInDbCount;
+		uint   MarkToQueryCount;
+		uint   QueryCount;
+	};
+	PrcssrChZnMarkInfoCollector();
+	~PrcssrChZnMarkInfoCollector();
+	int	   InitParam(PrcssrChZnMarkInfoCollectorFilt *);
+	int	   EditParam(PrcssrChZnMarkInfoCollectorFilt *);
+	int	   Init(const PrcssrChZnMarkInfoCollectorFilt *);
+	int	   Run();
+private:
+	int    ProcessMarkSet(ChZnInterface & rIfc, const void * pInitBlock, const StringSet & rSsBase, StringSet * pSsDerived, PPLogger & rLogger);
+	ExtCodeRefCore * P_EcrT;
+	PrcssrChZnMarkInfoCollectorFilt P;
+	Stat   St;
 };
 //
 // Панель чеков
@@ -63657,6 +63722,8 @@ public:
 
 		uint   TimeLimitMSec; // Максимальное время решения (секунды)
 		uint   ThreadCount;   // Количество параллельных потоков
+		SString IfcLogFilePath;    // @v12.8.8 Путь к файлу, в который интерфейсный модуль должен записывать ход работы
+		SString SolverLogFilePath; // @v12.8.8 Путь к файлу, в который солвер должен записывать процесс работы
 	};
 	class BaseExecutionBlock {
 	protected:
@@ -63721,6 +63788,7 @@ public:
 		struct Config {
 			Config();
 			int    Serialize(int dir, SBuffer & rBuf, SSerializeContext * pSCtx);
+			SString & ToStr(SString & rBuf) const;
 
 			enum {
 				fGuillotineCut    = 0x0001, // Гильотинный рез: каждый разрез проходит через весь лист/полосу
@@ -63737,6 +63805,7 @@ public:
 		struct RawSheet {
 			RawSheet();
 			int    Serialize(int dir, SBuffer & rBuf, SSerializeContext * pSCtx);
+			SString & ToStr(SString & rBuf) const;
 
 			ued_t  UedID; // @firstmember
 			SPoint2I Size;
@@ -63748,6 +63817,7 @@ public:
 		struct BomItem {
 			BomItem();
 			int    Serialize(int dir, SBuffer & rBuf, SSerializeContext * pSCtx);
+			SString & ToStr(SString & rBuf) const;
 			enum {
 				fCanRotate90 = 0x0001 // Деталь можно поворачивать на 90deg
 			};
@@ -63816,8 +63886,10 @@ public:
 			bool   GetSheetSize(uint64 sheetId, SPoint2I & rS) const;
 			bool   GetItemSizeListInDirection(int dir/*cuttingdirX||cuttingdirY*/, LongArray & rList) const;
 			bool   GetSheetSizeListInDirection(int dir/*cuttingdirX||cuttingdirY*/, LongArray & rList) const;
+			double GetMaxSheetCost() const;
 			uint   EstimateUpperBoundSheetCount(const SPoint2I & rSheetSize) const; // @v12.8.6
-			uint   EstimateUpperBoundStripOnSheetCount(const SPoint2I & rSheetSize, int cuttingdir /*cuttingdirX || cuttingdirY*/) const; // @v12.8.7
+			uint   EstimateUpperBoundStripOnSheetCount(const SPoint2I & rSheetSize, int _kerf, int _padding, int cuttingdir/*cuttingdirX || cuttingdirY*/) const; // @v12.8.7
+			SString & ToStr(SString & rBuf) const;
 
 			Config TaskCfg;
 			TSVector <RawSheet> SheetList;

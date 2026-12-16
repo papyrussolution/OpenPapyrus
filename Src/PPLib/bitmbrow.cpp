@@ -3413,12 +3413,19 @@ private:
 	virtual int addItem(long * pPos, long * pID);
 	virtual int delItem(long pos, long id);
 	int    EditItemDialog(LotExtCodeTbl::Rec & rRec, char firstChar, PPLotExtCodeContainer::MarkSet & rSet);
+	int    GetInfoState(const PPChZnPrcssr::CodeInfo * pInfo);
 
 	int    FontId;
 	int    CStyleId;
 	enum {
 		vfShowUncheckedItems = 0x0001,
 		vfShowInfo           = 0x0002  // @v12.7.0
+	};
+	enum {
+		infostateUndef = 0,
+		infostateFound,   // найдена расширенная информации о марке
+		infostateExpired, // срок годности кода истек 
+		infostateStrange, // чужой код (инн владельца отличается от инн главной организации)
 	};
 	long   ViewFlags;
 	uint   PopupInfoIdx; 
@@ -3701,6 +3708,37 @@ ValidateLotXCodeListDialog::~ValidateLotXCodeListDialog()
 	delete P_EcrT;
 }
 
+int ValidateLotXCodeListDialog::GetInfoState(const PPChZnPrcssr::CodeInfo * pInfo)
+{
+	int    result = infostateUndef;
+	if(ViewFlags & vfShowInfo) {
+		if(pInfo) {
+			{
+				SUniTime_Internal ut; 
+				SUniTime_Internal now_ut;
+				if(UED::_GetRaw_Time(pInfo->UedExpiryTm, ut)) {
+					now_ut.SetCurrent();
+					if(ut.Cmp(now_ut) > 0) {
+						result = infostateExpired;
+					}
+				}
+			}
+			if(!result) {
+				if(MainOrgINN.NotEmpty()) {
+					SString temp_buf;
+					if(UED::GetRaw_Ru_INN(pInfo->UedOwnerINN, temp_buf, 0)) {
+						if(temp_buf != MainOrgINN) {
+							result = infostateStrange;
+						}
+					}
+				}
+			}
+			SETIFZQ(result, infostateFound);
+		}
+	}
+	return result;
+}
+
 IMPL_HANDLE_EVENT(ValidateLotXCodeListDialog)
 {
 	bool   debug_mark = false;
@@ -3719,7 +3757,28 @@ IMPL_HANDLE_EVENT(ValidateLotXCodeListDialog)
 		}
 	}
 	LotXCodeListDialog_Base::handleEvent(event);
-	if(event.isClusterClk(CTL_LOTXCCKLIST_FLAGS)) {
+	if(event.isCmd(cmLBDblClk)) { // @v12.8.8
+		if(ViewFlags & vfShowInfo) { 
+			long   item_idx = 0;
+			const  int oc = static_cast<int>(P_Pack->XcL.GetCount());
+			if(getSelection(&item_idx) && item_idx > 0 && item_idx <= oc) {
+				PPLotExtCodeContainer::Item2 oi;
+				uint   cilidx = 0;
+				if(CodeInfoList.SearchExtraValue(item_idx, &cilidx)) {
+					const  PPChZnPrcssr::CodeInfo * p_info_item = CodeInfoList.at(cilidx);
+					if(p_info_item) {
+						SString info_buf;
+						CodeInfoList.EntryToStr(cilidx, 0, info_buf);
+						SMessageWindow::DestroyByParent(H()); // Убираем с экрана предыдущие уведомления //
+						PPTooltipMessage(info_buf, H(), 20000, GetColorRef(SClrSeashell), SMessageWindow::fStdNotification|SMessageWindow::fUtf8|
+							SMessageWindow::fTextAlignLeft|SMessageWindow::fShowOnCursor|SMessageWindow::fOpaque);
+						PopupInfoIdx = item_idx+1;
+					}
+				}
+			}
+		}
+	}
+	else if(event.isClusterClk(CTL_LOTXCCKLIST_FLAGS)) {
 		const long preserve_view_flags = ViewFlags;
 		GetClusterData(CTL_LOTXCCKLIST_FLAGS, &ViewFlags);
 		if(ViewFlags & vfShowUncheckedItems) {
@@ -3776,20 +3835,65 @@ IMPL_HANDLE_EVENT(ValidateLotXCodeListDialog)
 		}
 	}
 	else if(event.isCmd(cmLBItemMouseHover)) { // @v12.7.0
-		if(ViewFlags & vfShowInfo) { 
-			const  int item_idx = event.message.infoLong; // @v12.8.6 event.message.infoInt-->event.message.infoLong
-			PPLotExtCodeContainer::Item2 oi;
-			if(P_Pack->XcL.GetByIdx(item_idx, oi)) {
-				uint   cilidx = 0;
-				if(CodeInfoList.SearchExtraValue(item_idx+1, &cilidx)) {
-					const  PPChZnPrcssr::CodeInfo * p_info_item = CodeInfoList.at(cilidx);
-					if(p_info_item) {
-						SString info_buf;
-						CodeInfoList.EntryToStr(cilidx, 0, info_buf);
-						SMessageWindow::DestroyByParent(H()); // Убираем с экрана предыдущие уведомления //
-						PPTooltipMessage(info_buf, H(), 20000, GetColorRef(SClrSnow), SMessageWindow::fStdNotification|SMessageWindow::fUtf8|SMessageWindow::fTextAlignLeft|SMessageWindow::fShowOnCursor);
-						PopupInfoIdx = item_idx+1;
-					}
+		if(ViewFlags & vfShowInfo) {
+			const  int item_idx = event.message.infoLong;
+			uint   cilidx = 0;
+			const  PPChZnPrcssr::CodeInfo * p_info_item = CodeInfoList.SearchExtraValue(item_idx, &cilidx) ? CodeInfoList.at(cilidx) : 0;
+			int    info_state = GetInfoState(p_info_item);
+			SString code_buf;
+			getText(item_idx, code_buf);
+			if(code_buf.NotEmpty()) {
+				SString temp_buf;
+				SString fmt_buf;
+				SString msg_buf;
+				/*
+					CTLUSTTD_CHZNMARK_EXTINFO_NFOUND         "Не найдена расширенная информация о марке '%s'" 
+					CTLUSTTD_CHZNMARK_EXTINFO_FOUND          "О марке '%s' найдена расширенная информация" 
+					CTLUSTTD_CHZNMARK_EXTINFO_EXPIRED        "Срок годности товара с маркой '%s' истек %s" 
+					CTLUSTTD_CHZNMARK_EXTINFO_NOTOWNED       "Марка '%s' не принадлежит главной организации (текущий владелец: %s)" 
+				*/ 
+				switch(info_state) {
+					case infostateUndef:
+						PPLoadString(PPSTR_CTLUSTTD, CTLUSTTD_CHZNMARK_EXTINFO_NFOUND, fmt_buf);
+						msg_buf.Printf(fmt_buf, code_buf.cptr());
+						break;
+					case infostateFound:
+						PPLoadString(PPSTR_CTLUSTTD, CTLUSTTD_CHZNMARK_EXTINFO_FOUND, fmt_buf);
+						msg_buf.Printf(fmt_buf, code_buf.cptr());
+						break;
+					case infostateExpired:
+						{
+							PPLoadString(PPSTR_CTLUSTTD, CTLUSTTD_CHZNMARK_EXTINFO_EXPIRED, fmt_buf);
+							temp_buf.Z();
+							if(p_info_item) {
+								SUniTime_Internal ut; 
+								if(UED::_GetRaw_Time(p_info_item->UedExpiryTm, ut)) {
+									ut.ToStr(DATF_DMY|DATF_CENTURY, TIMF_HM, temp_buf);
+								}
+							}
+							msg_buf.Printf(fmt_buf, code_buf.cptr(), temp_buf.cptr());
+						}
+						break;
+					case infostateStrange:
+						{
+							PPLoadString(PPSTR_CTLUSTTD, CTLUSTTD_CHZNMARK_EXTINFO_NOTOWNED, fmt_buf);
+							temp_buf.Z();
+							if(p_info_item) {
+								CodeInfoList.GetS(p_info_item->OwnerNameP, temp_buf);
+								if(temp_buf.IsEmpty()) {
+									UED::GetRaw_Ru_INN(p_info_item->UedOwnerINN, temp_buf, 0);
+								}
+								else {
+									temp_buf.Transf(CTRANSF_UTF8_TO_INNER);
+								}
+							}
+							msg_buf.Printf(fmt_buf, code_buf.cptr(), temp_buf.cptr());
+						}
+						break;
+				}
+				if(msg_buf.NotEmpty()) {
+					TWindow * p_owner = (TView::IsSubSign(P_Owner, TV_SUBSIGN_DIALOG)) ? static_cast<TDialog *>(P_Owner) : 0;
+					PPShowCtrlIndicatorHint(p_owner, /*this*/0, msg_buf);
 				}
 			}
 		}
@@ -3816,12 +3920,6 @@ IMPL_HANDLE_EVENT(ValidateLotXCodeListDialog)
 						p_draw_item->ItemAction = 0; // Мы перерисовали фон
 					}
 					else {
-						enum {
-							infostateUndef = 0,
-							infostateFound,   // найдена расширенная информации о марке
-							infostateExpired, // срок годности кода истек 
-							infostateStrange, // чужой код (инн владельца отличается от инн главной организации)
-						};
 						SString code_buf;
 						SString temp_buf;
 						p_lbx->getText(static_cast<long>(p_draw_item->ItemData), code_buf);
@@ -3846,31 +3944,9 @@ IMPL_HANDLE_EVENT(ValidateLotXCodeListDialog)
 							else if(ViewFlags & vfShowInfo) { // @v12.7.0
 								_found = true;
 								uint   cilidx = 0;
-								//if(CodeInfoList.SearchCode(code_buf, &cilidx)) {
 								if(CodeInfoList.SearchExtraValue(p_draw_item->ItemData+1, &cilidx)) {
 									const  PPChZnPrcssr::CodeInfo * p_info_item = CodeInfoList.at(cilidx);
-									if(p_info_item) {
-										{
-											SUniTime_Internal ut; 
-											SUniTime_Internal now_ut;
-											if(UED::_GetRaw_Time(p_info_item->UedExpiryTm, ut)) {
-												now_ut.SetCurrent();
-												if(ut.Cmp(now_ut) > 0) {
-													info_state = infostateExpired;
-												}
-											}
-										}
-										if(!info_state) {
-											if(MainOrgINN.NotEmpty()) {
-												if(UED::GetRaw_Ru_INN(p_info_item->UedOwnerINN, temp_buf, 0)) {
-													if(temp_buf != MainOrgINN) {
-														info_state = infostateStrange;
-													}
-												}
-											}
-										}
-										SETIFZQ(info_state, infostateFound);
-									}
+									info_state = GetInfoState(p_info_item);
 								}
 								// @todo
 							}

@@ -1400,7 +1400,7 @@ SLTEST_R(DiscountDistribution)
 			// Вычисляем базу для формирования скидки
 			DiscountDistribution::Result probe_res;
 			dd.Run_ReferenceMethod01(0.0, probe_res);
-			const double var_amount = probe_res.EvaluateInitialAmount(true);
+			const double var_amount = probe_res.EvaluateInitialAmount(DiscountDistribution::eiafVariableItemsOnly);
 			if(var_amount <= 0.0) 
 				continue;
 
@@ -1883,6 +1883,7 @@ SLTEST_R(DiscountDistribution)
 					SLCHECK_NZ(dd.AddItem(ref_id, price, qtty, flags));
 				}
 				// 2. Генерируем цепочку каскадных правил (от 1 до 6 правил)
+				constexpr bool do_test_final_rounding = true;
 				const uint rule_count = static_cast<uint>(RandRange(1, 6));
 				TSCollection <DiscountDistribution::Rule> rules;
 				for(uint r = 0; r < rule_count; r++) {
@@ -1919,7 +1920,7 @@ SLTEST_R(DiscountDistribution)
 					const double disc_val  = static_cast<double>(RandRange(50, 50000));
 					p_rule->DiscountSum    = disc_sign * disc_val;
 				}
-				/*{ // @v12.8.7
+				if(do_test_final_rounding) { // @v12.8.7
 					// В цикле стресс-теста при генерации правил (после генерации обычных правил):
 					if((RandU() % 3) == 0) { // В 33% чеков добавляем финальное округление
 						DiscountDistribution::Rule * p_round_rule = rules.CreateNewItem();
@@ -1929,7 +1930,7 @@ SLTEST_R(DiscountDistribution)
 						const int r_dir = static_cast<int>(RandRange(0, 2)) - 1;     // -1, 0, +1
 						p_round_rule->RoundDir = r_dir;
 					}
-				}*/
+				}
 				//
 				// 3. Запуск каскада (чередуем передачу pResultListByRule: nullptr vs валидный указатель)
 				//
@@ -1938,9 +1939,9 @@ SLTEST_R(DiscountDistribution)
 				DiscountDistribution::Result final_res;
 				const  int run_res = dd.Run(rules, p_steps_arg, final_res);
 				SLCHECK_NZ(run_res > 0);
-				/*{ // @v12.8.7
+				if(do_test_final_rounding) { // @v12.8.7
 					// ... после dd.Run(rules, ...) проверяем:
-					if(rules.getCount() && (rules.at(rules.getCount() - 1)->RuleFlags & DiscountDistribution::rfRounding)) {
+					if(rules.getCount() && (rules.at(rules.getCount()-1)->RuleFlags & DiscountDistribution::rfRounding)) {
 						const DiscountDistribution::Rule * p_last_r = rules.at(rules.getCount() - 1);
 						const double prec = fpow10i(static_cast<int>(p_last_r->RoundPrec));
 						const double final_payable_amount = final_res.EvaluateAmount();
@@ -1949,7 +1950,7 @@ SLTEST_R(DiscountDistribution)
 						const bool is_divisible = (rem < 1e-5) || (fabs(rem - prec) < 1e-5);
 						SLCHECK_NZ(is_divisible);
 					}
-				}*/
+				}
 				//
 				// 4. Валидация структуры и инвариантов финального результата
 				//
@@ -1957,7 +1958,7 @@ SLTEST_R(DiscountDistribution)
 				//
 				// Проверка базового арифметического тождества корзины: InitialAmount - Discount == Amount
 				//
-				const  double init_amt = final_res.EvaluateInitialAmount(false);
+				const  double init_amt = final_res.EvaluateInitialAmount(0);
 				const  double fin_disc = final_res.EvaluateDiscount();
 				const  double fin_amt  = final_res.EvaluateAmount();
 				SLCHECK_NZ(feqeps(init_amt - fin_disc, fin_amt, 1E-5 * (fabs(init_amt) + 1.0)));

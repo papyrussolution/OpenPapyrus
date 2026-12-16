@@ -353,7 +353,7 @@ int PPListDialogBaseInterface::getCurString(SString & rBuf) const
 		return 0;
 }
 
-int PPListDialogBaseInterface::getText(long itemN /* 0.. */, SString & rBuf)
+int PPListDialogBaseInterface::getText(long itemN/*0..*/, SString & rBuf)
 {
 	SmartListBox * p_box = GetListBoxCtl();
 	return SmartListBox::IsValidS(p_box) ? p_box->getText(itemN, rBuf) : 0;

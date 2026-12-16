@@ -1592,9 +1592,9 @@ int LocationExtFieldsDialog::Edit(SStringTag * pData)
 	prev_txt = data;
 	field_names = FieldNames;
 	for(uint i = 0; i < Fields.getCount(); i++) {
-		uint pos = 0;
-		long id = Fields.Get(i).Id;
-		if(id != data.Id && field_names.Search(id, &pos) > 0)
+		const  long id = Fields.Get(i).Id;
+		uint   pos = 0;
+		if(id != data.Id && field_names.Search(id, &pos))
 			field_names.AtFree(pos);
 	}
 	if(CheckDialogPtrErr(&(p_dlg = new AddExtFldDialog(&field_names))) > 0) {

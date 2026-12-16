@@ -3293,16 +3293,18 @@ int PrcssrUniFindObj::Run()
 			GtinStruc gts;
 			const int ichzncr = PPChZnPrcssr::InterpretChZnCodeResult(PPChZnPrcssr::ParseChZnCode(P.MainPattern, gts, 0));
 			if(ichzncr != PPChZnPrcssr::chznciNone) {
-				is_chzn_mark = true;
-				result_id_list.Z();
-				TSVector<LotExtCodeTbl::Rec> lxc_rec_list;
-				P_BObj->P_LotXcT->GetRecListByMark(P.MainPattern, lxc_rec_list);
-				for(uint i = 0; i < lxc_rec_list.getCount(); i++) {
-					result_id_list.add(lxc_rec_list.at(i).BillID);
-				}
-				{
-					result_id_list.sortAndUndup();
-					AddResult(PPOBJ_BILL, result_id_list, PPOBJATTR_CHZNMARK);
+				if(P_BObj->P_LotXcT) { // @v12.8.8 @fix 
+					is_chzn_mark = true;
+					result_id_list.Z();
+					TSVector <LotExtCodeTbl::Rec> lxc_rec_list;
+					P_BObj->P_LotXcT->GetRecListByMark(P.MainPattern, lxc_rec_list);
+					for(uint i = 0; i < lxc_rec_list.getCount(); i++) {
+						result_id_list.add(lxc_rec_list.at(i).BillID);
+					}
+					{
+						result_id_list.sortAndUndup();
+						AddResult(PPOBJ_BILL, result_id_list, PPOBJATTR_CHZNMARK);
+					}
 				}
 			}
 		}

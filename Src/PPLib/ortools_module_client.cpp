@@ -575,6 +575,8 @@ int PrcssrOrtCuttingStock2D::Run()
 	{
 		opti_cfg.TimeLimitMSec = 300000;
 		opti_cfg.ThreadCount   = 8;
+		PPGetFilePath(PPPATH_LOG, "ortools_solver.log", opti_cfg.SolverLogFilePath);
+		PPGetFilePath(PPPATH_LOG, "ortools_ifc.log", opti_cfg.IfcLogFilePath);
 		eblk.SetModuleConfig(opti_cfg);
 	}
 	{
@@ -643,10 +645,10 @@ int PrcssrOrtCuttingStock2D::Run()
 		GoodsStockExt gse;
 		if(GObj.GetStockExt(P.RawI.GoodsID, &gse, 0) > 0 && gse.CS2DP.ItemKind == GoodsStockExt::CuttingStock2DParam::kSheet) {
 			if(gse.CS2DP.Kerf > 0) {
-				base_kerf = R0i(gse.CS2DP.Kerf * 10.0);
+				base_kerf = R0i(gse.CS2DP.Kerf / 10.0);
 			}
 			if(gse.CS2DP.Padding > 0) {
-				base_padding = R0i(gse.CS2DP.Padding * 10.0);
+				base_padding = R0i(gse.CS2DP.Padding / 10.0);
 			}
 		}
 		for(uint rli = 0; rli < raw_id_list.getCount(); rli++) {
@@ -658,10 +660,10 @@ int PrcssrOrtCuttingStock2D::Run()
 				{
 					if(GObj.GetStockExt(raw_id, &gse, 0) > 0 && gse.CS2DP.ItemKind == GoodsStockExt::CuttingStock2DParam::kSheet) {
 						if(gse.CS2DP.Kerf > 0) {
-							local_kerf = R0i(gse.CS2DP.Kerf * 10.0);
+							local_kerf = R0i(gse.CS2DP.Kerf / 10.0);
 						}
 						if(gse.CS2DP.Padding > 0) {
-							local_padding = R0i(gse.CS2DP.Padding * 10.0);
+							local_padding = R0i(gse.CS2DP.Padding / 10.0);
 						}
 					}
 					SETIFZQ(local_kerf, base_kerf);

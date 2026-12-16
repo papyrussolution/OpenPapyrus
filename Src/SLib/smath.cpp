@@ -1829,13 +1829,19 @@ const DiscountDistribution::Item * DiscountDistribution::Result::GetItemByRefC(i
 	return p_result;
 }
 
-double DiscountDistribution::Result::EvaluateInitialAmount(bool variableItemsOnly/*=false*/) const
+double DiscountDistribution::Result::EvaluateInitialAmount(uint flags) const
 {
 	double result = 0.0;
 	for(uint i = 0; i < getCount(); i++) {
 		const Item & r_item = at(i);
-		if(!variableItemsOnly || r_item.IsVariable()) {
-			result += (r_item.Price * r_item.Qtty);
+		if(!(flags & eiafVariableItemsOnly) || r_item.IsVariable()) {
+			if(flags & eiafRoundEachItem) {
+				int64 add_ = R0i64(r_item.Price * r_item.Qtty);
+				result += add_;
+			}
+			else {
+				result += (r_item.Price * r_item.Qtty);
+			}
 		}
 	}
 	return result;
@@ -1910,8 +1916,8 @@ int DiscountDistribution::Run_ReferenceMethod01(double totalDiscount, Result & r
 	rResult = WorkingList;
 	rResult.TotalDiscount = 0.0;
 
-	const double init_amount_all = WorkingList.EvaluateInitialAmount(false);
-	const double init_amount_var = WorkingList.EvaluateInitialAmount(true);
+	const double init_amount_all = WorkingList.EvaluateInitialAmount(0);
+	const double init_amount_var = WorkingList.EvaluateInitialAmount(eiafVariableItemsOnly);
 	const double unvar_amount    = init_amount_all - init_amount_var;
 	if(init_amount_var <= 0.0) { // Если нет изменяемых позиций
 		ok = -1;
@@ -2090,11 +2096,18 @@ int DiscountDistribution::Run_ReferenceMethod01(double totalDiscount, Result & r
 	return ok;
 }
 
+/*static*/int DiscountDistribution::RunFinalRounding(const Result & rWorkingList, double totalDiscount, Result & rResult) // @v12.8.8 @construction
+{
+	int    ok = 1;
+	// @todo
+	return ok;
+}
+
 /*static*/int DiscountDistribution::Run(const Result & rWorkingList, double totalDiscount, Result & rResult)
 {
 	int    ok = 1;
 	const  uint   src_count = rWorkingList.getCount();
-	const  double init_amount = rWorkingList.EvaluateInitialAmount(true); // база: только IsVariable()-строки
+	const  double init_amount = rWorkingList.EvaluateInitialAmount(eiafVariableItemsOnly); // база: только IsVariable()-строки
 	//
 	// 1. Переносим все строки в результат (исходный порядок сохраняется), обнуляя Discount 
 	//   Даже если функция вернет -1 rResult должен будет содержать исходных набор данных!
@@ -2260,7 +2273,7 @@ bool DiscountDistribution::Result::CheckInvariants(double reqDiscount) const
 		}
 		else {
 			// 5. Тождество (b): InitialAmount - Discount == Amount (в пределах ошибок суммирования)
-			const double ia = EvaluateInitialAmount(false);
+			const double ia = EvaluateInitialAmount(0);
 			const double am = EvaluateAmount();
 			if(!feqeps(ia - eval_disc, am, 1E-6 * (fabs(ia) + 1.0))) { // @? (* (fabs(ia) + 1.0))
 				ok = false;
@@ -2390,14 +2403,14 @@ int DiscountDistribution::Run(const TSCollection <Rule> & rRuleList, TSCollectio
 					if(r > 0) {
 						double local_discount = 0.0;
 						Result local_result; 
+						const  double prec_ = is_rounding ? fpow10i(static_cast<int>(p_rule->RoundPrec)) : 0.0;
+						const  double init_amt_to_round = is_rounding ? local_wl.EvaluateInitialAmount(eiafRoundEachItem) : 0.0;
+						const  double rounded_amt_ = is_rounding ? round(init_amt_to_round, prec_, p_rule->RoundDir) : 0.0;
 						if(is_rounding) {
 							assert(ri == rRuleList.getCount()-1); // Выше мы проверили этот инвариант
 							assert(checkirange(p_rule->RoundPrec, 1U, 5U));
 							assert(local_wl.getCount() == current_set.getCount()); // Выше мы гарантировали то, что правило может применяться только к полному множеству строк
-							double prec_ = fpow10i(static_cast<int>(p_rule->RoundPrec));
-							double init_amt = local_wl.EvaluateInitialAmount(false);
-							double rounded_amt = round(init_amt, prec_, p_rule->RoundDir);
-							local_discount = (init_amt - rounded_amt);
+							local_discount = (init_amt_to_round - rounded_amt_);
 						}
 						else {
 							local_discount = p_rule->DiscountSum;
@@ -2410,10 +2423,9 @@ int DiscountDistribution::Run(const TSCollection <Rule> & rRuleList, TSCollectio
 							THROW(DiscountDistribution::Run(local_wl, local_discount, local_result));
 							THROW(DiscountDistribution::MergeResultWithWorkingListByRule(current_set, *p_rule, local_result));
 							if(is_rounding) {
-								double prec_ = fpow10i(static_cast<int>(p_rule->RoundPrec));
 								double init_amt = current_set.EvaluateAmount();
-								double rounded_amt = round(init_amt, prec_, p_rule->RoundDir);
-								if(!feqeps(init_amt, rounded_amt, 1E-5)) {
+								//double rounded_amt = round(init_amt, prec_, p_rule->RoundDir);
+								if(!feqeps(init_amt, rounded_amt_, 1E-5)) {
 									// Финальное округление не удалось - откатываемся к сохраненному варианту preserve_set
 									current_set = preserve_set;
 								}

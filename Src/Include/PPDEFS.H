@@ -1976,6 +1976,7 @@
 #define STDCTL_GOODSSTRUC         181 // @v12.7.1 Кнопка просмотра товарной структуры
 #define STDCTL_PERSONLISTBUTTON   182 // @v12.8.2 Кнопка выбора списка персоналий
 #define STDCTL_SWAPBUTTON         183 // @v12.8.2 cmSwap 
+#define STDCTL_PSNOPLISTBUTTON    184 // @v12.8.8 Кнопка выбора списка видов персональных операций
 
 #define cmPPAccSelected          1101 // Сообщение, посылаемое группой
 	// AcctCtrlGroup диалогу-владельцу когда пользователь выбрал новый счет. (AcctCtrlGroup*)InfoPtr

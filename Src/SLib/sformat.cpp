@@ -1194,11 +1194,6 @@ int FASTCALL strtouint64(const char * pBuf, uint64 * pVal) // @v12.5.7
 //
 // @construction fast int format
 //
-char * format_decimal64(uint64 value, char * pBuf, size_t bufSize);
-char * format_decimal32(uint32 value, char * pBuf, size_t bufSize);
-char * format_signed64(int64 value, char * pBuf, size_t bufSize);
-char * format_signed32(int32 value, char * pBuf, size_t bufSize);
-
 #ifndef NDEBUG
 	//#define FORMATINT_DO_TEST_SENTINEL
 #endif

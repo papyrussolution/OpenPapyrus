@@ -5480,8 +5480,8 @@
 			~XLMergeCells();
 			XLMergeCells(const XLMergeCells& other);
 			XLMergeCells(XLMergeCells&& other);
-			XLMergeCells& operator=(const XLMergeCells& other);
-			XLMergeCells& operator=(XLMergeCells&& other);
+			XLMergeCells & operator=(const XLMergeCells& other);
+			XLMergeCells & operator=(XLMergeCells&& other);
 			/**
 			 * @brief test if XLMergeCells has been initialized with a valid XMLNode
 			 * @return true if m_rootNode is neither nullptr nor an empty XMLNode

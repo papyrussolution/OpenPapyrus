@@ -1706,8 +1706,7 @@ int PPViewGoodsRest::ProcessGoods(PPID goodsID, BExtInsert * pBei, const PPIDArr
 					if(each_loc && (order != 0.0 || draft_rcpt)) {
 						for(i = 0; DraftRcptList.lsearch(&goodsID, &i, CMPF_LONG); i++) {
 							const  PPID loc_id = DraftRcptList.at(i).LocID;
-							if(loc_id)
-								ord_loc_list.add(loc_id);
+							ord_loc_list.addnz(loc_id);
 						}
 						for(i = 0; i < ord_p.getCount(); i++)
 							ord_loc_list.add(ord_p.at(i).LocID);
@@ -1719,7 +1718,7 @@ int PPViewGoodsRest::ProcessGoods(PPID goodsID, BExtInsert * pBei, const PPIDArr
 						if(each_loc) {
 							loc_id = p_val->LocID;
 							temp_order = ord_p.GetRestByLoc(loc_id);
-							ord_loc_list.freeByKey(loc_id, 1 /* binary */);
+							ord_loc_list.freeByKey(loc_id, 1/*binary*/);
 						}
 						else
 							loc_id = LocList.GetSingle();

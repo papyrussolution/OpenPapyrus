@@ -505,9 +505,9 @@ int PsnOpKindView::CopyList(PPID parentID, StrAssocArray * pSrc, StrAssocArray *
 		LongArray list;
 		pSrc->GetListByParent(parentID, false, list);
 		for(uint i = 0; i < list.getCount(); i++) {
+			const  PPID id = list.at(i);
 			uint pos = 0;
-			PPID id = list.at(i);
-			if(pSrc->Search(id, &pos) > 0) {
+			if(pSrc->Search(id, &pos)) {
 				StrAssocArray::Item item = pSrc->Get(pos);
 				if(pSrc->HasChildren(id)) {
 					pDest->Add(item.Id, item.ParentId, item.Txt);

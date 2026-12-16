@@ -31,6 +31,8 @@ bool PPOptiModule::BaseExecutionBlock::SetModuleConfig(const PPOptiModule::Confi
 	bool   ok = true;
 	ModuleCfg.TimeLimitMSec = inirangeor(rCfg.TimeLimitMSec, 100U, 3600000U, 30000U);
 	ModuleCfg.ThreadCount = inirangeor(rCfg.ThreadCount, 1U, 16U, 1U);
+	ModuleCfg.IfcLogFilePath = rCfg.IfcLogFilePath;
+	ModuleCfg.SolverLogFilePath = rCfg.SolverLogFilePath;
 	return ok;
 }
 		
@@ -118,6 +120,30 @@ bool PPOptiModule::CuttingStock2D::ExecutionBlock::AddBomItem(const BomItem & rI
 	return ok;
 }
 
+SString & PPOptiModule::CuttingStock2D::ExecutionBlock::ToStr(SString & rBuf) const
+{
+	rBuf.Z();
+	rBuf.Cat("PPOptiModule.CuttingStock2D.ExecutionBlock").CR();
+	rBuf.CatCharN('-', 12).CR();
+	{
+		SString temp_buf;
+		rBuf.Cat(TaskCfg.ToStr(temp_buf));
+		{
+			for(uint i = 0; i < SheetList.getCount(); i++) {
+				const  RawSheet & r_item = SheetList.at(i);
+				rBuf.Cat(r_item.ToStr(temp_buf));
+			}
+		}
+		{
+			for(uint i = 0; i < BomList.getCount(); i++) {
+				const  BomItem & r_item = BomList.at(i);
+				rBuf.Cat(r_item.ToStr(temp_buf));
+			}
+		}
+	}
+	return rBuf;
+}
+
 PPOptiModule::BaseExecutionResult::BaseExecutionResult() : Signature(0), Task(0), Status(0), SolveTimeMSec(0)
 {
 }
@@ -142,11 +168,13 @@ int PPOptiModule::Config::Serialize(int dir, SBuffer & rBuf, SSerializeContext *
 	int    ok = 1;
 	THROW(pSCtx->Serialize(dir, TimeLimitMSec, rBuf));
 	THROW(pSCtx->Serialize(dir, ThreadCount, rBuf));
+	THROW(pSCtx->Serialize(dir, IfcLogFilePath, rBuf)); // @v12.8.8
+	THROW(pSCtx->Serialize(dir, SolverLogFilePath, rBuf)); // @v12.8.8
 	CATCHZOK
 	return ok;
 }
 
-PPOptiModule::CuttingStock2D::Config::Config() : Flags(0), GuillotineLevels(0), KerfWidth(0), /*Spacing(0),*/MinUsefulWaste(0), Objv(objvUndef)
+PPOptiModule::CuttingStock2D::Config::Config() : Flags(0), GuillotineLevels(0), KerfWidth(0), MinUsefulWaste(0), Objv(objvUndef)
 {
 }
 
@@ -161,6 +189,28 @@ int PPOptiModule::CuttingStock2D::Config::Serialize(int dir, SBuffer & rBuf, SSe
 	THROW(pSCtx->Serialize(dir, Objv, rBuf));
 	CATCHZOK
 	return ok;
+}
+
+SString & PPOptiModule::CuttingStock2D::Config::ToStr(SString & rBuf) const
+{
+	rBuf.Z();
+	rBuf.Cat("PPOptiModule.CuttingStock2D.Config").CR();
+	rBuf.Tab().Cat("GuillotineCut").CatDiv(':', 2).Cat(LOGIC(Flags & fGuillotineCut) ? "true" : "false").CR();
+	rBuf.Tab().Cat("AllowPartial").CatDiv(':', 2).Cat(LOGIC(Flags & fAllowPartial) ? "true" : "false").CR();
+	rBuf.Tab().Cat("Kerf").CatDiv(':', 2).Cat(KerfWidth).CR();
+	{
+		const  char * p_objv = 0;
+		switch(Objv) {
+			case objvMinSheets: p_objv = "MinSheets"; break;
+			case objvMinWaste: p_objv = "MinWaste"; break;
+			case objvMinCost: p_objv = "MinCost"; break;
+			case objvUndef: p_objv = "Undef"; break;
+		}
+		if(p_objv) {
+			rBuf.Tab().Cat("Objv").CatDiv(':', 2).Cat(p_objv).CR();
+		}
+	}
+	return rBuf;
 }
 
 PPOptiModule::CuttingStock2D::RawSheet::RawSheet() : Qtty(0), Cost(0.0), KerfWidth(0), Padding(0)
@@ -180,8 +230,43 @@ int PPOptiModule::CuttingStock2D::RawSheet::Serialize(int dir, SBuffer & rBuf, S
 	return ok;
 }
 
+SString & PPOptiModule::CuttingStock2D::RawSheet::ToStr(SString & rBuf) const
+{
+	rBuf.Z();
+	rBuf.Cat("PPOptiModule.CuttingStock2D.RawSheet").CR();
+	rBuf.Tab().Cat("UedID").CatDiv(':', 2).CatHex(UedID).CR();
+	rBuf.Tab().Cat("Size").CatDiv(':', 2).CatChar('(').Cat(Size.x).CatDiv(';', 2).Cat(Size.y).CatChar(')').CR();
+	rBuf.Tab().Cat("Kerf").CatDiv(':', 2).Cat(KerfWidth).CR();
+	rBuf.Tab().Cat("Padding").CatDiv(':', 2).Cat(Padding).CR();
+	rBuf.Tab().Cat("Qtty").CatDiv(':', 2).Cat(Qtty).CR();
+	rBuf.Tab().Cat("Cost").CatDiv(':', 2).Cat(Cost, MKSFMTD_020).CR();
+	return rBuf;
+}
+
 PPOptiModule::CuttingStock2D::BomItem::BomItem() : Flags(0), Qtty(0), Cost(0.0)
 {
+}
+
+SString & PPOptiModule::CuttingStock2D::BomItem::ToStr(SString & rBuf) const
+{
+	rBuf.Z();
+	rBuf.Cat("PPOptiModule.CuttingStock2D.BomItem").CR();
+	rBuf.Tab().Cat("UedID").CatDiv(':', 2).CatHex(UedID).CR();
+	rBuf.Tab().Cat("Size").CatDiv(':', 2).CatChar('(').Cat(Size.x).CatDiv(';', 2).Cat(Size.y).CatChar(')').CR();
+	rBuf.Tab().Cat("CanRotate90").CatDiv(':', 2).Cat(LOGIC(Flags & fCanRotate90) ? "true" : "false").CR();
+	rBuf.Tab().Cat("Qtty").CatDiv(':', 2).Cat(Qtty).CR();
+	rBuf.Tab().Cat("Cost").CatDiv(':', 2).Cat(Cost, MKSFMTD_020).CR();
+	return rBuf;
+}
+
+double PPOptiModule::CuttingStock2D::ExecutionBlock::GetMaxSheetCost() const
+{
+	double result = 0.0;
+	for(uint i = 0; i < SheetList.getCount(); i++) {
+		const  RawSheet & r_item = SheetList.at(i);
+		SETMAX(result, r_item.Cost);
+	}
+	return result;
 }
 
 bool PPOptiModule::CuttingStock2D::ExecutionBlock::GetSheetSizeListInDirection(int dir/*cuttingdirX||cuttingdirY*/, LongArray & rList) const
@@ -249,13 +334,12 @@ IMPL_CMPFUNC(SPoint2I_yx_desc, i1, i2)
 	RET_CMPCASCADE2(static_cast<const SPoint2I *>(i2), static_cast<const SPoint2I *>(i1), y, x);
 }
 
-uint PPOptiModule::CuttingStock2D::ExecutionBlock::EstimateUpperBoundStripOnSheetCount(const SPoint2I & rSheetSize, int cuttingdir /*cuttingdirX || cuttingdirY*/) const // @v12.8.7
+uint PPOptiModule::CuttingStock2D::ExecutionBlock::EstimateUpperBoundStripOnSheetCount(const SPoint2I & rSheetSize, int _kerf, int _padding, int cuttingdir/*cuttingdirX || cuttingdirY*/) const // @v12.8.7
 {
 	uint   result = 0;
-	const  int sheet_len = (cuttingdir == cuttingdirX) ? rSheetSize.x : ((cuttingdir == cuttingdirY) ? rSheetSize.y : 0);
-	const  int sheet_cross_len = (cuttingdir == cuttingdirX) ? rSheetSize.y : ((cuttingdir == cuttingdirY) ? rSheetSize.x : 0);
-	const  int _kerf = static_cast<int>(TaskCfg.KerfWidth);
-	if(sheet_len && sheet_cross_len) {
+	const  int sheet_len = ((cuttingdir == cuttingdirX) ? rSheetSize.x : ((cuttingdir == cuttingdirY) ? rSheetSize.y : 0)) - (2 * _padding);
+	const  int sheet_cross_len = ((cuttingdir == cuttingdirX) ? rSheetSize.y : ((cuttingdir == cuttingdirY) ? rSheetSize.x : 0)) - (2 * _padding);
+	if(sheet_len > 0 && sheet_cross_len > 0) {
 		LongArray item_len_list;
 		for(uint i = 0; i < BomList.getCount(); i++) {
 			const  BomItem & r_item = BomList.at(i);

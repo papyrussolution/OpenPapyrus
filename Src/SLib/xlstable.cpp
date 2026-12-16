@@ -74,11 +74,9 @@ int ExcelDbFile::Open(const char * pFileName, const ExcelIoParam * pParam, int r
 	int    ok = 1;
 	Close();
 	FileName = pFileName;
-	// @v11.6.5 {
 	if(FileName.IsLegalUtf8()) {
 		FileName.Transf(CTRANSF_UTF8_TO_OUTER);
 	}
-	// } @v11.6.5 
 	RVALUEPTR(P, pParam);
 	P.SheetNum = smax(P.SheetNum, 1L);
 	THROW(P_App = new ComExcelApp);

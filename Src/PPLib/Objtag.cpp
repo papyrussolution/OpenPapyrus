@@ -1122,7 +1122,6 @@ int PPObjTag::Edit(PPID * pID, void * extraPtr)
 				disableCtrl(CTLSEL_OBJTAG_OBJGRP, dsbl);
 			}
 			setCtrlString(CTL_OBJTAG_TYPE, typ_name_buf);
-			// @v11.2.8 {
 			if(Data.Rec.HotKey) {
 				SString buf;
 				uint32 hk = 0;
@@ -1134,7 +1133,6 @@ int PPObjTag::Edit(PPID * pID, void * extraPtr)
 				}
 				setCtrlString(CTL_OBJTAG_HOTKEY, buf);
 			}
-			// } @v11.2.8 
 			disableCtrl(CTL_OBJTAG_TYPE, true);
 			enableCommand(cmaMore, Data.Rec.TagDataType == OTTYP_ENUM);
 			return 1;
@@ -1231,7 +1229,8 @@ int PPObjTag::Edit(PPID * pID, void * extraPtr)
 			r = (SelectObjTagType(&pack.Rec, &ot_filt) > 0) ? 1 : -1;
 		}
 		if(r > 0) {
-			THROW(CheckDialogPtr(&(dlg = new ObjTagDialog(pack.Rec.TagDataType ? DLG_OBJTAG : DLG_OBJTAGGRP))));
+			dlg = new ObjTagDialog(pack.Rec.TagDataType ? DLG_OBJTAG : DLG_OBJTAGGRP);
+			THROW(CheckDialogPtr(&dlg));
 			THROW(EditPrereq(pID, dlg, 0));
 			dlg->setDTS(&pack);
 			while(!valid_data && (r = ExecView(dlg)) == cmOK) {
@@ -2195,7 +2194,7 @@ int TagFiltDialog::EditItem(long * pPos)
 			}
 			else {
 				uint   fp = 0;
-				if(!is_new || Data.TagsRestrict.Search(item.Id, &fp) > 0)
+				if(!is_new || Data.TagsRestrict.Search(item.Id, &fp))
 					THROW_SL(Data.TagsRestrict.AtFree(fp));
 			}
 			THROW_SL(Data.TagsRestrict.Add(item.Id, item.Txt, replace_dup_factor));

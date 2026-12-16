@@ -4671,7 +4671,7 @@ int PPSession::Implement_PPLogin(const PPDbEntrySet2 * pDbes, const char * pDbSy
 								chznpmcritf |= PPChZnPrcssr::chznpmcritSold;
 							}
 							else if(temp_buf.Strip().IsEqiAscii("Expiry")) {
-								chznpmcritf |= PPChZnPrcssr::chznpmcritExpiry;
+								chznpmcritf |= PPChZnPrcssr::chznpmcritExpired;
 							}
 							else {
 								// @todo Тут надо выдать куда-то какое-то сообщение о том, что в списке есть неизвестный символ.

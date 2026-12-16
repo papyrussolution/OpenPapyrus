@@ -140,8 +140,9 @@ PPObjBill::PPObjBill(void * extraPtr) : PPObject(PPOBJ_BILL), CcFlags(CConfig.Fl
 	if(CcFlags & CCFLG_USEHISTBILL) {
 		State2 |= stDoObjVer;
 	}
-	if(CConfig.Flags2__ & CCFLG2_USELOTXCODE)
+	if(CConfig.Flags2__ & CCFLG2_USELOTXCODE) {
 		TLP_OPEN(P_LotXcT);
+	}
 	// @v12.4.1 {
 	{
 		bool is_there_wh_op = false;
@@ -7041,7 +7042,7 @@ int PPObjBill::IsLotInChZnBatchMode(PPID lotID, SString & rMark) // @v12.8.5
 	rMark.Z();
 	int    ok = -1;
 	ReceiptTbl::Rec lot_rec;
-	if(lotID && trfr->Rcpt.Search(lotID, &lot_rec) > 0) {
+	if(lotID && P_LotXcT && trfr->Rcpt.Search(lotID, &lot_rec) > 0) { // @v12.8.8 @fix P_LotXcT
 		PPLotExtCodeContainer org_lot_bill_xcl;
 		P_LotXcT->GetContainer(lot_rec.BillID, org_lot_bill_xcl);
 		if(org_lot_bill_xcl.GetCount()) {

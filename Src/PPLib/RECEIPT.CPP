@@ -1378,6 +1378,84 @@ ExtCodeRefCore::ExtCodeRefCore() : ExtCodeRefTbl()
 {
 }
 
+int ExtCodeRefCore::AnalyzeBillPacket(const PPBillPacket & rBPack, TSCollection <SCompoundError> & rResult) // @v12.8.8 @construction
+{
+	int    ok = -1;
+	if(rBPack.GetTCount()) {
+		const  LDATETIME now_dtm = getcurdatetime_();
+		PPLotExtCodeContainer::MarkSet ms;
+		PPLotExtCodeContainer::MarkSet::Entry me;
+		SString temp_buf;
+		SString main_org_inn;
+		PPOprKind op_rec;
+		PPID   main_org_id = 0;
+		GetOpData(rBPack.Rec.OpID, &op_rec);
+		{
+			PPID   ar2_main_org_id = 0;
+			PPObjAccSheet acs_obj;
+            if(oneof2(rBPack.OpTypeID, PPOPT_GOODSEXPEND, PPOPT_DRAFTEXPEND)) {
+				if(rBPack.Rec.Object2 && acs_obj.IsLinkedToMainOrg(op_rec.AccSheet2ID)) {
+					ar2_main_org_id = ObjectToPerson(rBPack.Rec.Object2, 0);
+				}
+			}
+			main_org_id = NZOR(ar2_main_org_id, GetMainOrgID());
+			if(main_org_id) {
+				PPObjPerson psn_obj;
+				psn_obj.GetRegNumber(main_org_id, PPREGT_TPID, rBPack.Rec.Dt, main_org_inn);
+			}
+		}
+		for(uint tiidx = 0; tiidx < rBPack.GetTCount(); tiidx++) {
+			const  PPTransferItem & r_ti = rBPack.ConstTI(tiidx);
+			rBPack.XcL.Get(tiidx+1, 0, ms);
+			const  uint mark_count = ms.GetCount();
+			if(mark_count) {
+				for(uint mi = 0; mi < mark_count; mi++) {
+					SCompoundError err_entry_base;
+					err_entry_base.LocIdent = tiidx+1;
+					err_entry_base.ItemI = mi+1;
+					err_entry_base.AddedText = me.Code;
+					if(ms.GetByIdx(mi, me)) {
+						SCompoundError * p_err_entry = 0;
+						PPChZnPrcssr::CodeInfoCollection list;
+						const  int gir = GetInfo(me.Code, list);
+						bool   is_there_any_info = false;
+						if(gir > 0) {
+							for(uint ei = 0; ei < list.getCount(); ei++) {
+								const  PPChZnPrcssr::CodeInfo * p_item = list.at(ei);
+								if(p_item) {
+									is_there_any_info = true;
+									SUniTime_Internal ut;
+									LDATE   expiry_dt = ZERODATE;
+									if(UED::GetRaw_Ru_INN(p_item->UedOwnerINN, temp_buf, 0)) {
+										if(temp_buf != main_org_inn) {
+											p_err_entry = new SCompoundError(err_entry_base);
+											p_err_entry->Code = PPERR_CHZNMARKPMFAULT_NOTOWNED;
+											rResult.insert(p_err_entry);
+										}
+									}
+									if(UED::_GetRaw_Time(p_item->UedExpiryTm, ut) && ut.GetDate(&expiry_dt)) {
+										if(checkdate(expiry_dt) && rBPack.Rec.Dt >= expiry_dt) {
+											p_err_entry = new SCompoundError(err_entry_base);
+											p_err_entry->Code = PPERR_CHZNMARKPMFAULT_EXPIRY;
+											rResult.insert(p_err_entry);
+										}
+									}
+								}
+							}
+						}
+						if(!is_there_any_info) {
+							p_err_entry = new SCompoundError(err_entry_base);
+							p_err_entry->Code = PPERR_CHZNMARKPMFAULT_NOTFOUND;
+							rResult.insert(p_err_entry);
+						}
+					}
+				}
+			}
+		}
+	}
+	return ok;
+}
+
 int ExtCodeRefCore::Export(const char * pOutFilePath) // @v12.8.6
 {
 	int    ok = -1;
@@ -1460,6 +1538,7 @@ int ExtCodeRefCore::Export(const char * pOutFilePath) // @v12.8.6
 int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta) // @v12.6.9
 {
 	int    ok = 1;
+	bool   debug_mark = false; // @debug
 	const  bool do_remove = false;
 	if(rSet.getCount() == 0) {
 		ok = -1;
@@ -1486,10 +1565,15 @@ int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta)
 					STRNSCPY(k0.Code, code);
 					k0.Kind = kCodeInfo;
 					if(!do_remove) {
-						SBuffer _sbuf;
-						SSerializeContext sctx;
-						THROW(rSet.Serialize(+1, _sbuf, &sctx));
-						THROW_SL(_sbuf.CompressOptional(256, cbuf));
+						if(p_item->ErrCode == 404) {
+							debug_mark = true;
+						}
+						else {
+							SBuffer _sbuf;
+							SSerializeContext sctx;
+							THROW(rSet.Serialize(+1, _sbuf, &sctx));
+							THROW_SL(_sbuf.CompressOptional(256, cbuf));
+						}
 					}
 					{
 						if(search(0, &k0, spEq)) {
@@ -1501,6 +1585,10 @@ int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta)
 								STRNSCPY(rec.Code, code);
 								rec.Kind = kCodeInfo;
 								rec.UedModTm = ued_now_dtm;
+								if(p_item->ErrCode == 404) {
+									rec.Flags |= fMarkNotFound;
+									cbuf.Z(); // При такой ошибке не надо сохранять информацию
+								}
 								CopyBufFrom(&rec, sizeof(rec));
 								const  size_t cbuf_len = cbuf.GetAvailableSize(); 
 								if(cbuf_len) {
@@ -1517,6 +1605,10 @@ int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta)
 								STRNSCPY(rec.Code, code);
 								rec.Kind = kCodeInfo;
 								rec.UedModTm = ued_now_dtm;
+								if(p_item->ErrCode == 404) {
+									rec.Flags |= fMarkNotFound;
+									cbuf.Z(); // При такой ошибке не надо сохранять информацию
+								}
 								CopyBufFrom(&rec, sizeof(rec));
 								const  size_t cbuf_len = cbuf.GetAvailableSize(); 
 								if(cbuf_len) {

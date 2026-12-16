@@ -657,7 +657,7 @@ int ExtFieldsDialog::Edit(SStringTag * pItem)
 		}
 	};
 	int    ok = -1;
-	const  bool is_new = (Data.Search(pItem->Id, 0) <= 0);
+	const  bool is_new = !Data.Search(pItem->Id, 0);
 	SString title;
 	ExtFldCfgDialog * p_dlg = new ExtFldCfgDialog(is_new);
 	if(CheckDialogPtrErr(&p_dlg) > 0) {
@@ -666,7 +666,7 @@ int ExtFieldsDialog::Edit(SStringTag * pItem)
 			uint pos = 0;
 			if(p_dlg->getDTS(pItem) <= 0)
 				PPError();
-			else if(is_new && Data.Search(pItem->Id, &pos) > 0)
+			else if(is_new && Data.Search(pItem->Id, &pos))
 				PPError(PPERR_DUPEXTID);
 			else if(Data.SearchByTextNc(*pItem, &(pos = 0)) > 0 && Data.Get(pos).Id != pItem->Id)
 				PPError(PPERR_DUPEXTFLD);

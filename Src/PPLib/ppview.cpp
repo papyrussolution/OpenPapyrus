@@ -2381,7 +2381,8 @@ int PPView::DefaultCmdProcessor(uint ppvCmd, const void * pHdr, PPViewBrowser * 
 		PPID   id = pHdr ? *static_cast<const PPID *>(pHdr) : 0;
 		switch(ppvCmd) {
 			case PPVCMD_ADDITEM:
-				ok = (P_Obj->Edit(&(id = 0), GetEditExtraParam()) == cmOK) ? 1 : -1;
+				id = 0;
+				ok = (P_Obj->Edit(&id, GetEditExtraParam()) == cmOK) ? 1 : -1;
 				if(ok > 0 && id) {
 					{
 						SETIFZ(P_LastUpdatedObjects, new LongArray);

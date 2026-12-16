@@ -3158,3 +3158,188 @@ SLTEST_R(CuttingStock2D_EstimateUpperBound)
 	}
 	return CurrentStatus;
 }
+
+SLTEST_R(PPExtStringStorage) // @v12.8.8
+{
+	PPExtStringStorage storage;
+	SString line_buf;
+	SString val_buf;
+	SString temp_buf;
+	{ // Проверка контракта, кодов возврата и граничных ID
+		line_buf.Z();
+		val_buf = "dirty_data";
+		// Пустая строка должна возвращать -2, а буфер очищаться
+		THROW(SLCHECK_EQ(storage.Get(line_buf, 10, val_buf), -2));
+		THROW(SLCHECK_NZ(val_buf.IsEmpty()));
+
+		// Плоская строка без тегов должна возвращать -2, а буфер очищаться
+		line_buf = "Flat string without any tag formatting at all";
+		val_buf = "dirty_data";
+		THROW(SLCHECK_EQ(storage.Get(line_buf, 10, val_buf), -2));
+		THROW(SLCHECK_NZ(val_buf.IsEmpty()));
+
+		// Валидное хранилище, но несуществующий ключ -> 0
+		THROW(SLCHECK_NZ(storage.Put(line_buf, 1, "FieldVal_1")));
+		val_buf = "dirty_data";
+		THROW(SLCHECK_EQ(storage.Get(line_buf, 999, val_buf), 0));
+		THROW(SLCHECK_NZ(val_buf.IsEmpty()));
+
+		// Граничные значения ID: нулевые, максимальные
+		const int boundary_ids[] = { 0, 1, 99999999, INT_MAX };
+		for(uint i = 0; i < SIZEOFARRAY(boundary_ids); i++) {
+			int fld_id = boundary_ids[i];
+			temp_buf.Z().Cat("ValueFor_").Cat(fld_id);
+			THROW(SLCHECK_NZ(storage.Put(line_buf, fld_id, temp_buf)));
+
+			val_buf.Z();
+			THROW(SLCHECK_GT(storage.Get(line_buf, fld_id, val_buf), 0));
+			THROW(SLCHECK_EQ(val_buf, temp_buf));
+		}
+
+		// Согласно описанию, GetFieldIdList обязан игнорировать нулевой ID
+		LongArray id_list;
+		THROW(SLCHECK_NZ(storage.GetFieldIdList(line_buf, id_list)));
+		for(uint i = 0; i < id_list.getCount(); i++) {
+			THROW(SLCHECK_NZ(id_list.at(i) != 0));
+		}
+	}
+	{ // Тест регулярных выражений на устойчивость к инъекциям (Tag Injection & Regex bombs)
+		line_buf.Z();
+		const char * p_attack_vectors[] = {
+			"<x10>InjectedTag</x10>",
+			"</10><x20>BrokenTail",
+			"#10#Value#",
+			"Regex Bomb: (a+)+$ and [0-9]*.*?^",
+			"Line with \r\n\t and \\0 emulation",
+			"Backslashes \\\\\\\\ and quotes '\"'\"",
+			"===;;;:::&&&",
+			// (пустые строки не сохраняются) "" // Пустая полезная нагрузка
+		};
+
+		for(uint i = 0; i < SIZEOFARRAY(p_attack_vectors); i++) {
+			int fld_id = (int)(100 + i);
+			THROW(SLCHECK_NZ(storage.Put(line_buf, fld_id, p_attack_vectors[i])));
+		}
+		for(uint i = 0; i < SIZEOFARRAY(p_attack_vectors); i++) {
+			int fld_id = (int)(100 + i);
+			THROW(SLCHECK_GT(storage.Get(line_buf, fld_id, val_buf), 0));
+			THROW(SLCHECK_EQ(val_buf, p_attack_vectors[i]));
+		}
+	}
+	{ // Стресс-тест алгоритма Excise (вырезание, перезапись и смещение буфера)
+		line_buf.Z();
+		// Инициализируем 10 полей
+		for(int id = 1; id <= 10; id++) {
+			temp_buf.Z().Cat("InitVal_").Cat(id);
+			THROW(SLCHECK_NZ(storage.Put(line_buf, id, temp_buf)));
+		}
+
+		// Заменяем поле в середине (5) на очень большое (128 Кб), проверяем соседей
+		SString huge_str;
+		for(uint i = 0; i < SKILOBYTE(128) - 1; i++) {
+			huge_str.CatChar((char)('A' + (i % 26)));
+		}
+		THROW(SLCHECK_NZ(storage.Put(line_buf, 5, huge_str)));
+
+		// Проверяем, что соседи 4 и 6 не пострадали
+		THROW(SLCHECK_GT(storage.Get(line_buf, 4, val_buf), 0));
+		THROW(SLCHECK_EQ(val_buf, "InitVal_4"));
+		THROW(SLCHECK_GT(storage.Get(line_buf, 6, val_buf), 0));
+		THROW(SLCHECK_EQ(val_buf, "InitVal_6"));
+
+		// Проверяем само огромное значение
+		THROW(SLCHECK_GT(storage.Get(line_buf, 5, val_buf), 0));
+		THROW(SLCHECK_EQ(val_buf, huge_str));
+
+		// Заменяем огромное значение на короткую строку и снова проверяем соседей
+		THROW(SLCHECK_NZ(storage.Put(line_buf, 5, ">")));
+		THROW(SLCHECK_GT(storage.Get(line_buf, 5, val_buf), 0));
+		THROW(SLCHECK_NZ(val_buf.IsEq(">")));
+		THROW(SLCHECK_GT(storage.Get(line_buf, 4, val_buf), 0));
+		THROW(SLCHECK_EQ(val_buf, "InitVal_4"));
+		THROW(SLCHECK_GT(storage.Get(line_buf, 6, val_buf), 0));
+		THROW(SLCHECK_EQ(val_buf, "InitVal_6"));
+	}
+	{ // Тяжелый рандомизированный тест (Random Operations & Invariant Check)
+		line_buf.Z();
+		const uint num_fields = 1000; //250;
+		const uint iter_count = 100000; //10000;
+		SStrCollection ref_values;
+		// Заполняем эталонный список и само хранилище начальными данными
+		for(uint i = 0; i < num_fields; i++) {
+			temp_buf.Z().Cat("InitialPayload_").Cat(i + 1);
+			THROW(SLCHECK_NZ(ref_values.insert(newStr(temp_buf))));
+			THROW(SLCHECK_NZ(storage.Put(line_buf, (int)(i + 1), temp_buf)));
+		}
+		for(uint iter = 0; iter < iter_count; iter++) {
+			uint action = SLS.GetTLA().Rg.GetUniformInt(100);
+			uint field_idx = SLS.GetTLA().Rg.GetUniformInt(num_fields); // 0 .. num_fields - 1
+			int  fld_id = (int)(field_idx + 1);
+			if(action < 40) {
+				// 40% - Случайная перезапись (Update)
+				temp_buf.Z().Cat("Upd_").Cat(iter).Cat("_Rnd_").Cat(SLS.GetTLA().Rg.GetUniformInt(1000000));
+				ref_values.atPut(field_idx, newStr(temp_buf));
+				THROW(SLCHECK_NZ(storage.Put(line_buf, fld_id, temp_buf)));
+			}
+			else if(action < 85) {
+				// 45% - Проверка существующего значения (Get)
+				THROW(SLCHECK_GT(storage.Get(line_buf, fld_id, val_buf), 0));
+				THROW(SLCHECK_EQ(val_buf, ref_values.at(field_idx)));
+			}
+			else {
+				// 15% - Попытка чтения заведомо отсутствующего ключа
+				int missing_id = (int)(num_fields + 100 + SLS.GetTLA().Rg.GetUniformInt(5000));
+				THROW(SLCHECK_EQ(storage.Get(line_buf, missing_id, val_buf), 0));
+				THROW(SLCHECK_NZ(val_buf.IsEmpty()));
+			}
+		}
+		{ // Валидация синхронности Enum() и GetFieldIdList() после рандомной нагрузки
+			LongArray id_list;
+			THROW(SLCHECK_NZ(storage.GetFieldIdList(line_buf, id_list)));
+			THROW(SLCHECK_EQ(id_list.getCount(), num_fields));
+			uint   enum_pos = 0;
+			int    enum_fld_id = 0;
+			uint   enum_items_count = 0;
+			while(storage.Enum(line_buf, &enum_pos, &enum_fld_id, val_buf) > 0) {
+				THROW(SLCHECK_GT(enum_fld_id, 0));
+				THROW(SLCHECK_LE((uint)enum_fld_id, num_fields));
+				// Сверяем полученное через Enum значение с прямым вызовом Get
+				THROW(SLCHECK_GT(storage.Get(line_buf, enum_fld_id, temp_buf), 0));
+				THROW(SLCHECK_EQ(val_buf, temp_buf));
+				// Сверяем с эталонным массивом
+				THROW(SLCHECK_EQ(val_buf, ref_values.at(enum_fld_id - 1)));
+				enum_items_count++;
+			}
+			THROW(SLCHECK_EQ(enum_items_count, num_fields));
+		}
+	}
+	{ // Устойчивость к поврежденным данным (Fuzzing / Robustness)
+		const char * p_corrupted_samples[] = {
+			"<", ">", "<<<>>>", "</>",
+			"<1>NoCloseTag",
+			"<-999999999999999999999999>",
+			"<0>ZeroTagMustBeSkipped</0>",
+			"BadChars\x01\x02\xFF\xFE<1>Val</1>\xAA\xBB",
+			"<NaN>StringInsteadOfNumber</NaN>",
+			"<2>Val1</2><2>DuplicateID</2>"
+		};
+		LongArray id_list;
+		for(uint i = 0; i < SIZEOFARRAY(p_corrupted_samples); i++) {
+			line_buf = p_corrupted_samples[i];
+			uint enum_pos = 0;
+			int  enum_fld_id = 0;
+			// Проверяем, что методы не крашатся и не зависают на битых данных
+			storage.Get(line_buf, 1, val_buf);
+			storage.GetFieldIdList(line_buf, id_list);
+			uint safe_guard = 0;
+			while(storage.Enum(line_buf, &enum_pos, &enum_fld_id, val_buf) > 0) {
+				// Защита от потенциального бесконечного цикла в регулярке
+				THROW(SLCHECK_LT(safe_guard++, (uint)line_buf.Len() + 10U));
+			}
+		}
+	}
+	CATCH
+		CurrentStatus = 0;
+	ENDCATCH
+	return CurrentStatus;
+}

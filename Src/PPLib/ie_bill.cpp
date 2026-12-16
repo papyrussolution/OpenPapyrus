@@ -538,6 +538,9 @@ int DocNalogRu_Reader::ReadSingleXmlFile(const char * pFileName, FileInfo & rHea
 										p_item->VatRate = temp_buf.ToReal();
 									if(SXml::GetAttrib(p_n3, GetToken_Utf8(PPHSC_RU_WAREAMT), temp_buf))
 										p_item->PriceSum = temp_buf.ToReal();
+									if(SXml::GetAttrib(p_n3, GetToken_Utf8(PPHSC_RU_WAREARTICLE), temp_buf)) { // @v12.8.8
+										// ??? p_item->BuyerCode = temp_buf.Transf(CTRANSF_UTF8_TO_INNER);
+									}
 									for(const xmlNode * p_n4 = p_n3->children; p_n4; p_n4 = p_n4->next) {
 										if(SXml::IsName(p_n4, GetToken_Utf8(PPHSC_RU_GTD))) { // @v12.7.9 Сведения о декларации на товары
 											if(SXml::GetAttrib(p_n4, GetToken_Utf8(PPHSC_RU_GTD_COUNTRYCODE), temp_buf)) { // @v12.7.9 Цифровой код страны происхождения товара (графа 10 счета-фактуры)
@@ -4973,7 +4976,7 @@ public:
 			else if(SXml::GetContentByName(p_c, "INPUT_CHANNEL", temp_buf)) {
 				InputChannel = temp_buf;
 			}
-			else if(SXml::GetContentByName(p_c, "DELIVERY_NOTE_MSG_1", temp_buf)) { // @v11.5.8
+			else if(SXml::GetContentByName(p_c, "DELIVERY_NOTE_MSG_1", temp_buf)) {
 				Memo = temp_buf;
 			}
 		}

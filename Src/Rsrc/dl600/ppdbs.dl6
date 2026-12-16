@@ -141,12 +141,14 @@ table ExtCodeRef {
 	long   Kind;         // 0 - undef, 1 - ops, 2 - aggregation
 	uint64 UedModTm;     // @v12.6.10 Время последней модификации (UED_META_TIME_MSEC)
 	long   GuaID;        // @v12.6.11 ->Ref(PPOBJ_GLOBALUSERACC)
-	raw    Reserve[16];  // @v12.6.10 [28]-->[20] // @v12.6.11 [20]-->[16]
+	raw    Reserve[12];  // @v12.6.10 [28]-->[20] // @v12.6.11 [20]-->[16] // @v12.8.8 [16]-->[12]
+	long   Flags;        // @v12.8.8
 	blob   VT[2048];
 index:
 	Code, Kind (unique mod); // #0
 file:
 	"xcoderef.btr";
+	compress;
 	vlr;
 }
 //
@@ -4163,6 +4165,7 @@ table TempFreight {
 	string Code[48];      // = Bill.ID.Code // @v12.7.11 [24]-->[48]
 	string Shipped[2];    // Признак отгруженного документа ('X' | '\0')
 	int16  ChZnMarkIndicator; // @v12.7.11 Индикатор адекватности числа марок количеству маркированного товара
+	uint   ChZnMarkVStatus;   // @v12.8.8 Статус результатов проверки чзн-марок в документе
 	uint   ShipNameP;     // Ссылка на наименование транспортного средства
 	string PortName[48];  // Наименование порта назначения //
 	string DlvrAddr[64];  // Наименование адреса доставки

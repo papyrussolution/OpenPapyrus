@@ -275,8 +275,7 @@ int STestCase::_check_eq(const SString & rVA, const char * pVB, const char * pA,
 int STestCase::_check_le(int a, int b, const char * pA, const char * pB)
 {
 	if(a > b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">")), 0);
 		return 0;
 	}
 	else
@@ -286,8 +285,7 @@ int STestCase::_check_le(int a, int b, const char * pA, const char * pB)
 int STestCase::_check_le(long a, long b, const char * pA, const char * pB)
 {
 	if(a > b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">")), 0);
 		return 0;
 	}
 	else
@@ -297,8 +295,7 @@ int STestCase::_check_le(long a, long b, const char * pA, const char * pB)
 int STestCase::_check_le(uint a, uint b, const char * pA, const char * pB)
 {
 	if(a > b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">")), 0);
 		return 0;
 	}
 	else
@@ -308,8 +305,7 @@ int STestCase::_check_le(uint a, uint b, const char * pA, const char * pB)
 int STestCase::_check_le(uint64 a, uint64 b, const char * pA, const char * pB)
 {
 	if(a > b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">")), 0);
 		return 0;
 	}
 	else
@@ -319,8 +315,7 @@ int STestCase::_check_le(uint64 a, uint64 b, const char * pA, const char * pB)
 int STestCase::_check_le(int64 a, int64 b, const char * pA, const char * pB)
 {
 	if(a > b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">")), 0);
 		return 0;
 	}
 	else
@@ -330,8 +325,7 @@ int STestCase::_check_le(int64 a, int64 b, const char * pA, const char * pB)
 int STestCase::_check_le(ulong a, ulong b, const char * pA, const char * pB)
 {
 	if(a > b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">")), 0);
 		return 0;
 	}
 	else
@@ -341,8 +335,7 @@ int STestCase::_check_le(ulong a, ulong b, const char * pA, const char * pB)
 int STestCase::_check_le(double a, double b, const char * pA, const char * pB)
 {
 	if(a > b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">")), 0);
 		return 0;
 	}
 	else
@@ -352,8 +345,7 @@ int STestCase::_check_le(double a, double b, const char * pA, const char * pB)
 int STestCase::_check_lt(int a, int b, const char * pA, const char * pB)
 {
 	if(a >= b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">=")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">=")), 0);
 		return 0;
 	}
 	else
@@ -363,8 +355,7 @@ int STestCase::_check_lt(int a, int b, const char * pA, const char * pB)
 int STestCase::_check_lt(long a, long b, const char * pA, const char * pB)
 {
 	if(a >= b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">=")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">=")), 0);
 		return 0;
 	}
 	else
@@ -374,8 +365,7 @@ int STestCase::_check_lt(long a, long b, const char * pA, const char * pB)
 int STestCase::_check_lt(uint a, uint b, const char * pA, const char * pB)
 {
 	if(a >= b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">=")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">=")), 0);
 		return 0;
 	}
 	else
@@ -385,8 +375,7 @@ int STestCase::_check_lt(uint a, uint b, const char * pA, const char * pB)
 int STestCase::_check_lt(uint64 a, uint64 b, const char * pA, const char * pB)
 {
 	if(a >= b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">=")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">=")), 0);
 		return 0;
 	}
 	else
@@ -396,8 +385,7 @@ int STestCase::_check_lt(uint64 a, uint64 b, const char * pA, const char * pB)
 int STestCase::_check_lt(ulong a, ulong b, const char * pA, const char * pB)
 {
 	if(a >= b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">=")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">=")), 0);
 		return 0;
 	}
 	else
@@ -407,8 +395,7 @@ int STestCase::_check_lt(ulong a, ulong b, const char * pA, const char * pB)
 int STestCase::_check_lt(double a, double b, const char * pA, const char * pB)
 {
 	if(a >= b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">=")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">=")), 0);
 		return 0;
 	}
 	else
@@ -418,13 +405,154 @@ int STestCase::_check_lt(double a, double b, const char * pA, const char * pB)
 int STestCase::_check_lt(float a, float b, const char * pA, const char * pB)
 {
 	if(a >= b) {
-		SString buf;
-		SetInfo(catval(b, pB, catval(a, pA, buf).Cat(">=")), 0);
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat(">=")), 0);
 		return 0;
 	}
 	else
 		return 1;
 }
+
+// @v12.8.8 {
+int STestCase::_check_ge(int a, int b, const char * pA, const char * pB)
+{
+	if(a < b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_ge(long a, long b, const char * pA, const char * pB)
+{
+	if(a < b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_ge(uint a, uint b, const char * pA, const char * pB)
+{
+	if(a < b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_ge(uint64 a, uint64 b, const char * pA, const char * pB)
+{
+	if(a < b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_ge(int64 a, int64 b, const char * pA, const char * pB)
+{
+	if(a < b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_ge(ulong a, ulong b, const char * pA, const char * pB)
+{
+	if(a < b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_ge(double a, double b, const char * pA, const char * pB)
+{
+	if(a < b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_gt(int a, int b, const char * pA, const char * pB)
+{
+	if(a <= b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<=")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_gt(long a, long b, const char * pA, const char * pB)
+{
+	if(a <= b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<=")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_gt(uint a, uint b, const char * pA, const char * pB)
+{
+	if(a <= b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<=")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_gt(uint64 a, uint64 b, const char * pA, const char * pB)
+{
+	if(a <= b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<=")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_gt(ulong a, ulong b, const char * pA, const char * pB)
+{
+	if(a <= b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<=")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_gt(double a, double b, const char * pA, const char * pB)
+{
+	if(a <= b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<=")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+
+int STestCase::_check_gt(float a, float b, const char * pA, const char * pB)
+{
+	if(a <= b) {
+		SetInfo(catval(b, pB, catval(a, pA, SLS.AcquireRvlStr()).Cat("<=")), 0);
+		return 0;
+	}
+	else
+		return 1;
+}
+// } @v12.8.8 
 
 int STestCase::_check_range(long a, long low, long upp, const char * pA, const char * pLow, const char * pUpp)
 {

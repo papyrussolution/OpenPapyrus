@@ -1577,6 +1577,7 @@
 #define PPCMD_EXECSESSIONONTECHROUTE                1366
 #define PPCMD_LAUNCHAPP                             1367
 #define PPCMD_OPTIRUNCUTTINGSTOCK2D                 1368
+#define PPCMD_CHZNMARKINFOCOLLECTOR                 1369
 //
 // PPJOB definitions
 //
@@ -2018,6 +2019,7 @@
 #define PPFILT_OUTERPROCESSEXECUTION                 1481
 #define PPFILT_CHZNINTERACTIVEQUERY                  1491
 #define PPFILT_OPTIRUNCUTTINGSTOCK2D                 1501
+#define PPFILT_PRCSSRCHZNMARKINFOCOLLECTOR           1511
 //
 // RECORD definitions
 //

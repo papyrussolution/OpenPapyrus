@@ -2592,9 +2592,17 @@ int PPViewPrjTask::ProcessCommand(uint ppvCmd, const void * pHdr, PPViewBrowser 
 						TodoObj.GetLinkTasks(id, &task_list);
 						if(p_v->Init_(&lt_flt) && p_v->Browse(false)) {
 							TodoObj.GetLinkTasks(id, &id_list);
-							for(int i = (int)task_list.getCount()-1; i >= 0; i--)
+							{ // @v12.8.8
+								uint  i = task_list.getCount();
+								if(i) do {
+									const  PPID iter_id = task_list.get(--i);
+									if(id_list.freeByKey(iter_id, 0) > 0)
+										task_list.atFree(i);
+								} while(i);
+							}
+							/* @v12.8.8 for(int i = (int)task_list.getCount()-1; i >= 0; i--)
 								if(id_list.freeByKey(task_list.at(i), 0) > 0)
-									task_list.atFree(i);
+									task_list.atFree(i);*/
 							id_list.add(&task_list);
 							ok = id_list.getCount() ? 1 : -1;
 						}
@@ -2652,11 +2660,14 @@ int PPViewPrjTask::ProcessCommand(uint ppvCmd, const void * pHdr, PPViewBrowser 
 				if(IsInMemView()) {
 					AryBrowserDef * p_def = pBrw ? static_cast<AryBrowserDef *>(pBrw->getDef()) : 0;
 					if(p_def) {
-						LongArray id_list;
 						PPID   last_id = 0;
-						if(GetLastUpdatedObjects(0, id_list) > 0) {
+						LongArray local_id_list;
+						const  int gluor = GetLastUpdatedObjects(0, local_id_list);
+						id_list.add(&local_id_list);
+						if(id_list.getCount()) {
+							id_list.sortAndUndup();
 							PrjTaskTbl::Rec rec;
-							bool  do_sort = false;
+							bool   do_sort = false;
 							for(uint i = 0; i < id_list.getCount(); i++) {
 								last_id = id_list.get(i);
 								if(TodoObj.Search(last_id, &rec) > 0) {
@@ -2691,8 +2702,19 @@ int PPViewPrjTask::ProcessCommand(uint ppvCmd, const void * pHdr, PPViewBrowser 
 				else {
 					if(!oneof4(ppvCmd, PPVCMD_ADDBYSAMPLE, PPVCMD_ADDITEM, PPVCMD_LINKTASKS, PPVCMD_EDITLINKTASK))
 						id_list.add(id);
-					if(UpdateTempTable(&id_list, 1) > 0)
-						UpdateTimeBrowser(0);
+					LongArray local_id_list;
+					const  int gluor = GetLastUpdatedObjects(0, local_id_list);
+					id_list.add(&local_id_list);
+					if(id_list.getCount()) {
+						id_list.sortAndUndup();
+						if(UpdateTempTable(&id_list, 1) > 0) {
+							UpdateTimeBrowser(0);
+							if(ppvCmd != PPVCMD_DELETEITEM) {
+								const  PPID last_id = id_list.getLast();
+								pBrw->search2(&last_id, CMPF_LONG, srchFirst, 0, nullptr);
+							}
+						}
+					}
 				}
 			}
 		}

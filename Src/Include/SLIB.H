@@ -5810,6 +5810,16 @@ uint64 FASTCALL sxtou64(const char * pT);
 int64  FASTCALL satoi64(const wchar_t * pT);
 int    FASTCALL satof(const char * pBuf, double * pVal);
 double FASTCALL satof(const char * pBuf);
+//
+// Следующие 4 функции быстро форматируют целое значение в десятичную строк начиная с конца буфера pBuf (pBuf+bufSize-1)
+// и возвращают указатель на начало результирующей строки. 
+// @attention результирующая строка не содержит завершающего нуля!
+//
+char * format_decimal64(uint64 value, char * pBuf, size_t bufSize);
+char * format_decimal32(uint32 value, char * pBuf, size_t bufSize);
+char * format_signed64(int64 value, char * pBuf, size_t bufSize);
+char * format_signed32(int32 value, char * pBuf, size_t bufSize);
+//
 SString & FASTCALL FormatInt(int value, SString & rBuf);
 SString & FASTCALL FormatUInt(uint value, SString & rBuf);
 SString & FASTCALL FormatInt64(int64 value, SString & rBuf);
@@ -14910,6 +14920,14 @@ public:
 		uint64  PreservedOrgPrice;
 		int64   PreservedOrgDiscount;
 	};
+	//
+	// Descr: Флаги функции Result::EvaluateInitialAmount
+	//
+	enum {
+		eiafVariableItemsOnly = 0x0001, // Считать только элементы, для которых скидка варьируется Item::IsVariable()
+		eiafRoundEachItem     = 0x0002, // Значение произведения цены на количество каждого элемента округлять до ближайшего целого перед включением в сумму
+	};
+
 	class Result : public TSVector <Item> {
 	public:
 		Result();
@@ -14936,7 +14954,7 @@ public:
 		//
 		// Descr: Вычисляет сумму выражений (Item.Price * Item.Qtty) по всем элементам списка
 		//
-		double EvaluateInitialAmount(bool variableItemsOnly = false) const;
+		double EvaluateInitialAmount(/*bool variableItemsOnly = false*/uint flags) const;
 		//
 		// Descr: Вычисляет сумму выражений (Item.Discount * Item.Qtty) по всем элементам списка
 		//
@@ -14966,7 +14984,7 @@ public:
 	//   близка к пропорциональной величине относительно иных строк. Практика показывает, что люди иногда замечают наличие неравновесной 
 	//   скидки на одной из строк (в случае, если на такую строку сброшен общий дисбаланс по остальным позициям).
 	//   Формулируем этот критерий так (только для строк, на которые распространяется скидка):
-	//   mininum of abs((totalDiscount / rResult.EvaluateInitialAmount(true)) - ((Item.Discount * Item.Qtty) / (Item.Price * Item.Qtty)))
+	//   mininum of abs((totalDiscount / rResult.EvaluateInitialAmount(eiafVariableItemsOnly)) - ((Item.Discount * Item.Qtty) / (Item.Price * Item.Qtty)))
 	//
 	int    Run(double totalDiscount, Result & rResult); // variant #2 (для правильной ориентации в тестах)
 	int    Run_ReferenceMethod01(double totalDiscount, Result & rResult); // variant #1 (для правильной ориентации в тестах)
@@ -14978,6 +14996,7 @@ public:
 	//
 	int    Run(const TSCollection <Rule> & rRuleList, TSCollection <Result> * pResultListByRule, Result & rResult);
 private:
+	static int RunFinalRounding(const Result & rWorkingList, double totalDiscount, Result & rResult);
 	//
 	// Descr: Метрики качества распределения
 	//
@@ -16272,7 +16291,11 @@ public:
 	int    GetMinDim() const { return smin(x, y); }
 	int    GetMaxDim() const { return smax(x, y); }
 	int    GetArea() const { return (x * y); }
-
+	void   Swap()
+	{
+		if(x != y) 
+			SExchange(&x, &y);
+	}
 	int    x;
 	int    y;
 };
@@ -20931,6 +20954,7 @@ public:
 	int    _check_eq(const SString & rVA, const SString & rVB, const char * pA, const char * pB);
 	int    _check_eq(const SString & rVA, const char * pVB, const char * pA, const char * pB);
 	int    _check_eq(const S_GUID_Base & a, const S_GUID_Base & b, const char * pA, const char * pB);
+
 	int    _check_le(int a, int b, const char * pA, const char * pB);
 	int    _check_le(long a, long b, const char * pA, const char * pB);
 	int    _check_le(uint a, uint b, const char * pA, const char * pB);
@@ -20945,6 +20969,22 @@ public:
 	int    _check_lt(ulong a, ulong b, const char * pA, const char * pB);
 	int    _check_lt(double a, double b, const char * pA, const char * pB);
 	int    _check_lt(float a, float b, const char * pA, const char * pB);
+	// @v12.8.8 {
+	int    _check_ge(int a, int b, const char * pA, const char * pB);
+	int    _check_ge(long a, long b, const char * pA, const char * pB);
+	int    _check_ge(uint a, uint b, const char * pA, const char * pB);
+	int    _check_ge(uint64 a, uint64 b, const char * pA, const char * pB);
+	int    _check_ge(int64 a, int64 b, const char * pA, const char * pB);
+	int    _check_ge(ulong a, ulong b, const char * pA, const char * pB);
+	int    _check_ge(double a, double b, const char * pA, const char * pB);
+	int    _check_gt(int a, int b, const char * pA, const char * pB);
+	int    _check_gt(long a, long b, const char * pA, const char * pB);
+	int    _check_gt(uint a, uint b, const char * pA, const char * pB);
+	int    _check_gt(uint64 a, uint64 b, const char * pA, const char * pB);
+	int    _check_gt(ulong a, ulong b, const char * pA, const char * pB);
+	int    _check_gt(double a, double b, const char * pA, const char * pB);
+	int    _check_gt(float a, float b, const char * pA, const char * pB);
+	// } @v12.8.8 
 	int    _check_range(long a, long low, long upp, const char * pA, const char * pLow, const char * pUpp);
 	int    _check_range(ulong a, ulong low, ulong upp, const char * pA, const char * pLow, const char * pUpp);
 	int    _check_range(double a, double low, double upp, const char * pA, const char * pLow, const char * pUpp);
@@ -21201,6 +21241,8 @@ extern "C" typedef int (*FN_SLIA_APPFUNC)(const char * pArg); // @v12.7.6
 #define SLCHECK_EQ_TOL(a, b, tol)    _check_eq_tolerance((a), (b), (tol), #a, #b)
 #define SLCHECK_LT(a, b)             _check_lt((a), (b), #a, #b)
 #define SLCHECK_LE(a, b)             _check_le((a), (b), #a, #b)
+#define SLCHECK_GT(a, b)             _check_gt((a), (b), #a, #b) // @v12.8.8
+#define SLCHECK_GE(a, b)             _check_ge((a), (b), #a, #b) // @v12.8.8
 #define SLCHECK_CRANGE(a, low, upp)  _check_range((a), (low), (upp), #a, #low, #upp)
 #define SLCHECK_MEM(ptr, size, pattern) _check_mem((ptr), (size), (pattern), #ptr)
 

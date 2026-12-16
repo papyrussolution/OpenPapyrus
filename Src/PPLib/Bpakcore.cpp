@@ -5185,10 +5185,10 @@ int PPBillPacket::GetChZnMarksCountIndicator(uint * pMarkCount) const // @v12.7.
 	PPObjGoods * p_goods_obj = 0;
 	if(GetTCount()) {
 		PPLotExtCodeContainer::MarkSet ext_codes_set;
+		Goods2Tbl::Rec goods_rec;
 		for(uint tiidx = 0; tiidx < GetTCount(); tiidx++) {
 			const  PPTransferItem & r_ti = ConstTI(tiidx);
 			const  PPID goods_id = r_ti.GoodsID;
-			Goods2Tbl::Rec goods_rec;
 			PPGoodsType2 gt_rec;
 			XcL.Get(tiidx+1, 0, ext_codes_set);
 			const  uint mark_count = ext_codes_set.GetCount();

@@ -8160,7 +8160,7 @@ dialog DLG_OPRKIND [vertical title: "@oprkind" size: (615, 545) minsize: (615, 5
 	}
 }
 
-dialog DLG_FRGHTFLT [vertical title: "@freightfilt" size: (590, 435) minsize: (590, 435) padding: 4 justifycontent: spacebetween] { // @v12.7.11
+dialog DLG_FRGHTFLT [vertical title: "@freightfilt" size: (600, 460) minsize: (600, 460) padding: 4 justifycontent: spacebetween] { // @v12.7.11
 	view [horizontal width: bycontainer growfactor: 1] {
 		view [vertical growfactor: 1 height: bycontainer margin_right: 8 justifycontent: spacebetween] {
 			input CTL_FRGHTFLT_PERIOD [width: bycontainer height: 21 margin: 4 tabstop label: "@freightfilt_billperiod"] string[30] supplement daterangecalbutton(CTLCAL_FRGHTFLT_PERIOD);
@@ -8186,12 +8186,13 @@ dialog DLG_FRGHTFLT [vertical title: "@freightfilt" size: (590, 435) minsize: (5
 			radiobutton [title: "@freightfilt_ordbyportname"];
 		}
 	}
-	view [horizontal width: bycontainer height: 105] {
+	view [horizontal width: bycontainer height: 130] {
 		checkcluster CTL_FRGHTFLT_FLAGS [growfactor: 1 margin: 4 padding: 4] {
 			checkbox [title: "@freightfilt_funshippedonly"];
 			checkbox [title: "@freightfilt_fshippedonly"];
 			checkbox [title: "@freightfilt_ffilllaggagefields"];
 			checkbox [title: "@freightfilt_fshowchznmarking"];
+			checkbox [title: "@freightfilt_fshowchznextdiag"]; // @v12.8.8
 		}
 		checkbox CTL_FRGHTFLT_CARGOPAR [title: "@freightfilt_fusecargoparam" tabstop growfactor: 1.1 height: 21 margin: (4, 17, 4, 4)];
 	}
@@ -10946,8 +10947,188 @@ dialog DLG_QUOTUPD [vertical title: "@quotupd" size: (760, 550) minsize: (760, 5
 			button CTL_QUOTUPD_CMD_ADVOPTIONS [title: "@but_addendum" tabstop size: (150, 21) margin: 4 command: cmAdvOptions];
 		}
 		view [horizontal growfactor: 2 height: bycontainer margin_right: 8 justifycontent: end] {
-			button STDCTL_OKBUTTON [title: "@but_ok" tabstop size: (75, 21) margin: 4 command: cmOK];
+			button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
 			button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
 		}
+	}
+}
+
+dialog DLG_QUOTUPDA [vertical title: "@quotupdadv" size: (430, 400) minsize: (430, 400) padding: 8 justifycontent: spacebetween] { // @v12.8.8
+	framebox [vertical width: bycontainer growfactor: 1 margin: 4 padding: (4, 12, 4, 4)] {
+		combobox CTLSEL_QUOTUPDA_KIND [width: bycontainer height: 21 margin: 4 tabstop label: "@quotupd_advoptquotkind" cblinesymb: CTL_QUOTUPDA_KIND];
+		combobox CTLSEL_QUOTUPDA_LOC [width: bycontainer height: 21 margin: 4 tabstop label: "@quotupd_advoptloc" cblinesymb: CTL_QUOTUPDA_LOC];
+		view [horizontal width: bycontainer height: 30] {
+			view [horizontal growfactor: 1 height: bycontainer] {
+				input CTL_QUOTUPDA_QUOT [design: B width: 70 height: 21 margin: 4 tabstop fmtf: (nozero) fmtprec: 2 label: "@quotupd_advoptquot"] double;
+			}
+			checkbox CTL_QUOTUPDA_FLAGS [title: "@quotupd_fsetupdatedsamples" tabstop growfactor: 1.2 height: 21 margin: 4];
+		}
+	}
+	framebox [vertical width: bycontainer growfactor: 1 margin: 4 padding: (4, 12, 4, 4)] {
+		combobox CTLSEL_QUOTUPDA_OP [width: bycontainer height: 21 margin: 4 tabstop label: "@quotupd_registerop" cblinesymb: CTL_QUOTUPDA_OP];
+		combobox CTLSEL_QUOTUPDA_ACTION [width: bycontainer height: 21 margin: 4 tabstop label: "@quotupd_eventlist" cblinesymb: CTL_QUOTUPDA_ACTION]
+			supplement listbutton(CTLCMD_SYSJFILT_ACTIONLIST cmSysJActionList);
+		combobox CTLSEL_QUOTUPDA_TOKEN [width: bycontainer height: 21 margin: 4 tabstop label: "@quotupd_evtok" cblinesymb: CTL_QUOTUPDA_TOKEN];
+	}
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	}
+}
+
+dialog DLG_PRJCFG [vertical title: "@cfg_project" size: (620, 520) minsize: (620, 520) padding: 8 justifycontent: spacebetween] { // @v12.8.8
+	view [horizontal width: bycontainer growfactor: 1.2] {
+		view [vertical growfactor: 1 height: bycontainer] {
+			framebox [vertical title: "@cfgproject_prjcntr" width: bycontainer growfactor: 1 margin: 4 padding: (4, 12, 4, 4)] {
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_PRJTEMPL [design: B size: (110, 21) margin: 4 tabstop label: "@codetemplate"] string[18];
+				}
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_PRJCNTR [design: B size: (60, 21) margin: 4 tabstop label: "@counter" ] int32;
+				}
+			}
+			framebox [vertical title: "@cfgproject_phasecntr" width: bycontainer growfactor: 1 margin: 4 padding: (4, 12, 4, 4)] {
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_PHSTEMPL [design: B size: (110, 21) margin: 4 tabstop label: "@codetemplate" ] string[18];
+				}
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_PHSCNTR [design: B size: (60, 21) margin: 4 tabstop label: "@counter" ] int32;
+				}
+			}
+		}
+		view [vertical growfactor: 1 height: bycontainer] {
+			framebox [vertical title: "@cfgproject_taskcntri" width: bycontainer growfactor: 1 margin: 4 padding: (4, 12, 4, 4)] {
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_TODOTEMPL [design: B size: (110, 21) margin: 4 tabstop label: "@codetemplate" ] string[18];
+				}
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_TODOCNTR [design: B size: (60, 21) margin: 4 tabstop label: "@counter" ] int32;
+				}
+			}
+			framebox [vertical title: "@cfgproject_templcntr" width: bycontainer growfactor: 1 margin: 4 padding: (4, 12, 4, 4)] {
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_TODTTEMPL [design: B size: (110, 21) margin: 4 tabstop label: "@codetemplate" ] string[18];
+				}
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_TODTCNTR [design: B size: (60, 21) margin: 4 tabstop label: "@counter" ] int32;
+				}
+			}
+		}
+	}
+	view [horizontal width: bycontainer growfactor: 1.7] {
+		view [vertical growfactor: 1.5 height: bycontainer] {
+			framebox [vertical title: "@cfgproject_maintenanceparams" width: bycontainer growfactor: 1 margin: 4 padding: (4, 12, 4, 4)] {
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_NEWTASKTERM [design: B size: (45, 21) margin: 4 tabstop fmtf: (nozero) label: "@cfgproject_newtaskterm"] int16;
+				}
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_REJTASKTERM [design: B size: (45, 21) margin: 4 tabstop fmtf: (nozero) label: "@cfgproject_rejtaskterm" ] int16;
+				}
+				view [horizontal width: bycontainer height: 30] {
+					input CTL_PRJCFG_TEMPLGENTERM [design: B size: (45, 21) margin: 4 tabstop fmtf: (nozero) label: "@cfgproject_templgenterm" ] int16;
+				}
+			}
+			checkcluster CTL_PRJCFG_FLAGS [tabstop width: bycontainer margin: 4 padding: 4] {
+				checkbox [title: "@cfgproject_prjcfgf_newtasknoticeonlogin"];
+				checkbox [title: "@cfgproject_prjcfgf_newtasknotice"];
+				checkbox [title: "@cfgproject_prjcfgf_incompletetaskremind"];
+			}
+			view [horizontal width: bycontainer(60) height: 30] {
+				input CTL_PRJCFG_REMINDPRD [design: B size: (60, 21) margin: 4 tabstop label: "@cfgproject_remindprd"] string[10];
+			}
+			view [horizontal width: bycontainer height: 30] {
+				input CTL_PRJCFG_REFRESHTIME [design: B size: (45, 21) margin: 4 tabstop fmtf: (nozero) label: "@cfgproject_refreshtime"] int16;				
+			}
+		}
+		view [vertical growfactor: 1 height: bycontainer] {
+			combobox CTLSEL_PRJCFG_BILLOP [width: bycontainer height: 21 margin: 4 tabstop label: "@cfgproject_billop" cblinesymb: CTL_PRJCFG_BILLOP];
+			view [horizontal width: bycontainer height: 30] {
+				input CTL_PRJCFG_WORKHOURS [design: B size: (60, 21) margin: 4 tabstop label: "@cfgproject_workhours" ] string[10];
+			}
+		}
+	}
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	}
+}
+
+dialog DLG_OBJTAGGRP [vertical title: "@tag_taggroup" size: (600, 200) minsize: (600, 200) padding: 8 justifycontent: spacebetween] { // @v12.8.8
+	view [horizontal width: bycontainer height: 45] {
+		input CTL_OBJTAG_NAME [growfactor: 2 height: 21 margin: 4 tabstop label: "@appellation"] string[48];
+		input CTL_OBJTAG_SYMB [growfactor: 1 height: 21 margin: 4 tabstop label: "@symbol"] string[20];
+		input CTL_OBJTAG_ID [size: (60, 21) margin: 4 readonly label: "@id"] int32;
+	}
+	view [horizontal width: bycontainer height: 45] {
+		combobox CTLSEL_OBJTAG_GRP [tabstop growfactor: 2 height: 21 margin: 4 label: "@group" cblinesymb: CTL_OBJTAG_GRP];
+		view [horizontal growfactor: 1 height: 21 margin: 4] {}
+		view [horizontal size: (60, 21) margin: 4] {}
+	}
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	}
+}
+
+dialog DLG_OBJTAG [vertical title: "@objtag" size: (600, 400) minsize: (600, 400) padding: 8 justifycontent: spacebetween] { // @v12.8.8
+	view [horizontal width: bycontainer height: 45] {
+		input CTL_OBJTAG_NAME [growfactor: 2 height: 21 margin: 4 tabstop label: "@appellation"] string[48];
+		input CTL_OBJTAG_SYMB [growfactor: 1 height: 21 margin: 4 tabstop label: "@symbol"] string[20];
+		input CTL_OBJTAG_ID [size: (60, 21) margin: 4 readonly label: "@id"] int32;
+	}
+	view [horizontal width: bycontainer height: 45] {
+		combobox CTLSEL_OBJTAG_GRP [tabstop growfactor: 2 height: 21 margin: 4 label: "@group" cblinesymb: CTL_OBJTAG_GRP];
+		view [horizontal growfactor: 1 height: 21 margin: 4] {}
+		view [horizontal size: (60, 21) margin: 4] {}
+	}
+	view [horizontal width: bycontainer height: 45] {
+		input CTL_OBJTAG_TYPE [growfactor: 1 height: 21 margin: 4 tabstop label: "@type"] string[32];
+		button STDCTL_MORE [title: "@{enumitem_pl}..." tabstop size: (150, 21) margin: (4, 17, 4, 4) command: cmaMore];
+		combobox CTLSEL_OBJTAG_OBJGRP [tabstop growfactor: 1.5 height: 21 margin: 4 label: "@objtag_taggroup" cblinesymb: CTL_OBJTAG_OBJGRP];
+	}
+	view [horizontal width: bycontainer height: 120] {
+		checkcluster CTL_OBJTAG_FLAGS [tabstop growfactor: 1.5 margin: 4 padding: 4] {
+			checkbox [title: "@objtag_otf_warnzero"];
+			checkbox [title: "@objtag_otf_inheritable"];
+			checkbox [title: "@objtag_otf_noticeincashpane"];
+			checkbox [title: "@objtag_otf_hierenum"];
+			checkbox [title: "@passive"];
+		}
+		view [vertical growfactor: 1 height: bycontainer margin: 4] {
+			view [horizontal width: bycontainer height: 30] {
+				input CTL_OBJTAG_HOTKEY [design: B size: (70, 21) margin: 4 tabstop readonly label: "@objtag_hotkey"] string[20];	
+			}
+			statictext CTL_OBJTAG_HOTKEY_HINT [title: "@objtag_hotkey_hint" width: bycontainer growfactor: 1 margin: 4 staticedge];
+		}
+	}
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	}
+}
+
+dialog DLG_PSNEVFLT [vertical title: "@personeventfilt" size: (620, 360) minsize: (620, 360) padding: 8 justifycontent: spacebetween] { // @v12.8.8
+	view [horizontal width: bycontainer height: 45] {
+		input CTL_PSNEVFLT_PERIOD [growfactor: 1 height: 21 margin: 4 tabstop label: "@personeventfilt_period"] string[30]
+			supplement daterangecalbutton(CTLCAL_PSNEVFLT_PERIOD);
+		combobox CTLSEL_PSNEVFLT_OP [growfactor: 2 height: 21 margin: 4 tabstop label: "@oprkind" cblinesymb: CTL_PSNEVFLT_OP]
+			supplement listbutton(STDCTL_PSNOPLISTBUTTON cmOpList);
+	}
+	combobox CTLSEL_PSNEVFLT_PRMR [tabstop width: bycontainer height: 21 margin: 4 label: "@person" cblinesymb: CTL_PSNEVFLT_PRMR];
+	combobox CTLSEL_PSNEVFLT_SCND [tabstop width: bycontainer height: 21 margin: 4 label: "@contractor" cblinesymb: CTL_PSNEVFLT_SCND];
+	view [horizontal width: bycontainer height: 110] {
+		framebox [vertical growfactor: 1 height: bycontainer margin: 4 padding: (4, 12, 4, 4)] {
+			combobox CTLSEL_PSNEVFLT_SUBST [tabstop width: bycontainer height: 21 margin: 4 label: "@personeventfilt_sgpe" cblinesymb: CTL_PSNEVFLT_SUBST];
+			combobox CTLSEL_PSNEVFLT_SUBSTDT [tabstop width: bycontainer height: 21 margin: 4 label: "@personeventfilt_sgd" cblinesymb: CTL_PSNEVFLT_SUBSTDT];
+		}
+		framebox [title: "@personeventfilt_viewoptions" vertical growfactor: 1.4 height: bycontainer margin: 4 padding: (4, 12, 4, 4)] {
+			combobox CTLSEL_PSNEVFLT_EPRMRREG [tabstop width: bycontainer height: 21 margin: 4 label: "@personeventfilt_extprmrpersonreg" cblinesymb: CTL_PSNEVFLT_EPRMRREG];
+			combobox CTLSEL_PSNEVFLT_EPRMRTAG [tabstop width: bycontainer height: 21 margin: 4 label: "@personeventfilt_extprmrpersontag" cblinesymb: CTL_PSNEVFLT_EPRMRTAG];
+		}
+	}
+	checkbox CTL_PSNEVFLT_FLAGS [title: "@personeventfilt_fwithoutpair" tabstop width: bycontainer(60) height: 21 margin: 4];
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
 	}
 }

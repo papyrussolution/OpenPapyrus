@@ -492,7 +492,7 @@ uint SmartListBox::GetSelectionList(LongArray * pList)
 	return result;
 }
 
-int  SmartListBox::getText(long itemN  /* 0.. */, SString & rBuf)
+int  SmartListBox::getText(long itemN/*0..*/, SString & rBuf)
 {
 	int    ok = 0;
 	rBuf.Z();

@@ -10869,7 +10869,7 @@ int CheckPaneDialog::VerifyChZnMark(PgsBlock & rBlk, int chznProdType/*gt_rec.Ch
 								local_err_code = PPERR_CHZNMARKPMFAULT_BLOCKED;
 							else if((chzn_pm_crit_flags & PPChZnPrcssr::chznpmcritSold) && (p_cle->Flags & PPChZnPrcssr::CodeStatus::fSold))
 								local_err_code = PPERR_CHZNMARKPMFAULT_SOLD;
-							else if((chzn_pm_crit_flags & PPChZnPrcssr::chznpmcritExpiry) && checkdate(p_cle->ExpiryDtm.d) && getcurdate_() >= p_cle->ExpiryDtm.d) { // @v12.1.1
+							else if((chzn_pm_crit_flags & PPChZnPrcssr::chznpmcritExpired) && checkdate(p_cle->ExpiryDtm.d) && getcurdate_() >= p_cle->ExpiryDtm.d) { // @v12.1.1
 								local_err_code = PPERR_CHZNMARKPMFAULT_EXPIRY;
 							}
 							if(local_err_code) {

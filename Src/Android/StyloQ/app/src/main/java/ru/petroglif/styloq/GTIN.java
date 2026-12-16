@@ -1149,7 +1149,8 @@ public class GTIN {
 			}
 			if(dedicated_case == DedicatedCase.undef) {
 				//dedicatedcase_motoroil_01,     // @v12.6.2  "^01(\\d{14})21(.+?)91(.+?)92(.+)$"
-				final String re_text = "^01(\\\\d{14})21(.{4,13}?)91(.{4})92(.+)$";
+				final String re_text = "^01(\\\\d{14})21(.{4,20}?)91(.{4})92(.+)$";
+					// @v12.8.8 "^01(\\d{14})21(.{4,13})91(.{4})92(.+)$" -->"^01(\\d{14})21(.{4,20})91(.{4})92(.+)$"
 				Pattern re_pattern = Pattern.compile(re_text);
 				if(re_pattern != null) {
 					Matcher re_matcher = re_pattern.matcher(code);

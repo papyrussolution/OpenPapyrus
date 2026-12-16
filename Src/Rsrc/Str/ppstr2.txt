@@ -2940,6 +2940,11 @@ CTLUSTTD_NAME_MUS                        "Мужское имя"
 
 CTLUSTTD_SERIAL_UNINDETIFIED             "Серийный номер не идентифицирован"
 CTLUSTTD_SERIAL_INDETIFIED               "Идентифицирована принадлежность серийного номера конкретному лоту"
+
+CTLUSTTD_CHZNMARK_EXTINFO_NFOUND         "Не найдена расширенная информация о марке '%s'" 
+CTLUSTTD_CHZNMARK_EXTINFO_FOUND          "О марке '%s' найдена расширенная информация" 
+CTLUSTTD_CHZNMARK_EXTINFO_EXPIRED        "Срок годности товара с маркой '%s' истек %s" 
+CTLUSTTD_CHZNMARK_EXTINFO_NOTOWNED       "Марка '%s' не принадлежит главной организации (текущий владелец: %s)" 
 									
 [110] // Наименования типов объектов данных
 1    "@{config}"
@@ -5506,6 +5511,7 @@ PPTXT_BILLTOCC_WROFFCHZNMARKS          "Чек будет отпечатан с�
 PPTXT_BILLTOCC_DONTWROFFCHZNMARKS      "Чек будет отпечатан без списания марок @{brand_chzn}" // @v12.7.10
 PPTXT_HINT_TAG_USEKEYFORSELSYMB        "Нажмите F2 для выбора предопределенного значения" // @v12.8.1
 PPTXT_HINT_TAG_USEKEYFORSELRIGHTS      "Нажмите F2 для выбора прав доступа" // @v12.8.1
+PPTXT_CHZNMARKINFCLLCTR_PASSN          "Проход #%d. Количество марок: %d" // @v12.8.8
 //
 // LastText
 
@@ -14851,6 +14857,7 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @freightfilt_funshippedonly               "Только не отгруженные"
 @freightfilt_fusecargoparam               "Грузовые параметры независимо от фрахта"
 @freightfilt_fshowchznmarking             "Показывать индикатор маркировки"
+@freightfilt_fshowchznextdiag             "Расширенная диагностика маркировки" // @v12.8.8
 @freightfilt_loc                          "@{warehouse}"
 @freightfilt_object                       "@{contractor}"
 @freightfilt_op                           "@{oprkind}"

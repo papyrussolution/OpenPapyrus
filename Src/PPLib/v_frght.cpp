@@ -104,13 +104,14 @@ LDATETIME FreightViewItem::GetArrivalTime() const // @v12.8.0
 	return result;
 }
 
-PPViewFreight::PPViewFreight() : PPView(0, &Filt, PPVIEW_FREIGHT, 0, 0), P_BObj(BillObj), P_TmpTbl(0)
+PPViewFreight::PPViewFreight() : PPView(0, &Filt, PPVIEW_FREIGHT, 0, 0), P_BObj(BillObj), P_TmpTbl(0), P_EcrC(0)
 {
 }
 
 PPViewFreight::~PPViewFreight()
 {
 	delete P_TmpTbl;
+	delete P_EcrC; // @v12.8.8
 }
 //
 //
@@ -178,6 +179,7 @@ public:
 		AddClusterAssoc(CTL_FRGHTFLT_FLAGS, 1, FreightFilt::fShippedOnly);
 		AddClusterAssoc(CTL_FRGHTFLT_FLAGS, 2, FreightFilt::fFillLaggageFields);
 		AddClusterAssoc(CTL_FRGHTFLT_FLAGS, 3, FreightFilt::fShowChZnMarking); // @v12.7.11
+		AddClusterAssoc(CTL_FRGHTFLT_FLAGS, 4, FreightFilt::fShowChZnExtDiag); // @v12.8.8 
 		SetClusterData(CTL_FRGHTFLT_FLAGS, Data.Flags);
 
 		v = 0;
@@ -250,8 +252,8 @@ IMPL_HANDLE_EVENT(FreightFiltDialog)
 			f &= ~FreightFilt::fShippedOnly;
 		if(f & FreightFilt::fShippedOnly)
 			f &= ~FreightFilt::fUnshippedOnly;
-		DisableClusterItem(CTL_FRGHTFLT_FLAGS, 0, BIN(f & FreightFilt::fShippedOnly));
-		DisableClusterItem(CTL_FRGHTFLT_FLAGS, 1, BIN(f & FreightFilt::fUnshippedOnly));
+		DisableClusterItem(CTL_FRGHTFLT_FLAGS, 0, LOGIC(f & FreightFilt::fShippedOnly));
+		DisableClusterItem(CTL_FRGHTFLT_FLAGS, 1, LOGIC(f & FreightFilt::fUnshippedOnly));
 		if(f != Data.Flags) {
 			Data.Flags = f;
 			SetClusterData(CTL_FRGHTFLT_FLAGS, Data.Flags);
@@ -306,8 +308,9 @@ int PPViewFreight::Init_(const PPBaseFilt * pFilt)
 				ZDELETE(bill_filt.P_TagF);
 				bill_filt.P_TagF = new TagFilt(*Filt.P_TagF);
 			}
-			if(!(Filt.Flags & FreightFilt::fUseCargoParam)) // AHTOXA
+			if(!(Filt.Flags & FreightFilt::fUseCargoParam)) { // AHTOXA
 				bill_filt.Flags |= BillFilt::fFreightedOnly;
+			}
 			THROW(v_bill.Init_(&bill_filt));
 			{
 				int    r = 1;
@@ -385,7 +388,7 @@ int PPViewFreight::FillTempTableRec(const BillTbl::Rec * pBillRec, TempFreightTb
 		if(P_BObj->P_Tbl->GetFreight(pBillRec->ID, &freight) > 0)
 			is_freight = 1;
 		else if(Filt.Flags & FreightFilt::fUseCargoParam) {
-			if(P_BObj->ExtractPacket(pBillRec->ID, &pack) > 0) {
+			if(pack.Rec.ID || P_BObj->ExtractPacket(pBillRec->ID, &pack) > 0) {
 				pack.CalcTotal(btd, 0);
 				is_cargo = (btd.Brutto > 0.0 || btd.Volume > 0.0 || btd.PackCount > 0.0);
 			}
@@ -442,10 +445,9 @@ int PPViewFreight::FillTempTableRec(const BillTbl::Rec * pBillRec, TempFreightTb
 						pRec->AgentID = ext.AgentID;
 				}
 			}
-			// @v12.7.11 {
-			if(Filt.Flags & FreightFilt::fShowChZnMarking) {
+			if(Filt.Flags & FreightFilt::fShowChZnMarking) { // @v12.7.11
 				if(pack.Rec.ID || P_BObj->ExtractPacket(pBillRec->ID, &pack) > 0) {
-					uint  mark_count = 0;
+					uint   mark_count = 0;
 					const  int r = pack.GetChZnMarksCountIndicator(&mark_count);
 					pRec->ChZnMarkCount = static_cast<long>(mark_count);
 					if(P_BObj->GetConfig().Flags & BCF_EVALMARKCOUNTADEQ) { // @v12.7.12 @condition
@@ -453,7 +455,18 @@ int PPViewFreight::FillTempTableRec(const BillTbl::Rec * pBillRec, TempFreightTb
 					}
 				}
 			}
-			// } @v12.7.11 
+			if(Filt.Flags & FreightFilt::fShowChZnMarking) { // @v12.8.8 
+				if(pack.Rec.ID || P_BObj->ExtractPacket(pBillRec->ID, &pack) > 0) {
+					SETIFZQ(P_EcrC, new ExtCodeRefCore);
+					if(P_EcrC) {
+						TSCollection <SCompoundError> err_list;
+						const   int abpr = P_EcrC->AnalyzeBillPacket(pack, err_list);
+						if(err_list.getCount()) {
+							// pRec->ChZnMarkVStatus
+						}
+					}
+				}
+			}
 			ok = 1;
 		}
 	}
@@ -1171,5 +1184,3 @@ int PPALDD_FreightList::NextIteration(PPIterID iterId)
 	STRNSCPY(I.DlvrAddr, item.DlvrAddr);
 	FINISH_PPVIEW_ALDD_ITER();
 }
-
-

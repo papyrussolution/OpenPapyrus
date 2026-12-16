@@ -186,7 +186,8 @@ public:
 		int32  Kind;
 		uint64 UedModTm;
 		int32  GuaID;
-		uint8  Reserve[16]; // raw
+		uint8  Reserve[12]; // raw
+		int32  Flags;
 		TSLob <2048> VT;
 	} data;
 	struct Key0 {
@@ -198,6 +199,7 @@ public:
 	DBField UedModTm;
 	DBField GuaID;
 	DBField Reserve;
+	DBField Flags;
 	DBField VT;
 };
 #pragma pack(pop)
@@ -7382,6 +7384,7 @@ public:
 		char   Code[48];
 		char   Shipped[2];
 		int16  ChZnMarkIndicator;
+		uint32 ChZnMarkVStatus;
 		uint32 ShipNameP;
 		char   PortName[48];
 		char   DlvrAddr[64];
@@ -7422,6 +7425,7 @@ public:
 	DBField Code;
 	DBField Shipped;
 	DBField ChZnMarkIndicator;
+	DBField ChZnMarkVStatus;
 	DBField ShipNameP;
 	DBField PortName;
 	DBField DlvrAddr;
