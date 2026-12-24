@@ -4511,7 +4511,7 @@ int PPEgaisProcessor::Read_WayBillAct(xmlNode * pFirstNode, PPID locID, Packet *
 										uint item_idx = 0;
 										if(items.lsearch(&r_ti.RByBill, &item_idx, CMPF_LONG)) {
 											const double real_qtty = fabs(items.at(item_idx).RealQtty);
-											if(!feqeps(real_qtty, fabs(r_ti.Quantity_), 1e-06))
+											if(!feqeps(real_qtty, fabs(r_ti.Quantity_), 1e-6))
 												recadv_status = PPEDI_RECADV_STATUS_PARTACCEPT;
 										}
 									}
@@ -4530,7 +4530,7 @@ int PPEgaisProcessor::Read_WayBillAct(xmlNode * pFirstNode, PPID locID, Packet *
 										if(items.lsearch(&r_ti.RByBill, &item_idx, CMPF_LONG)) {
 											const double real_qtty = fabs(items.at(item_idx).RealQtty);
 											ti.Quantity_ = real_qtty;
-											if(!feqeps(real_qtty, fabs(r_ti.Quantity_), 1e-06))
+											if(!feqeps(real_qtty, fabs(r_ti.Quantity_), 1e-6))
 												recadv_status = PPEDI_RECADV_STATUS_PARTACCEPT;
 										}
 										else

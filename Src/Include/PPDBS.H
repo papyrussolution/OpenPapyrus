@@ -4199,6 +4199,43 @@ public:
 #pragma pack(pop)
 
 #pragma pack(push, 1)
+class OptiTaskExecJournalTbl : public DBTable {
+public:
+	OptiTaskExecJournalTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
+
+	struct Rec {
+		Rec();
+		Rec & Clear();
+		int32  ID;
+		int32  TaskID;
+		uint64 UedTmStart;
+		uint64 UedTmEnd;
+		int32  ExecStatus;
+		uint32 ExecTimeMs;
+		int32  Flags;
+		uint8  Reserve[64]; // raw
+		TSLob <1024> VT;
+	} data;
+	struct Key0 {
+		int32  ID;
+	};
+	struct Key1 {
+		int32  TaskID;
+		uint64 UedTmStart;
+	};
+	DBField ID;
+	DBField TaskID;
+	DBField UedTmStart;
+	DBField UedTmEnd;
+	DBField ExecStatus;
+	DBField ExecTimeMs;
+	DBField Flags;
+	DBField Reserve;
+	DBField VT;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 1)
 class SysJournalTbl : public DBTable {
 public:
 	SysJournalTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
@@ -4348,439 +4385,6 @@ public:
 	DBField SysVer;
 	DBField Size;
 	DBField Data;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-class Cr_PosLoadTbl : public DBTable {
-public:
-	Cr_PosLoadTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
-
-	struct Rec {
-		Rec();
-		Rec & Clear();
-		char   Cash_Code[21]; // lstring
-		int16  DataType;
-		int32  KeyLongint;
-		char   KeyString[31]; // lstring
-		char   F_MODE[2];  // lstring
-		char   F_FIRM_NAME[31]; // lstring
-		char   F_ARTIKL[31]; // lstring
-		double F_CONTR_COST;
-		char   F_CURRENCY[4]; // lstring
-		double F_COST;
-		char   F_UNIT[6];  // lstring
-		char   F_ORIGIN[3]; // lstring
-		char   F_GRCODE[10]; // lstring
-		char   F_CODE[17]; // lstring
-		double F_QUANT;
-		char   F_STORE[7]; // lstring
-		char   F_BAR_CODE[14]; // lstring
-		int16  F_GROOP1;
-		int16  F_GROOP2;
-		int16  F_GROOP3;
-		int16  F_GROOP4;
-		int16  F_GROOP5;
-		double F_NDSX1;
-		double F_NDSX2;
-		double F_NDSX3;
-		double F_NDSX4;
-		double F_NDSX5;
-		char   F_SERIA[11]; // lstring
-		char   F_BESTB[11]; // lstring
-		char   F_ENABLEX[2]; // lstring
-		double F_PRESISION;
-		char   F_CONTR_CODE[8]; // lstring
-		char   F_PARENT[5]; // lstring
-		char   F_RAW_MAT[7]; // lstring
-		char   F_COLOR[11]; // lstring
-		char   F_MODEL[8]; // lstring
-		char   F_SORT[4];  // lstring
-		char   F_SIZE[12]; // lstring
-		LDATE  F_MK_DATA;
-		double F_PERCENT;
-		double F_EXTRA_SUM;
-		LDATE  F_DATE;
-		double F_SUM;
-		LTIME  F_MK_TIME;
-		int32  F_M_COD;
-		char   F_S_COD[41]; // lstring
-	} data;
-	struct Key0 {
-		char   Cash_Code[21];
-		int16  DataType;
-		int32  KeyLongint;
-	};
-	struct Key1 {
-		char   Cash_Code[21];
-		int16  DataType;
-		char   KeyString[31];
-	};
-	DBField Cash_Code;
-	DBField DataType;
-	DBField KeyLongint;
-	DBField KeyString;
-	DBField F_MODE;
-	DBField F_FIRM_NAME;
-	DBField F_ARTIKL;
-	DBField F_CONTR_COST;
-	DBField F_CURRENCY;
-	DBField F_COST;
-	DBField F_UNIT;
-	DBField F_ORIGIN;
-	DBField F_GRCODE;
-	DBField F_CODE;
-	DBField F_QUANT;
-	DBField F_STORE;
-	DBField F_BAR_CODE;
-	DBField F_GROOP1;
-	DBField F_GROOP2;
-	DBField F_GROOP3;
-	DBField F_GROOP4;
-	DBField F_GROOP5;
-	DBField F_NDSX1;
-	DBField F_NDSX2;
-	DBField F_NDSX3;
-	DBField F_NDSX4;
-	DBField F_NDSX5;
-	DBField F_SERIA;
-	DBField F_BESTB;
-	DBField F_ENABLEX;
-	DBField F_PRESISION;
-	DBField F_CONTR_CODE;
-	DBField F_PARENT;
-	DBField F_RAW_MAT;
-	DBField F_COLOR;
-	DBField F_MODEL;
-	DBField F_SORT;
-	DBField F_SIZE;
-	DBField F_MK_DATA;
-	DBField F_PERCENT;
-	DBField F_EXTRA_SUM;
-	DBField F_DATE;
-	DBField F_SUM;
-	DBField F_MK_TIME;
-	DBField F_M_COD;
-	DBField F_S_COD;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-class Cr_CredoPayTbl : public DBTable {
-public:
-	Cr_CredoPayTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
-
-	struct Rec {
-		Rec();
-		Rec & Clear();
-		char   BarCode[23]; // lstring
-		LDATE  PayDate;
-		LTIME  PayTime;
-		int16  PayType;
-		double PaySumma;
-		double RestSumma;
-		int32  CashCode;
-		char   DocNumber[11]; // lstring
-		LDATE  DocDate;
-		int16  ShopIndex;
-		int32  DiscCliID;
-		int32  Rezerv;
-	} data;
-	struct Key0 {
-		char   BarCode[23];
-		LDATE  PayDate;
-		LTIME  PayTime;
-	};
-	struct Key1 {
-		int32  CashCode;
-		char   DocNumber[11];
-		LDATE  PayDate;
-		char   BarCode[23];
-	};
-	struct Key2 {
-		int32  DiscCliID;
-		LDATE  DocDate;
-		char   DocNumber[11];
-		int16  PayType;
-	};
-	DBField BarCode;
-	DBField PayDate;
-	DBField PayTime;
-	DBField PayType;
-	DBField PaySumma;
-	DBField RestSumma;
-	DBField CashCode;
-	DBField DocNumber;
-	DBField DocDate;
-	DBField ShopIndex;
-	DBField DiscCliID;
-	DBField Rezerv;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-class Cr_ZReportTbl : public DBTable {
-public:
-	Cr_ZReportTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
-
-	struct Rec {
-		Rec();
-		Rec & Clear();
-		int32  CashNumber;
-		int32  ZNumber;
-		double ZSale;
-		double ZReturn;
-		double ZDiscount;
-		LDATE  ZDate;
-		LTIME  ZTime;
-		double ZCrSale;
-		double ZCrReturn;
-		double ZCrDiscount;
-		double TSale;
-		double TReturn;
-		double CrSale;
-		double CrReturn;
-		double CurMoney;
-	} data;
-	struct Key0 {
-		int32  CashNumber;
-		int32  ZNumber;
-	};
-	struct Key1 {
-		int32  CashNumber;
-		LDATE  ZDate;
-	};
-	DBField CashNumber;
-	DBField ZNumber;
-	DBField ZSale;
-	DBField ZReturn;
-	DBField ZDiscount;
-	DBField ZDate;
-	DBField ZTime;
-	DBField ZCrSale;
-	DBField ZCrReturn;
-	DBField ZCrDiscount;
-	DBField TSale;
-	DBField TReturn;
-	DBField CrSale;
-	DBField CrReturn;
-	DBField CurMoney;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-class Cr_SaleTbl : public DBTable {
-public:
-	Cr_SaleTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
-
-	struct Rec {
-		Rec();
-		Rec & Clear();
-		double Quant;
-		char   Operation[2]; // lstring
-		LDATE  DateOperation;
-		double Price;
-		char   Store[7];   // lstring
-		int32  Ck_Number;
-		double Ck_Curs;
-		char   Ck_CurAbr[4]; // lstring
-		double Ck_Disg;
-		double Ck_Disc;
-		double Quant_S;
-		int16  GrCode;
-		int32  Code;
-		char   Cassir[11]; // lstring
-		int32  Cash_Code;
-		int32  Ck_Card;
-		char   Contr_Code[8]; // lstring
-		double Contr_Cost;
-		char   Seria[11];  // lstring
-		char   BestB[11];  // lstring
-		double NDSx1;
-		double NDSx2;
-		LTIME  Times;
-		double Summa;
-		double SumNDS;
-		double SumNSP;
-		double PriceNSP;
-		int32  NSmena;
-	} data;
-	struct Key0 {
-		LDATE  DateOperation;
-		int16  GrCode;
-		int32  Cash_Code;
-		int32  Ck_Number;
-	};
-	struct Key1 {
-		int16  GrCode;
-		LDATE  DateOperation;
-		int32  Cash_Code;
-		int32  Ck_Number;
-	};
-	struct Key2 {
-		int32  Cash_Code;
-		int32  Ck_Number;
-		int16  GrCode;
-		int32  Code;
-		double Price;
-	};
-	struct Key3 {
-		LDATE  DateOperation;
-		int32  Cash_Code;
-		int32  Ck_Number;
-	};
-	struct Key4 {
-		LDATE  DateOperation;
-		char   Cassir[11];
-		int32  Cash_Code;
-		int32  Ck_Number;
-	};
-	struct Key5 {
-		char   Cassir[11];
-		LDATE  DateOperation;
-		int32  Cash_Code;
-		int32  Ck_Number;
-	};
-	struct Key6 {
-		LDATE  DateOperation;
-		int16  GrCode;
-		int32  Code;
-		double Price;
-	};
-	struct Key7 {
-		int32  Code;
-		LDATE  DateOperation;
-	};
-	struct Key8 {
-		int32  Cash_Code;
-		int32  NSmena;
-	};
-	DBField Quant;
-	DBField Operation;
-	DBField DateOperation;
-	DBField Price;
-	DBField Store;
-	DBField Ck_Number;
-	DBField Ck_Curs;
-	DBField Ck_CurAbr;
-	DBField Ck_Disg;
-	DBField Ck_Disc;
-	DBField Quant_S;
-	DBField GrCode;
-	DBField Code;
-	DBField Cassir;
-	DBField Cash_Code;
-	DBField Ck_Card;
-	DBField Contr_Code;
-	DBField Contr_Cost;
-	DBField Seria;
-	DBField BestB;
-	DBField NDSx1;
-	DBField NDSx2;
-	DBField Times;
-	DBField Summa;
-	DBField SumNDS;
-	DBField SumNSP;
-	DBField PriceNSP;
-	DBField NSmena;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-class Cr_CashAuthTbl : public DBTable {
-public:
-	Cr_CashAuthTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
-
-	struct Rec {
-		Rec();
-		Rec & Clear();
-		int16  ShopIndex;
-		int16  CashNumber;
-		int16  ZNumber;
-		int32  CheckNumber;
-		int16  ID;
-		char   CardNumber[20]; // lstring
-		char   AuthCode[10]; // lstring
-		char   Casher[11]; // lstring
-		LDATE  DateSale;
-		LTIME  TimeSale;
-		int16  Depart;
-		int32  Tovar;
-		double Price;
-		double Summa;
-	} data;
-	struct Key0 {
-		int16  ShopIndex;
-		int16  CashNumber;
-		int16  ZNumber;
-		int32  CheckNumber;
-		int16  ID;
-	};
-	DBField ShopIndex;
-	DBField CashNumber;
-	DBField ZNumber;
-	DBField CheckNumber;
-	DBField ID;
-	DBField CardNumber;
-	DBField AuthCode;
-	DBField Casher;
-	DBField DateSale;
-	DBField TimeSale;
-	DBField Depart;
-	DBField Tovar;
-	DBField Price;
-	DBField Summa;
-};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
-class Cr_CashDCrdTbl : public DBTable {
-public:
-	Cr_CashDCrdTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
-
-	struct Rec {
-		Rec();
-		Rec & Clear();
-		int16  ShopIndex;
-		int16  CashNumber;
-		int16  ZNumber;
-		int32  CheckNumber;
-		int16  CardType;
-		char   CardNumber[23]; // lstring
-		double DiscountRub;
-		double DiscountCur;
-		char   Casher[11]; // lstring
-		LDATE  DateSale;
-		LTIME  TimeSale;
-	} data;
-	struct Key0 {
-		int16  ShopIndex;
-		int16  CashNumber;
-		int16  ZNumber;
-		int32  CheckNumber;
-		int16  CardType;
-		char   CardNumber[23];
-	};
-	struct Key1 {
-		int16  CardType;
-		char   CardNumber[23];
-	};
-	struct Key2 {
-		LDATE  DateSale;
-		int16  CardType;
-		char   CardNumber[23];
-	};
-	DBField ShopIndex;
-	DBField CashNumber;
-	DBField ZNumber;
-	DBField CheckNumber;
-	DBField CardType;
-	DBField CardNumber;
-	DBField DiscountRub;
-	DBField DiscountCur;
-	DBField Casher;
-	DBField DateSale;
-	DBField TimeSale;
 };
 #pragma pack(pop)
 
@@ -5794,6 +5398,439 @@ public:
 	DBField Position;
 	DBField PositionBy;
 	DBField VT;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 1)
+class Cr_PosLoadTbl : public DBTable {
+public:
+	Cr_PosLoadTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
+
+	struct Rec {
+		Rec();
+		Rec & Clear();
+		char   Cash_Code[21]; // lstring
+		int16  DataType;
+		int32  KeyLongint;
+		char   KeyString[31]; // lstring
+		char   F_MODE[2];  // lstring
+		char   F_FIRM_NAME[31]; // lstring
+		char   F_ARTIKL[31]; // lstring
+		double F_CONTR_COST;
+		char   F_CURRENCY[4]; // lstring
+		double F_COST;
+		char   F_UNIT[6];  // lstring
+		char   F_ORIGIN[3]; // lstring
+		char   F_GRCODE[10]; // lstring
+		char   F_CODE[17]; // lstring
+		double F_QUANT;
+		char   F_STORE[7]; // lstring
+		char   F_BAR_CODE[14]; // lstring
+		int16  F_GROOP1;
+		int16  F_GROOP2;
+		int16  F_GROOP3;
+		int16  F_GROOP4;
+		int16  F_GROOP5;
+		double F_NDSX1;
+		double F_NDSX2;
+		double F_NDSX3;
+		double F_NDSX4;
+		double F_NDSX5;
+		char   F_SERIA[11]; // lstring
+		char   F_BESTB[11]; // lstring
+		char   F_ENABLEX[2]; // lstring
+		double F_PRESISION;
+		char   F_CONTR_CODE[8]; // lstring
+		char   F_PARENT[5]; // lstring
+		char   F_RAW_MAT[7]; // lstring
+		char   F_COLOR[11]; // lstring
+		char   F_MODEL[8]; // lstring
+		char   F_SORT[4];  // lstring
+		char   F_SIZE[12]; // lstring
+		LDATE  F_MK_DATA;
+		double F_PERCENT;
+		double F_EXTRA_SUM;
+		LDATE  F_DATE;
+		double F_SUM;
+		LTIME  F_MK_TIME;
+		int32  F_M_COD;
+		char   F_S_COD[41]; // lstring
+	} data;
+	struct Key0 {
+		char   Cash_Code[21];
+		int16  DataType;
+		int32  KeyLongint;
+	};
+	struct Key1 {
+		char   Cash_Code[21];
+		int16  DataType;
+		char   KeyString[31];
+	};
+	DBField Cash_Code;
+	DBField DataType;
+	DBField KeyLongint;
+	DBField KeyString;
+	DBField F_MODE;
+	DBField F_FIRM_NAME;
+	DBField F_ARTIKL;
+	DBField F_CONTR_COST;
+	DBField F_CURRENCY;
+	DBField F_COST;
+	DBField F_UNIT;
+	DBField F_ORIGIN;
+	DBField F_GRCODE;
+	DBField F_CODE;
+	DBField F_QUANT;
+	DBField F_STORE;
+	DBField F_BAR_CODE;
+	DBField F_GROOP1;
+	DBField F_GROOP2;
+	DBField F_GROOP3;
+	DBField F_GROOP4;
+	DBField F_GROOP5;
+	DBField F_NDSX1;
+	DBField F_NDSX2;
+	DBField F_NDSX3;
+	DBField F_NDSX4;
+	DBField F_NDSX5;
+	DBField F_SERIA;
+	DBField F_BESTB;
+	DBField F_ENABLEX;
+	DBField F_PRESISION;
+	DBField F_CONTR_CODE;
+	DBField F_PARENT;
+	DBField F_RAW_MAT;
+	DBField F_COLOR;
+	DBField F_MODEL;
+	DBField F_SORT;
+	DBField F_SIZE;
+	DBField F_MK_DATA;
+	DBField F_PERCENT;
+	DBField F_EXTRA_SUM;
+	DBField F_DATE;
+	DBField F_SUM;
+	DBField F_MK_TIME;
+	DBField F_M_COD;
+	DBField F_S_COD;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 1)
+class Cr_CredoPayTbl : public DBTable {
+public:
+	Cr_CredoPayTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
+
+	struct Rec {
+		Rec();
+		Rec & Clear();
+		char   BarCode[23]; // lstring
+		LDATE  PayDate;
+		LTIME  PayTime;
+		int16  PayType;
+		double PaySumma;
+		double RestSumma;
+		int32  CashCode;
+		char   DocNumber[11]; // lstring
+		LDATE  DocDate;
+		int16  ShopIndex;
+		int32  DiscCliID;
+		int32  Rezerv;
+	} data;
+	struct Key0 {
+		char   BarCode[23];
+		LDATE  PayDate;
+		LTIME  PayTime;
+	};
+	struct Key1 {
+		int32  CashCode;
+		char   DocNumber[11];
+		LDATE  PayDate;
+		char   BarCode[23];
+	};
+	struct Key2 {
+		int32  DiscCliID;
+		LDATE  DocDate;
+		char   DocNumber[11];
+		int16  PayType;
+	};
+	DBField BarCode;
+	DBField PayDate;
+	DBField PayTime;
+	DBField PayType;
+	DBField PaySumma;
+	DBField RestSumma;
+	DBField CashCode;
+	DBField DocNumber;
+	DBField DocDate;
+	DBField ShopIndex;
+	DBField DiscCliID;
+	DBField Rezerv;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 1)
+class Cr_ZReportTbl : public DBTable {
+public:
+	Cr_ZReportTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
+
+	struct Rec {
+		Rec();
+		Rec & Clear();
+		int32  CashNumber;
+		int32  ZNumber;
+		double ZSale;
+		double ZReturn;
+		double ZDiscount;
+		LDATE  ZDate;
+		LTIME  ZTime;
+		double ZCrSale;
+		double ZCrReturn;
+		double ZCrDiscount;
+		double TSale;
+		double TReturn;
+		double CrSale;
+		double CrReturn;
+		double CurMoney;
+	} data;
+	struct Key0 {
+		int32  CashNumber;
+		int32  ZNumber;
+	};
+	struct Key1 {
+		int32  CashNumber;
+		LDATE  ZDate;
+	};
+	DBField CashNumber;
+	DBField ZNumber;
+	DBField ZSale;
+	DBField ZReturn;
+	DBField ZDiscount;
+	DBField ZDate;
+	DBField ZTime;
+	DBField ZCrSale;
+	DBField ZCrReturn;
+	DBField ZCrDiscount;
+	DBField TSale;
+	DBField TReturn;
+	DBField CrSale;
+	DBField CrReturn;
+	DBField CurMoney;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 1)
+class Cr_SaleTbl : public DBTable {
+public:
+	Cr_SaleTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
+
+	struct Rec {
+		Rec();
+		Rec & Clear();
+		double Quant;
+		char   Operation[2]; // lstring
+		LDATE  DateOperation;
+		double Price;
+		char   Store[7];   // lstring
+		int32  Ck_Number;
+		double Ck_Curs;
+		char   Ck_CurAbr[4]; // lstring
+		double Ck_Disg;
+		double Ck_Disc;
+		double Quant_S;
+		int16  GrCode;
+		int32  Code;
+		char   Cassir[11]; // lstring
+		int32  Cash_Code;
+		int32  Ck_Card;
+		char   Contr_Code[8]; // lstring
+		double Contr_Cost;
+		char   Seria[11];  // lstring
+		char   BestB[11];  // lstring
+		double NDSx1;
+		double NDSx2;
+		LTIME  Times;
+		double Summa;
+		double SumNDS;
+		double SumNSP;
+		double PriceNSP;
+		int32  NSmena;
+	} data;
+	struct Key0 {
+		LDATE  DateOperation;
+		int16  GrCode;
+		int32  Cash_Code;
+		int32  Ck_Number;
+	};
+	struct Key1 {
+		int16  GrCode;
+		LDATE  DateOperation;
+		int32  Cash_Code;
+		int32  Ck_Number;
+	};
+	struct Key2 {
+		int32  Cash_Code;
+		int32  Ck_Number;
+		int16  GrCode;
+		int32  Code;
+		double Price;
+	};
+	struct Key3 {
+		LDATE  DateOperation;
+		int32  Cash_Code;
+		int32  Ck_Number;
+	};
+	struct Key4 {
+		LDATE  DateOperation;
+		char   Cassir[11];
+		int32  Cash_Code;
+		int32  Ck_Number;
+	};
+	struct Key5 {
+		char   Cassir[11];
+		LDATE  DateOperation;
+		int32  Cash_Code;
+		int32  Ck_Number;
+	};
+	struct Key6 {
+		LDATE  DateOperation;
+		int16  GrCode;
+		int32  Code;
+		double Price;
+	};
+	struct Key7 {
+		int32  Code;
+		LDATE  DateOperation;
+	};
+	struct Key8 {
+		int32  Cash_Code;
+		int32  NSmena;
+	};
+	DBField Quant;
+	DBField Operation;
+	DBField DateOperation;
+	DBField Price;
+	DBField Store;
+	DBField Ck_Number;
+	DBField Ck_Curs;
+	DBField Ck_CurAbr;
+	DBField Ck_Disg;
+	DBField Ck_Disc;
+	DBField Quant_S;
+	DBField GrCode;
+	DBField Code;
+	DBField Cassir;
+	DBField Cash_Code;
+	DBField Ck_Card;
+	DBField Contr_Code;
+	DBField Contr_Cost;
+	DBField Seria;
+	DBField BestB;
+	DBField NDSx1;
+	DBField NDSx2;
+	DBField Times;
+	DBField Summa;
+	DBField SumNDS;
+	DBField SumNSP;
+	DBField PriceNSP;
+	DBField NSmena;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 1)
+class Cr_CashAuthTbl : public DBTable {
+public:
+	Cr_CashAuthTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
+
+	struct Rec {
+		Rec();
+		Rec & Clear();
+		int16  ShopIndex;
+		int16  CashNumber;
+		int16  ZNumber;
+		int32  CheckNumber;
+		int16  ID;
+		char   CardNumber[20]; // lstring
+		char   AuthCode[10]; // lstring
+		char   Casher[11]; // lstring
+		LDATE  DateSale;
+		LTIME  TimeSale;
+		int16  Depart;
+		int32  Tovar;
+		double Price;
+		double Summa;
+	} data;
+	struct Key0 {
+		int16  ShopIndex;
+		int16  CashNumber;
+		int16  ZNumber;
+		int32  CheckNumber;
+		int16  ID;
+	};
+	DBField ShopIndex;
+	DBField CashNumber;
+	DBField ZNumber;
+	DBField CheckNumber;
+	DBField ID;
+	DBField CardNumber;
+	DBField AuthCode;
+	DBField Casher;
+	DBField DateSale;
+	DBField TimeSale;
+	DBField Depart;
+	DBField Tovar;
+	DBField Price;
+	DBField Summa;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 1)
+class Cr_CashDCrdTbl : public DBTable {
+public:
+	Cr_CashDCrdTbl(const char * pFileName = 0, DbProvider * pDbP = 0);
+
+	struct Rec {
+		Rec();
+		Rec & Clear();
+		int16  ShopIndex;
+		int16  CashNumber;
+		int16  ZNumber;
+		int32  CheckNumber;
+		int16  CardType;
+		char   CardNumber[23]; // lstring
+		double DiscountRub;
+		double DiscountCur;
+		char   Casher[11]; // lstring
+		LDATE  DateSale;
+		LTIME  TimeSale;
+	} data;
+	struct Key0 {
+		int16  ShopIndex;
+		int16  CashNumber;
+		int16  ZNumber;
+		int32  CheckNumber;
+		int16  CardType;
+		char   CardNumber[23];
+	};
+	struct Key1 {
+		int16  CardType;
+		char   CardNumber[23];
+	};
+	struct Key2 {
+		LDATE  DateSale;
+		int16  CardType;
+		char   CardNumber[23];
+	};
+	DBField ShopIndex;
+	DBField CashNumber;
+	DBField ZNumber;
+	DBField CheckNumber;
+	DBField CardType;
+	DBField CardNumber;
+	DBField DiscountRub;
+	DBField DiscountCur;
+	DBField Casher;
+	DBField DateSale;
+	DBField TimeSale;
 };
 #pragma pack(pop)
 

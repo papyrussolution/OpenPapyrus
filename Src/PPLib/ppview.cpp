@@ -1583,7 +1583,6 @@ static int PublishNfViewToMqb(const PPNamedFilt * pNf, const char * pFileName)
 	if(!pNf)
 		ok = -1;
 	else {
-		SString dl600_name(pDl600Name);
 		SBuffer filt_buf;
 		THROW_PP_S(pNf->ViewID, PPERR_NAMEDFILTUNDEFVIEWID, pNf->Symb);
 		THROW(PPView::CreateInstance(pNf->ViewID, &p_view));
@@ -1595,37 +1594,43 @@ static int PublishNfViewToMqb(const PPNamedFilt * pNf, const char * pFileName)
 			THROW(p_filt = p_view->CreateFilt(PPView::GetDescriptionExtra(p_view->GetViewId())));
 		}
 		THROW(p_view->Init_(p_filt));
-		if(!dl600_name.NotEmptyS()) {
-			dl600_name = pNf->VD.GetStrucSymb();
+		if(pNf->PredefExportFormat) { // @v12.8.9
+			ok = p_view->ImplementPredefinedFormatExport(pNf->PredefExportFormat, rResultFileName); // @v12.8.9
 		}
-		if(!dl600_name.NotEmptyS()) {
-			if(p_view->DefReportId) {
-				THROW(SReport::GetReportAttributes(p_view->DefReportId, 0, &dl600_name));
+		else {
+			SString dl600_name(pDl600Name);
+			if(!dl600_name.NotEmptyS()) {
+				dl600_name = pNf->VD.GetStrucSymb();
 			}
-		}
-		{
-			DlContext ctx;
-			PPFilt f(p_view);
-			DlRtm::ExportParam ep;
-			THROW(ctx.InitSpecial(DlContext::ispcExpData));
-			THROW(ctx.CreateDlRtmInstance(dl600_name, &p_rtm));
-			ep.P_F = &f;
-			ep.Sort = 0;
-			ep.Flags |= (DlRtm::ExportParam::fIsView|DlRtm::ExportParam::fInheritedTblNames);
-			ep.Flags &= ~DlRtm::ExportParam::fDiff_ID_ByScope;
-			SETFLAG(ep.Flags, DlRtm::ExportParam::fCompressXml, pNf->Flags & PPNamedFilt::fCompressXml);
-			if(pNf->Flags & PPNamedFilt::fDontWriteXmlDTD)
-				ep.Flags |= (DlRtm::ExportParam::fDontWriteXmlDTD|DlRtm::ExportParam::fDontWriteXmlTypes);
-			if(pNf->VD.GetCount() > 0)
-				ep.P_ViewDef = &pNf->VD;
-			ep.Cp = cpUTF8;
-			THROW(p_rtm->ExportXML(ep, rResultFileName));
-			// @debug {
-			ep.Flags |= DlRtm::ExportParam::fJsonStQStyle; 
-			THROW(p_rtm->ExportJson(ep, result_json_file_name)); 
-			// } @debug 
-			if(!PublishNfViewToMqb(pNf, rResultFileName)) {
-				PPLogMessage(PPFILNAM_ERR_LOG, 0, LOGMSGF_LASTERR_TIME_USER|LOGMSGF_DBINFO);
+			if(!dl600_name.NotEmptyS()) {
+				if(p_view->DefReportId) {
+					THROW(SReport::GetReportAttributes(p_view->DefReportId, 0, &dl600_name));
+				}
+			}
+			{
+				DlContext ctx;
+				PPFilt f(p_view);
+				DlRtm::ExportParam ep;
+				THROW(ctx.InitSpecial(DlContext::ispcExpData));
+				THROW(ctx.CreateDlRtmInstance(dl600_name, &p_rtm));
+				ep.P_F = &f;
+				ep.Sort = 0;
+				ep.Flags |= (DlRtm::ExportParam::fIsView|DlRtm::ExportParam::fInheritedTblNames);
+				ep.Flags &= ~DlRtm::ExportParam::fDiff_ID_ByScope;
+				SETFLAG(ep.Flags, DlRtm::ExportParam::fCompressXml, pNf->Flags & PPNamedFilt::fCompressXml);
+				if(pNf->Flags & PPNamedFilt::fDontWriteXmlDTD)
+					ep.Flags |= (DlRtm::ExportParam::fDontWriteXmlDTD|DlRtm::ExportParam::fDontWriteXmlTypes);
+				if(pNf->VD.GetCount() > 0)
+					ep.P_ViewDef = &pNf->VD;
+				ep.Cp = cpUTF8;
+				THROW(p_rtm->ExportXML(ep, rResultFileName));
+				// @debug {
+				ep.Flags |= DlRtm::ExportParam::fJsonStQStyle; 
+				THROW(p_rtm->ExportJson(ep, result_json_file_name)); 
+				// } @debug 
+				if(!PublishNfViewToMqb(pNf, rResultFileName)) {
+					PPLogMessage(PPFILNAM_ERR_LOG, 0, LOGMSGF_LASTERR_TIME_USER|LOGMSGF_DBINFO);
+				}
 			}
 		}
 	}
@@ -1724,9 +1729,11 @@ static int PublishNfViewToMqb(const PPNamedFilt * pNf, const char * pFileName)
 		PPNamedFiltMngr mgr;
 		PPNamedFiltPool pool(0, 1);
 		THROW(mgr.LoadPool2(db_symb, &pool, true));
-		const PPNamedFilt * p_nf = pool.GetBySymb(filt_symb, 0);
-		THROW(p_nf);
-		THROW(ExecuteNF(p_nf, pDl600Name, rResultFileName));
+		{
+			const  PPNamedFilt * p_nf = pool.GetBySymb(filt_symb, 0);
+			THROW(p_nf);
+			THROW(ExecuteNF(p_nf, pDl600Name, rResultFileName));
+		}
 	}
 	CATCHZOK
 	return ok;
@@ -1763,17 +1770,48 @@ int PPView::ExecNfViewParam::Read(SBuffer & rBuf, long)
 
 /*static*/int PPView::EditExecNfViewParam(ExecNfViewParam & rData)
 {
+	class ExecNfParamDialog : public TDialog {
+		PPNamedFiltMngr & R_Mgr;
+		PPNamedFiltPool & R_Pool;
+	public:
+		ExecNfParamDialog(PPNamedFiltMngr & rMgr, PPNamedFiltPool & rPool) : TDialog(DLG_JOB_EXPVIEW), R_Mgr(rMgr), R_Pool(rPool)
+		{
+		}
+	private:
+		DECL_HANDLE_EVENT
+		{
+			TDialog::handleEvent(event);
+			if(event.isCmd(cmEditFilt)) {
+				const PPID nf_id = getCtrlLong(CTLSEL_JOB_EXPVIEW_FILT);
+				if(nf_id) {
+					const PPNamedFilt * p_filt = R_Pool.GetByID(nf_id);
+					if(p_filt) {
+						PPNamedFilt nfilt;
+						nfilt = *p_filt;
+						if(PPNamedFiltMngr::EditNamedFilt(R_Pool, &nfilt) > 0) {
+							PPID   temp_id = nf_id;
+							if(R_Pool.PutNamedFilt(&temp_id, &nfilt)) {
+								if(R_Mgr.SavePool2(&R_Pool)) {	
+									//
+								}
+							}
+						}
+					}
+				}
+				clearEvent(event);
+			}
+		}
+	};
 	int    ok = -1;
-	TDialog * dlg = 0;
+	ExecNfParamDialog * dlg = 0;
 	PPNamedFiltMngr nf_mngr;
 	SString db_symb;
 	THROW_PP(CurDict->GetDbSymb(db_symb), PPERR_DBSYMBUNDEF);
-	dlg = new TDialog(DLG_JOB_EXPVIEW);
-	THROW(CheckDialogPtrErr(&dlg));
 	{
 		PPNamedFiltPool nf_pool(0, 1);
 		PPNamedFilt nf;
-		PPID   nf_id = 0, sel_nf_id = 0;
+		PPID   nf_id = 0;
+		PPID   sel_nf_id = 0;
 		StrAssocArray nf_list;
 		THROW(nf_mngr.LoadPool2(db_symb, &nf_pool, false)); //@erik v10.7.5 LoadPool-->LoadPool2
 		for(nf_id = 0; nf_pool.Enum(&nf_id, &nf) > 0;) {
@@ -1781,19 +1819,24 @@ int PPView::ExecNfViewParam::Read(SBuffer & rBuf, long)
 				sel_nf_id = nf.ID;
 			nf_list.Add(nf.ID, nf.Name);
 		}
-		SetupStrAssocCombo(dlg, CTLSEL_JOB_EXPVIEW_FILT, nf_list, sel_nf_id, 0, 0, 0);
-		dlg->setCtrlString(CTL_JOB_EXPVIEW_DL6STRUC, rData.Dl600_Name);
-		FileBrowseCtrlGroup::Setup(dlg, CTLBRW_JOB_EXPVIEW_OUT, CTL_JOB_EXPVIEW_OUT, 1, 0, 0,
-			FileBrowseCtrlGroup::fbcgfFile|FileBrowseCtrlGroup::fbcgfAllowNExists);
-		dlg->setCtrlString(CTL_JOB_EXPVIEW_OUT, rData.FileName);
-		while(ok < 0 && ExecView(dlg) == cmOK) {
-			nf_id = dlg->getCtrlLong(CTLSEL_JOB_EXPVIEW_FILT);
-			const  PPNamedFilt * p_nf = nf_id ? nf_pool.GetByID(nf_id) : 0;
-			if(p_nf && p_nf->Symb.NotEmpty()) {
-				rData.NfSymb = p_nf->Symb;
-				dlg->getCtrlString(CTL_JOB_EXPVIEW_DL6STRUC, rData.Dl600_Name);
-				dlg->getCtrlString(CTL_JOB_EXPVIEW_OUT, rData.FileName);
-				ok = 1;
+		//
+		dlg = new ExecNfParamDialog(nf_mngr, nf_pool);
+		THROW(CheckDialogPtrErr(&dlg));
+		{
+			SetupStrAssocCombo(dlg, CTLSEL_JOB_EXPVIEW_FILT, nf_list, sel_nf_id, 0, 0, 0);
+			dlg->setCtrlString(CTL_JOB_EXPVIEW_DL6STRUC, rData.Dl600_Name);
+			FileBrowseCtrlGroup::Setup(dlg, CTLBRW_JOB_EXPVIEW_OUT, CTL_JOB_EXPVIEW_OUT, 1, 0, 0,
+				FileBrowseCtrlGroup::fbcgfFile|FileBrowseCtrlGroup::fbcgfAllowNExists);
+			dlg->setCtrlString(CTL_JOB_EXPVIEW_OUT, rData.FileName);
+			while(ok < 0 && ExecView(dlg) == cmOK) {
+				nf_id = dlg->getCtrlLong(CTLSEL_JOB_EXPVIEW_FILT);
+				const  PPNamedFilt * p_nf = nf_id ? nf_pool.GetByID(nf_id) : 0;
+				if(p_nf && p_nf->Symb.NotEmpty()) {
+					rData.NfSymb = p_nf->Symb;
+					dlg->getCtrlString(CTL_JOB_EXPVIEW_DL6STRUC, rData.Dl600_Name);
+					dlg->getCtrlString(CTL_JOB_EXPVIEW_OUT, rData.FileName);
+					ok = 1;
+				}
 			}
 		}
 	}
@@ -1952,6 +1995,17 @@ void PPView::PreprocessBrowser(PPViewBrowser * pBrw) {}
 int PPView::OnExecBrowser(PPViewBrowser *) { return -1; }
 int PPView::Detail(const void *, PPViewBrowser * pBrw) { return -1; }
 void PPView::ViewTotal() {}
+
+/*virtual*/bool PPView::GetPredefinedExportFormatList(StrAssocArray & rList) const // @v12.8.9
+{
+	rList.Z();
+	return false;
+}
+
+/*virtual*/int PPView::ImplementPredefinedFormatExport(long predefFormat, SString & rOutFilePath) // @v12.8.9
+{
+	return -1;
+}
 
 void PPView::Helper_FormatCycle(const PPCycleFilt & rCf, const PPCycleArray & rCa, LDATE dt, char * pBuf, size_t bufLen)
 {

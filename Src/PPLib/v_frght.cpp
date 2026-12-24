@@ -445,24 +445,51 @@ int PPViewFreight::FillTempTableRec(const BillTbl::Rec * pBillRec, TempFreightTb
 						pRec->AgentID = ext.AgentID;
 				}
 			}
-			if(Filt.Flags & FreightFilt::fShowChZnMarking) { // @v12.7.11
+			if(Filt.Flags & (FreightFilt::fShowChZnMarking|FreightFilt::fShowChZnMarking)) {
 				if(pack.Rec.ID || P_BObj->ExtractPacket(pBillRec->ID, &pack) > 0) {
-					uint   mark_count = 0;
-					const  int r = pack.GetChZnMarksCountIndicator(&mark_count);
-					pRec->ChZnMarkCount = static_cast<long>(mark_count);
-					if(P_BObj->GetConfig().Flags & BCF_EVALMARKCOUNTADEQ) { // @v12.7.12 @condition
-						pRec->ChZnMarkIndicator = static_cast<int16>(r);
+					if(Filt.Flags & FreightFilt::fShowChZnMarking) { // @v12.7.11
+						uint   mark_count = 0;
+						const  int r = pack.GetChZnMarksCountIndicator(&mark_count);
+						pRec->ChZnMarkCount = static_cast<long>(mark_count);
+						if(P_BObj->GetConfig().Flags & BCF_EVALMARKCOUNTADEQ) { // @v12.7.12 @condition
+							pRec->ChZnMarkIndicator = static_cast<int16>(r);
+						}
 					}
-				}
-			}
-			if(Filt.Flags & FreightFilt::fShowChZnMarking) { // @v12.8.8 
-				if(pack.Rec.ID || P_BObj->ExtractPacket(pBillRec->ID, &pack) > 0) {
-					SETIFZQ(P_EcrC, new ExtCodeRefCore);
-					if(P_EcrC) {
-						TSCollection <SCompoundError> err_list;
-						const   int abpr = P_EcrC->AnalyzeBillPacket(pack, err_list);
-						if(err_list.getCount()) {
-							// pRec->ChZnMarkVStatus
+					if(Filt.Flags & FreightFilt::fShowChZnMarking) { // @v12.8.8 
+						SETIFZQ(P_EcrC, new ExtCodeRefCore);
+						if(P_EcrC) {
+							TSCollection <SCompoundError> err_list;
+							const   int abpr = P_EcrC->AnalyzeBillPacket(pack, err_list);
+							uint32  chznmvs = 0;
+							if(abpr > 0) {
+								if(err_list.getCount()) {
+									for(uint i = 0; i < err_list.getCount(); i++) {
+										const  SCompoundError * p_err = err_list.at(i);
+										if(p_err) {
+											if(p_err->Code == PPERR_CHZNMARKPMFAULT_NOTFOUND) {
+												chznmvs |= chznmvsNotFound;
+											}
+											if(p_err->Code == PPERR_CHZNMARKPMFAULT_UNSUPPORTEDCAT) {
+												chznmvs |= chznmvsUnsupportedCategory;
+											}
+											else if(p_err->Code == PPERR_CHZNMARKPMFAULT_NOTOWNED) {
+												chznmvs |= chznmvsNotOwned;
+											}
+											else if(p_err->Code == PPERR_CHZNMARKPMFAULT_EXPIRY) {	
+												chznmvs |= chznmvsExpired;
+											}
+										}
+									}
+								}
+								else {
+									; // ok: марки есть и с ними все в порядке
+								}
+							}
+							else if(abpr < 0) {
+								assert(err_list.getCount() == 0);
+								chznmvs |= chznmvsNoAnyMark;
+							}
+							pRec->ChZnMarkVStatus = chznmvs;
 						}
 					}
 				}
@@ -629,8 +656,8 @@ int PPViewFreight::CellStyleFunc_(const void * pData, long col, int paintAction,
 					}
 				}
 			}
-			else if(r_col.OrgOffs == 17) { // ChZnMarkCount
-				int   msg_id = 0;
+			else if(r_col.OrgOffs == 18) { // ChZnMarkCount // @v12.8.9 +1
+				int    msg_id = 0;
 				if(p_hdr->ChZnMarkIndicator > 0) {
 					msg_id = TCELHLD_BILL_MARKCOUNT_OK;
 					ok = pStyle->SetFullCellColor(UiDescription::GetColorR(p_uid, p_cs, "marktoqttyadequacy_ok", SClrLightgreen));
@@ -645,6 +672,24 @@ int PPViewFreight::CellStyleFunc_(const void * pData, long col, int paintAction,
 					}
 				}
 			}
+			else if(r_col.OrgOffs == 19) { // @v12.8.9 ChZnMarkVStatus
+				if(p_hdr->ChZnMarkVStatus & chznmvsNotOwned) {
+					ok = pStyle->SetRightFigCircleColor(UiDescription::GetColorR(p_uid, p_cs, "chznmarkvstatus_notowned", SClrBlue));
+					pStyle->CatDescriptionText(PPLoadStringS(PPSTR_TCELHLD, TCELHLD_BILL_CHZNMARKVSTATUS_NOTOWNED, SLS.AcquireRvlStr()));
+				}
+				if(p_hdr->ChZnMarkVStatus & chznmvsExpired) {
+					ok = pStyle->SetLeftBottomCornerColor(UiDescription::GetColorR(p_uid, p_cs, "chznmarkvstatus_expired", SClrRed));
+					pStyle->CatDescriptionText(PPLoadStringS(PPSTR_TCELHLD, TCELHLD_BILL_CHZNMARKVSTATUS_EXPIRED, SLS.AcquireRvlStr()));
+				}
+				if(p_hdr->ChZnMarkVStatus & chznmvsUnsupportedCategory) {
+					ok = pStyle->SetFullCellColor(UiDescription::GetColorR(p_uid, p_cs, "chznmarkvstatus_unsupportedcat", SClrYellow));
+					pStyle->CatDescriptionText(PPLoadStringS(PPSTR_TCELHLD, TCELHLD_BILL_CHZNMARKVSTATUS_UNSUPPORTEDCAT, SLS.AcquireRvlStr()));					
+				}
+				else if(p_hdr->ChZnMarkVStatus & chznmvsNotFound) {
+					ok = pStyle->SetFullCellColor(UiDescription::GetColorR(p_uid, p_cs, "chznmarkvstatus_notfound", SColor(0xFF, 0xCA, 0x86)));
+					pStyle->CatDescriptionText(PPLoadStringS(PPSTR_TCELHLD, TCELHLD_BILL_CHZNMARKVSTATUS_NFOUND, SLS.AcquireRvlStr()));
+				}
+			}
 		}
 	}
 	return ok;
@@ -654,10 +699,16 @@ void PPViewFreight::PreprocessBrowser(PPViewBrowser * pBrw)
 {
 	if(pBrw) {
 		if(Filt.LocID == 0) {
-			pBrw->InsColumn(1, "@warehouse", 14, 0, 0, 0); // @v12.7.11 +#1
+			pBrw->InsColumn(1, "@warehouse", 15, 0, 0, 0); // @v12.7.11 +#1 // @v12.8.9 +1
 		}
-		if(Filt.Flags & FreightFilt::fShowChZnMarking) { // @v12.7.11
-			pBrw->InsColumn(3, "@chznmarkcount", 17, 0, NMBF_NOZERO, 0);
+		{
+			int   _pos = 3;
+			if(Filt.Flags & FreightFilt::fShowChZnMarking) { // @v12.7.11
+				pBrw->InsColumn(_pos++, "@chznmarkcount", 18, 0, NMBF_NOZERO, 0); // @v12.8.9 +1
+			}
+			if(Filt.Flags & FreightFilt::fShowChZnExtDiag) { // @v12.8.9
+				pBrw->InsColumn(_pos++, "@chznmarkvstatus", 19, 0, 0, 0);
+			}
 		}
 		pBrw->SetCellStyleFunc(CellStyleFunc, pBrw); // @v12.7.11
 	}
@@ -674,6 +725,7 @@ DBQuery * PPViewFreight::CreateBrowserQuery(uint * pBrwId, SString * pSubTitle)
 	DBE    dbe_memo;
 	//DBE    dbe_tm_despatch; // @v12.8.0
 	DBE    dbe_tm_arrival; // @v12.8.0
+	DBE    dbe_chznmarkvstatus; // @v12.8.9 empty (только цветовая индикация)
 	DBQuery * q = 0;
 	THROW(CheckTblPtr(tbl));
 	PPDbqFuncPool::InitObjNameFunc(dbe_ar,    PPDbqFuncPool::IdObjNameAr,  tbl->ObjectID);
@@ -681,6 +733,8 @@ DBQuery * PPViewFreight::CreateBrowserQuery(uint * pBrwId, SString * pSubTitle)
 	PPDbqFuncPool::InitObjNameFunc(dbe_loc,   PPDbqFuncPool::IdObjNameLoc, tbl->LocID);
 	PPDbqFuncPool::InitStrPoolRefFunc(dbe_ship, tbl->ShipNameP, &StrPool);
 	PPDbqFuncPool::InitObjNameFunc(dbe_memo, PPDbqFuncPool::IdObjMemoBill, tbl->BillID);
+	PPDbqFuncPool::InitObjNameFunc(dbe_chznmarkvstatus, PPDbqFuncPool::IdEmpty, tbl->ChZnMarkVStatus); // @v12.8.9
+	
 	// @v12.8.0 {
 	{
 		dbe_tm_arrival.init();
@@ -694,20 +748,22 @@ DBQuery * PPViewFreight::CreateBrowserQuery(uint * pBrwId, SString * pSubTitle)
 		tbl->Code,      //  #2
 		0L);
 	q->addField(tbl->ChZnMarkIndicator); // #3 // @v12.7.11 
-	q->addField(dbe_ar);         //  #4 // @v12.7.11 +1
-	q->addField(dbe_tm_arrival); //  #5 // @v12.7.11 +1
-	q->addField(dbe_ship);       //  #6 // @v12.7.11 +1
-	q->addField(tbl->PortName);  //  #7 // @v12.7.11 +1
-	q->addField(tbl->DlvrAddr);  //  #8 // @v12.7.11 +1
-	q->addField(tbl->Amount);    //  #9 // @v12.7.11 +1
-	q->addField(tbl->Brutto);    // #10 // @v12.7.11 +1
-	q->addField(tbl->Volume);    // #11 // @v12.7.11 +1
-	q->addField(tbl->PackCount); // #12 // @v12.7.11 +1
-	q->addField(tbl->Shipped);   // #13 // @v12.7.11 +1
-	q->addField(dbe_loc);        // #14 // @v12.7.11 +1
-	q->addField(dbe_agent);      // #15 // @v12.7.11 +1
-	q->addField(dbe_memo);       // #16 // @v12.7.11 +1
-	q->addField(tbl->ChZnMarkCount); // #17 // @v12.7.11 
+	q->addField(tbl->ChZnMarkVStatus);   // #4 // @v12.8.9 
+	q->addField(dbe_ar);         //  #5 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(dbe_tm_arrival); //  #6 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(dbe_ship);       //  #7 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(tbl->PortName);  //  #8 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(tbl->DlvrAddr);  //  #9 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(tbl->Amount);    // #10 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(tbl->Brutto);    // #11 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(tbl->Volume);    // #12 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(tbl->PackCount); // #13 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(tbl->Shipped);   // #14 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(dbe_loc);        // #15 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(dbe_agent);      // #16 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(dbe_memo);       // #17 // @v12.7.11 +1 // @v12.8.9 +1
+	q->addField(tbl->ChZnMarkCount);  // #18 // @v12.7.11 // @v12.8.9 +1
+	q->addField(dbe_chznmarkvstatus); // #19 // @v12.8.9
 	
 	q->from(tbl, 0L);
 	if(Filt.Order == OrdByBillID)

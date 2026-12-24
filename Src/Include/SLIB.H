@@ -8913,6 +8913,7 @@ DECL_CMPFUNC(int64);
 DECL_CMPFUNC(uint64); // @v12.3.9
 DECL_CMPFUNC(uint);
 DECL_CMPFUNC(double);
+DECL_CMPFUNC(double_desc); // @v12.8.9
 DECL_CMPFUNC(float); // @v12.5.3
 DECL_CMPFUNC(_2long);
 DECL_CMPFUNC(_2long_desc); // @v12.8.6 Тоже, что и DECL_CMPFUNC(_2long), но в порядке убывания величин
@@ -12562,6 +12563,8 @@ public:
 	SRegExpSet();
 	~SRegExpSet();
 	int    RegisterRe(const char * pRe, long * pHandler);
+	int    RegisterRe(const char * pRe, long fixedHandler); // @v12.8.9
+	const  SRegExp2 * GetRe(long handler) const; // @v12.8.9
 protected:
 	int    InitReNumber();
 	int    InitReHex();
@@ -14962,7 +14965,11 @@ public:
 		const  Item * GetItemByRefC(int64 ref) const;
 		Item * GetItemByRef(int64 ref);
 
+		enum {
+			fRoundingFailed = 0x0001, // Попытка применить правило финального округления суммы потерпела неудачу
+		};
 		int    RuleId;
+		uint   Flags;
 		double TotalDiscount;
 	};
 	DiscountDistribution();

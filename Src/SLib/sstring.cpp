@@ -269,6 +269,11 @@ SRegExpSet::~SRegExpSet()
 	ZDELETE(P_RePhone);
 }
 
+const SRegExp2 * SRegExpSet::GetRe(long handler) const // @v12.8.9
+{
+	return (checkirange(static_cast<int>(handler), 1, ReList.getCountI())) ? ReList.at(handler-1) : nullptr;
+}
+
 int SRegExpSet::RegisterRe(const char * pRe, long * pHandler)
 {
 	long   handler = 0;
@@ -279,6 +284,36 @@ int SRegExpSet::RegisterRe(const char * pRe, long * pHandler)
 	}
 	ASSIGN_PTR(pHandler, handler);
 	return BIN(handler);
+}
+
+int SRegExpSet::RegisterRe(const char * pRe, long fixedHandler) // @v12.8.9
+{
+	int    ok = 1;
+	if(fixedHandler > 0 && fixedHandler <= 10000) {
+		if(fixedHandler <= ReList.getCountI()) {
+			const SRegExp2 * p_ex = ReList.at(fixedHandler-1);
+			if(p_ex) {
+				ok = 0; // handler is busy
+			}
+		}
+		else {
+			while(ReList.getCountI() < fixedHandler) {
+				ReList.insert(nullptr);
+			}
+		}
+		if(ok) {
+			SRegExp2 * p_re = new SRegExp2(pRe, cpANSI, SRegExp2::syntaxDefault, 0);
+			if(p_re) {
+				ReList.atPut(fixedHandler-1, p_re);
+			}
+			else {
+				ok = 0;
+			}
+		}
+	}
+	else
+		ok = 0; // invalid handler
+	return ok;
 }
 
 int SRegExpSet::InitReNumber()

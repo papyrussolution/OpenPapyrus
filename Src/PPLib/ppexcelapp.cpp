@@ -535,3 +535,495 @@ int PPViewBrowser::Helper_Export_Excel(SString & rResultFileName)
 	ZDELETE(p_app);
 	return ok;
 }
+//
+//
+//
+int PPViewAccAnlz::Export_pefSber1C(SString & rResultFileName) // @v12.8.9
+{
+	rResultFileName.Z();
+	int    ok = 1;
+#if (_MSC_VER >= 1920)
+	PPWait(1);
+	using namespace OpenXLSX;
+
+	SString temp_buf;
+	SString err_msg;
+	SString name;
+	SString path;
+	SString memo_buf;
+	AccAnlzTotal total;
+	AcctRel & r_acr_tbl = P_ATC->AccRel;
+	AcctRelTbl::Rec acr_rec;
+	PPMakeTempFileName("AccAnlz_Card", "xlsx", path);
+	GetTotal(&total);
+	try {
+		XLDocument doc;
+		doc.create(path.cptr(), OpenXLSX::XLForceOverwrite);
+		XLWorksheet wks = doc.workbook().worksheet("Sheet1");
+		//
+		// Инициализация палитры стилей, шрифтов и форматов чисел
+		//
+		XLCellFormats   & r_cell_formats = doc.styles().cellFormats();
+		XLNumberFormats & r_num_formats  = doc.styles().numberFormats();
+		XLFonts         & r_fonts        = doc.styles().fonts();
+
+		XLStyleIndex a1_fmt_idx  = wks.cell(1, 1).cellFormat();
+		XLStyleIndex a1_font_idx = r_cell_formats[a1_fmt_idx].fontIndex();
+
+		// Формат даты
+		const uint32 nfmtid_date = 101;
+		XLStyleIndex nfmt_date_idx = r_num_formats.create();
+		r_num_formats[nfmt_date_idx].setNumberFormatId(nfmtid_date);
+		r_num_formats[nfmt_date_idx].setFormatCode("dd.mm.yyyy");
+
+		// Формат денежных сумм (2 знака)
+		const uint32 nfmtid_money = 102;
+		XLStyleIndex nfmt_money_idx = r_num_formats.create();
+		r_num_formats[nfmt_money_idx].setNumberFormatId(nfmtid_money);
+		r_num_formats[nfmt_money_idx].setFormatCode("#,##0.00");
+
+		// Шрифты
+		const XLStyleIndex reg_font_idx = r_fonts.create(r_fonts[a1_font_idx]);
+		r_fonts[reg_font_idx].setFontSize(9);
+
+		const XLStyleIndex bold_font_idx = r_fonts.create(r_fonts[a1_font_idx]);
+		r_fonts[bold_font_idx].setFontSize(9);
+		r_fonts[bold_font_idx].setBold();
+
+		const XLStyleIndex title_font_idx = r_fonts.create(r_fonts[a1_font_idx]);
+		r_fonts[title_font_idx].setFontSize(12);
+		r_fonts[title_font_idx].setBold();
+		//{
+			XLFills   & r_fills   = doc.styles().fills();
+			XLBorders & r_borders = doc.styles().borders();
+
+			// Зелёный фон шапки/итогов "как в 1С" (оттенок подберите под эталон)
+			XLStyleIndex fill_hdr_idx = r_fills.create();
+			r_fills[fill_hdr_idx].setFillType(XLPatternFill);
+			r_fills[fill_hdr_idx].setPatternType(XLPatternSolid);
+			r_fills[fill_hdr_idx].setColor(XLColor("ffddebd7")); // RGB(221,235,215)
+
+			// Тонкая рамка со всех сторон — сетка таблицы
+			XLStyleIndex bdr_thin_idx = r_borders.create();
+			r_borders[bdr_thin_idx].setLeft  (XLLineStyleThin, XLColor("ff000000"));
+			r_borders[bdr_thin_idx].setRight (XLLineStyleThin, XLColor("ff000000"));
+			r_borders[bdr_thin_idx].setTop   (XLLineStyleThin, XLColor("ff000000"));
+			r_borders[bdr_thin_idx].setBottom(XLLineStyleThin, XLColor("ff000000"));
+
+			// Хелпер: шрифт + рамка + (опц.)заливка + (опц.)числовой формат + выравнивание
+			auto make_fmt = [&](XLStyleIndex font_idx, bool green, uint32 nfmtid, XLAlignmentStyle ha, XLAlignmentStyle va, bool wrap) -> XLStyleIndex {
+				XLStyleIndex idx = r_cell_formats.create();
+				r_cell_formats[idx].setFontIndex(font_idx);
+				r_cell_formats[idx].setBorderIndex(bdr_thin_idx);
+				r_cell_formats[idx].setApplyBorder(true);
+				if(green) {
+					r_cell_formats[idx].setFillIndex(fill_hdr_idx);
+					r_cell_formats[idx].setApplyFill(true);
+				}
+				if(nfmtid != 0) {
+					r_cell_formats[idx].setNumberFormatId(nfmtid);
+					r_cell_formats[idx].setApplyNumberFormat(true);
+				}
+				r_cell_formats[idx].alignment(XLCreateIfMissing).setHorizontal(ha);
+				r_cell_formats[idx].alignment(XLCreateIfMissing).setVertical(va);
+				if(wrap)
+					r_cell_formats[idx].alignment(XLCreateIfMissing).setWrapText(true);
+				r_cell_formats[idx].setApplyAlignment(true);
+				return idx;
+			};
+			// Табличные стили (все — с рамкой):
+			XLStyleIndex sty_text             = make_fmt(reg_font_idx,  false, 0,            XLAlignLeft,   XLAlignTop,    true);
+			XLStyleIndex sty_date             = make_fmt(reg_font_idx,  false, nfmtid_date,  XLAlignLeft,   XLAlignTop,    false);
+			XLStyleIndex sty_money            = make_fmt(reg_font_idx,  false, nfmtid_money, XLAlignRight,  XLAlignTop,    false);
+			XLStyleIndex sty_hdr              = make_fmt(bold_font_idx, true,  0,            XLAlignLeft,   XLAlignCenter, true);
+			XLStyleIndex sty_hdr_ctr          = make_fmt(bold_font_idx, true,  0,            XLAlignCenter, XLAlignCenter, true);
+			XLStyleIndex sty_bold_brd         = make_fmt(bold_font_idx, false, 0,            XLAlignLeft,   XLAlignCenter, false); // Д/К
+			XLStyleIndex sty_bold_money_brd   = make_fmt(bold_font_idx, false, nfmtid_money, XLAlignRight,  XLAlignCenter, false); // сальдо нач.
+			XLStyleIndex sty_green_bold       = make_fmt(bold_font_idx, true,  0,            XLAlignLeft,   XLAlignCenter, true);  // плашки
+			XLStyleIndex sty_green_bold_money = make_fmt(bold_font_idx, true,  nfmtid_money, XLAlignRight,  XLAlignCenter, false); // итоги
+
+			// Без рамки — для заголовка отчета (строка 2), как у вас было:
+			XLStyleIndex sty_bold = r_cell_formats.create();
+			r_cell_formats[sty_bold].setFontIndex(bold_font_idx);
+		//}
+		/*
+		// Стили ячеек: Обычный текст
+		XLStyleIndex sty_text = r_cell_formats.create();
+		r_cell_formats[sty_text].setFontIndex(reg_font_idx);
+
+		// Стили ячеек: Числа и Дата
+		XLStyleIndex sty_date = r_cell_formats.create();
+		r_cell_formats[sty_date].setFontIndex(reg_font_idx);
+		r_cell_formats[sty_date].setNumberFormatId(nfmtid_date);
+
+		XLStyleIndex sty_money = r_cell_formats.create();
+		r_cell_formats[sty_money].setFontIndex(reg_font_idx);
+		r_cell_formats[sty_money].setNumberFormatId(nfmtid_money);
+
+		// Стили ячеек: Жирный текст и Итоги
+		XLStyleIndex sty_bold = r_cell_formats.create();
+		r_cell_formats[sty_bold].setFontIndex(bold_font_idx);
+
+		// Стиль для шапки таблицы
+		XLStyleIndex sty_hdr = r_cell_formats.create();
+		r_cell_formats[sty_hdr].setFontIndex(bold_font_idx);
+		*/
+		XLStyleIndex sty_bold_money = r_cell_formats.create();
+		r_cell_formats[sty_bold_money].setFontIndex(bold_font_idx);
+		r_cell_formats[sty_bold_money].setNumberFormatId(nfmtid_money);
+
+		long row = 1;
+		//
+		// Шапка отчета (Организация, Название, Фильтры)
+		//
+		// Строка 1: Организация
+		GetMainOrgName(temp_buf);
+		if(temp_buf.NotEmpty()) {
+			temp_buf.Transf(CTRANSF_INNER_TO_UTF8);
+		}
+		else
+			PPLoadStringUtf8("org", temp_buf);
+		wks.cell(row, 1).value() = temp_buf.cptr();
+		row++;
+		// Строка 2: Заголовок ("Карточка счета ... за Период")
+		{
+			SString acc_code;
+			PPAccount acc_rec;
+			if(AccObj.Fetch(Filt.AcctId.AcID, &acc_rec) > 0) {
+				acc_code = acc_rec.Code;
+			}
+			else {
+				acc_code.CatChar('#').Cat(Filt.AcctId.AcID);
+			}
+			PPLoadStringS("accanlzcard", temp_buf).Space().Cat(acc_code);
+			if(!Filt.Period.IsZero()) {
+				//temp_buf.Cat(" за ").Cat(Filt.Period, 1);
+				temp_buf.Space().Cat(Filt.Period, 1);
+			}
+			temp_buf.Transf(CTRANSF_INNER_TO_UTF8);
+			wks.cell(row, 1).value() = temp_buf.cptr();
+			wks.cell(row, 1).setCellFormat(sty_bold);
+		}
+		row += 2; // Пропускаем строку
+
+		// Строка 4: Выводимые данные
+		PPLoadTextUtf8S(PPTXT_ACCANLZEXPSUBTITLE01, temp_buf); // temp_buf = "Выводимые данные: БУ (данные бухгалтерского учета)";
+		wks.cell(row, 1).value() = temp_buf.cptr();
+		row += 2;
+		//
+		// Табличная шапка (Строки 6-7 как на скриншоте)
+		//
+		/*{
+			const long hdr_beg_row = row;
+			// Колонки:
+			// 1: Период | 2: Документ | 3: Аналитика Дт | 4: Аналитика Кт 
+			// 5: Дебет (Счет) | 6: Дебет (Сумма) | 7: Кредит (Счет) | 8: Кредит (Сумма) 
+			// 9: Сальдо (Д/К) | 10: Сальдо (Сумма)
+			wks.cell(row, 1).value() = PPLoadStringUtf8S("daterange", temp_buf).cptr();
+			wks.cell(row, 2).value() = PPLoadStringUtf8S("document", temp_buf).cptr();
+			wks.cell(row, 3).value() = PPLoadTextUtf8S(PPTXT_ACCANLZEXP_ARDBT, temp_buf).cptr(); //"Аналитика Дт";
+			wks.cell(row, 4).value() = PPLoadTextUtf8S(PPTXT_ACCANLZEXP_ARCRT, temp_buf).cptr(); //"Аналитика Кт";
+			wks.cell(row, 5).value() = PPLoadStringUtf8S("debit", temp_buf).cptr();
+			wks.cell(row, 7).value() = PPLoadStringUtf8S("credit", temp_buf).cptr();
+			wks.cell(row, 9).value() = PPLoadStringUtf8S("saldo_current", temp_buf).cptr();
+			row++;
+			wks.cell(row, 5).value() = PPLoadStringUtf8S("account", temp_buf).cptr();
+			wks.cell(row, 7).value() = PPLoadStringUtf8S("account", temp_buf).cptr();
+
+			// Применяем стиль шапки ко всем ячейкам диапазона шапки
+			XLCellRange hdr_range = wks.range(XLCellReference(hdr_beg_row, 1), XLCellReference(row, 10));
+			hdr_range.setFormat(sty_hdr);
+			row++;
+		}*/
+		//{
+			const long hdr_beg_row = row;     // 6
+			const long hdr_end_row = row + 1; // 7
+
+			auto merge_range = [&](long r1, uint16 c1, long r2, uint16 c2) {
+				wks.mergeCells(wks.range(XLCellReference(r1, c1), XLCellReference(r2, c2)), XLEmptyHiddenCells);
+			};
+
+			// Значения — только в левых верхних ячейках будущих объединений
+			wks.cell(hdr_beg_row, 1).value() = PPLoadStringUtf8S("daterange", temp_buf).cptr();
+			wks.cell(hdr_beg_row, 2).value() = PPLoadStringUtf8S("document", temp_buf).cptr();
+			wks.cell(hdr_beg_row, 3).value() = PPLoadTextUtf8S(PPTXT_ACCANLZEXP_ARDBT, temp_buf).cptr();
+			wks.cell(hdr_beg_row, 4).value() = PPLoadTextUtf8S(PPTXT_ACCANLZEXP_ARCRT, temp_buf).cptr();
+			wks.cell(hdr_beg_row, 5).value() = PPLoadStringUtf8S("debit", temp_buf).cptr();
+			wks.cell(hdr_beg_row, 7).value() = PPLoadStringUtf8S("credit", temp_buf).cptr();
+			wks.cell(hdr_beg_row, 9).value() = PPLoadStringUtf8S("saldo_current", temp_buf).cptr();
+			wks.cell(hdr_end_row, 5).value() = PPLoadStringUtf8S("account", temp_buf).cptr();
+			wks.cell(hdr_end_row, 7).value() = PPLoadStringUtf8S("account", temp_buf).cptr();
+
+			// Фон/рамка — на КАЖДУЮ ячейку A6:J7, иначе объединённая ячейка будет залита частично
+			wks.range(XLCellReference(hdr_beg_row, 1), XLCellReference(hdr_end_row, 10)).setFormat(sty_hdr);
+			wks.cell(hdr_beg_row, 5).setCellFormat(sty_hdr_ctr); // "Дебет" по центру
+			wks.cell(hdr_beg_row, 7).setCellFormat(sty_hdr_ctr); // "Кредит" по центру
+
+			// Объединения как на образце:
+			merge_range(hdr_beg_row, 1, hdr_end_row, 1); // Период       A6:A7
+			merge_range(hdr_beg_row, 2, hdr_end_row, 2); // Документ     B6:B7
+			merge_range(hdr_beg_row, 3, hdr_end_row, 3); // Аналитика Дт C6:C7
+			merge_range(hdr_beg_row, 4, hdr_end_row, 4); // Аналитика Кт D6:D7
+			merge_range(hdr_beg_row, 5, hdr_beg_row, 6); // Дебет        E6:F6
+			merge_range(hdr_beg_row, 7, hdr_beg_row, 8); // Кредит       G6:H6
+			merge_range(hdr_beg_row, 9, hdr_end_row, 10); // Текущее сальдо I6:J7
+			row = hdr_end_row + 1;
+		//}
+		//
+		// Начальное сальдо (Строка 8)
+		//
+		/*{
+			double cur_saldo = total.InRest.Get(0, 0); // Получение входящего остатка из анализа счета
+			wks.cell(row, 1).value() = PPLoadStringUtf8S("saldoin2", temp_buf).cptr(); // Сальдо на начало
+			wks.cell(row, 1).setCellFormat(sty_bold);
+			if(cur_saldo > 0.0001) {
+				wks.cell(row, 9).value() = PPLoadStringUtf8S("debit_ss", temp_buf).cptr(); //"Д"
+				wks.cell(row, 10).value() = cur_saldo;
+			}
+			else if(cur_saldo < -0.0001) {
+				wks.cell(row, 9).value() = PPLoadStringUtf8S("credit_ss", temp_buf).cptr(); //"К"
+				wks.cell(row, 10).value() = -cur_saldo;
+			}
+			wks.cell(row, 9).setCellFormat(sty_bold);
+			wks.cell(row, 10).setCellFormat(sty_bold_money);
+			row++;
+		}*/
+		//{
+			double cur_saldo = total.InRest.Get(0, 0);
+			const long saldo_row = row;
+			wks.cell(saldo_row, 1).value() = PPLoadStringUtf8S("saldoin2", temp_buf).cptr();
+			// Зелёная плашка на всю ширину до колонок сальдо (A8:H8), затем объединение
+			wks.range(XLCellReference(saldo_row, 1), XLCellReference(saldo_row, 8)).setFormat(sty_green_bold);
+			merge_range(saldo_row, 1, saldo_row, 8);
+			if(cur_saldo > 0.0001) {
+				wks.cell(saldo_row, 9).value() = PPLoadStringUtf8S("debit_ss", temp_buf).cptr();
+				wks.cell(saldo_row, 10).value() = cur_saldo;
+			}
+			else if(cur_saldo < -0.0001) {
+				wks.cell(saldo_row, 9).value() = PPLoadStringUtf8S("credit_ss", temp_buf).cptr();
+				wks.cell(saldo_row, 10).value() = -cur_saldo;
+			}
+			// Д/К и сумма начального сальдо — на белом фоне, как на образце
+			wks.cell(saldo_row, 9).setCellFormat(sty_bold_brd);
+			wks.cell(saldo_row, 10).setCellFormat(sty_bold_money_brd);
+			row++;
+		//}
+		//OpenXLSX::XLStyleIndex title_fmt_idx = 0;
+		//wks.range(XLCellReference(6, 1), XLCellReference(8, 10)).setFormat(title_fmt_idx);
+		//
+		// Вывод движений (Итерация по записям карточки)
+		//
+		double total_debit = 0.0;
+		double total_credit = 0.0;
+		ArticleTbl::Rec ar_rec;
+		AccAnlzViewItem item;
+		long counter = 0;
+		for(InitIteration(); NextIteration(&item) > 0; counter++) {
+			Acct dbt_ac;
+			Acct crd_ac;
+			AccIdent dbt_aci;
+			AccIdent crd_aci;
+
+			PPWaitLong(counter);
+			// 1. Дата
+			if(checkdate(item.Dt)) {
+				wks.cell(row, 1).value() = XLDateTime(item.Dt.GetOleDate());
+				wks.cell(row, 1).setCellFormat(sty_date);
+			}
+			// 2. Документ
+			{
+				//(temp_buf = item.DocText).Strip().Transf(CTRANSF_INNER_TO_UTF8);
+				BillTbl::Rec bill_rec;
+				temp_buf.Z();
+				if(P_BObj->Fetch(item.BillID, &bill_rec) > 0) {
+					PPOprKind2 op_rec;
+					GetOpData(bill_rec.OpID, &op_rec);
+					temp_buf.Cat(bill_rec.Code).CatDiv(';', 2).Cat(op_rec.Name);
+					P_BObj->P_Tbl->GetItemMemo(bill_rec.ID, memo_buf);
+					if(memo_buf.NotEmptyS()) {
+						temp_buf.CatDiv(';', 2).Cat(memo_buf);
+					}
+					temp_buf.Transf(CTRANSF_INNER_TO_UTF8);
+				}
+				wks.cell(row, 2).value() = temp_buf.cptr();
+				wks.cell(row, 2).setCellFormat(sty_text);
+			}
+			{
+				Acct this_ac;
+				Acct other_ac;
+				AccIdent this_aci;
+				AccIdent other_aci;
+				{
+					if(r_acr_tbl.Fetch_(item.ThisAccRelID, &acr_rec) > 0) {
+						this_ac = acr_rec;
+						this_aci.Set(acr_rec.AccID, acr_rec.ArticleID);
+					}
+					else {
+						this_ac.Z();
+					}
+				}
+				{
+					if(r_acr_tbl.Fetch_(item.AccRelID, &acr_rec) > 0) {
+						other_ac = acr_rec;
+						other_aci.Set(acr_rec.AccID, acr_rec.ArticleID);
+					}
+					else {
+						other_ac.Z();
+					}
+				}
+				if(item.DbtAmt != 0.0) {
+					dbt_ac = this_ac;
+					dbt_aci = this_aci;
+					crd_ac = other_ac;
+					crd_aci = other_aci;
+				}
+				else if(item.CrdAmt != 0.0) {
+					dbt_ac = other_ac;
+					dbt_aci = other_aci;
+					crd_ac = this_ac;
+					crd_aci = this_aci;
+				}
+			}
+			{
+				{ // 3. Аналитика Дт
+					if(ArObj.Fetch(dbt_aci.ArID, &ar_rec) > 0) {
+						(temp_buf = ar_rec.Name).Transf(CTRANSF_INNER_TO_UTF8);
+					}
+					else
+						temp_buf.Z();
+					//(temp_buf = item.ArticleDtText).Strip().Transf(CTRANSF_INNER_TO_UTF8);
+					wks.cell(row, 3).value() = temp_buf.cptr();
+					wks.cell(row, 3).setCellFormat(sty_text);
+				}
+				{ // 4. Аналитика Кт
+					if(ArObj.Fetch(crd_aci.ArID, &ar_rec) > 0) {
+						(temp_buf = ar_rec.Name).Transf(CTRANSF_INNER_TO_UTF8);
+					}
+					else
+						temp_buf.Z();
+					//(temp_buf = item.ArticleKtText).Strip().Transf(CTRANSF_INNER_TO_UTF8);
+					wks.cell(row, 4).value() = temp_buf.cptr();
+					wks.cell(row, 4).setCellFormat(sty_text);
+				}
+				// 5-6. Дебет (Счет + Сумма)
+				/*if(item.DbtAmt != 0.0)*/{
+					{
+						dbt_ac.ToStr(ACCF_DELDOT|ACCF_BAL, temp_buf);
+						temp_buf.Transf(CTRANSF_INNER_TO_UTF8);
+						wks.cell(row, 5).value() = temp_buf.cptr();
+						wks.cell(row, 5).setCellFormat(sty_text);
+					}
+					if(item.DbtAmt != 0.0)
+						wks.cell(row, 6).value() = (double)item.DbtAmt;
+					wks.cell(row, 6).setCellFormat(sty_money);
+					total_debit += item.DbtAmt;
+					cur_saldo   += item.DbtAmt;
+				}
+				// 7-8. Кредит (Счет + Сумма)
+				/*if(item.CrdAmt != 0.0)*/{
+					{
+						crd_ac.ToStr(ACCF_DELDOT|ACCF_BAL, temp_buf);
+						temp_buf.Transf(CTRANSF_INNER_TO_UTF8);
+						wks.cell(row, 7).value() = temp_buf.cptr();
+						wks.cell(row, 7).setCellFormat(sty_text);
+					}
+					if(item.CrdAmt != 0.0)
+						wks.cell(row, 8).value() = (double)item.CrdAmt;
+					wks.cell(row, 8).setCellFormat(sty_money);
+					total_credit += item.CrdAmt;
+					cur_saldo    -= item.CrdAmt;
+				}
+			}
+			// 9-10. Текущее сальдо
+			if(cur_saldo >= 0.0) {
+				wks.cell(row, 9).value() = PPLoadStringUtf8S("debit_ss", temp_buf).cptr(); //"Д"
+				wks.cell(row, 10).value() = cur_saldo;
+			}
+			else {
+				wks.cell(row, 9).value() = PPLoadStringUtf8S("credit_ss", temp_buf).cptr(); //"К";
+				wks.cell(row, 10).value() = -cur_saldo;
+			}
+			wks.cell(row, 9).setCellFormat(sty_text);
+			wks.cell(row, 10).setCellFormat(sty_money);
+			row++;
+		}
+		//
+		// Итоговая строка (Обороты за период и сальдо на конец)
+		//
+		/*{
+			wks.cell(row, 1).value() = PPLoadTextUtf8S(PPTXT_ACCANLZEXPTOTAL01, temp_buf).cptr(); // "Обороты за период и сальдо на конец";
+			wks.cell(row, 1).setCellFormat(sty_bold);
+			// Итого Дебет
+			wks.cell(row, 6).value() = total_debit;
+			wks.cell(row, 6).setCellFormat(sty_bold_money);
+			// Итого Кредит
+			wks.cell(row, 8).value() = total_credit;
+			wks.cell(row, 8).setCellFormat(sty_bold_money);
+			// Конечное сальдо
+			if(cur_saldo >= 0.0) {
+				wks.cell(row, 9).value() = PPLoadStringUtf8S("debit_ss", temp_buf).cptr(); //"Д"
+				wks.cell(row, 10).value() = cur_saldo;
+			}
+			else {
+				wks.cell(row, 9).value() = PPLoadStringUtf8S("credit_ss", temp_buf).cptr(); //"К"
+				wks.cell(row, 10).value() = -cur_saldo;
+			}
+			wks.cell(row, 9).setCellFormat(sty_bold);
+			wks.cell(row, 10).setCellFormat(sty_bold_money);
+		}*/
+		//{
+			const long total_row = row;
+			wks.cell(total_row, 1).value() = PPLoadTextUtf8S(PPTXT_ACCANLZEXPTOTAL01, temp_buf).cptr();
+			// Зелёным — всё, кроме колонки Д/К (колонка 9):
+			wks.range(XLCellReference(total_row, 1), XLCellReference(total_row, 8)).setFormat(sty_green_bold);
+			wks.cell(total_row, 10).setCellFormat(sty_green_bold_money);
+			// Подпись итогов объединяем до колонки 5, т.к. в колонке 6 — оборот Дт:
+			merge_range(total_row, 1, total_row, 5);
+			wks.cell(total_row, 6).value() = total_debit;
+			wks.cell(total_row, 6).setCellFormat(sty_green_bold_money);
+			wks.cell(total_row, 8).value() = total_credit;
+			wks.cell(total_row, 8).setCellFormat(sty_green_bold_money);
+			if(cur_saldo >= 0.0) {
+				wks.cell(total_row, 9).value() = PPLoadStringUtf8S("debit_ss", temp_buf).cptr();
+				wks.cell(total_row, 10).value() = cur_saldo;
+			}
+			else {
+				wks.cell(total_row, 9).value() = PPLoadStringUtf8S("credit_ss", temp_buf).cptr();
+				wks.cell(total_row, 10).value() = -cur_saldo;
+			}
+			wks.cell(total_row, 9).setCellFormat(sty_bold_brd);
+			wks.cell(total_row, 10).setCellFormat(sty_green_bold_money);
+		//}
+		{
+			wks.column(1).setWidth(11);   // Период
+			wks.column(2).setWidth(24);   // Документ
+			wks.column(3).setWidth(22);   // Аналитика Дт
+			wks.column(4).setWidth(22);   // Аналитика Кт
+			wks.column(5).setWidth(7);    // Счет Дт
+			wks.column(6).setWidth(13);   // Сумма Дт
+			wks.column(7).setWidth(7);    // Счет Кт
+			wks.column(8).setWidth(13);   // Сумма Кт
+			wks.column(9).setWidth(3.5);  // Д/К
+			wks.column(10).setWidth(14);  // Сальдо
+		}
+		//
+		// Сохранение файла
+		//
+		doc.save();
+		doc.close();
+		rResultFileName = path;
+	} catch(OpenXLSX::XLException exn) {
+		err_msg = exn.what();
+		//PPSetError(PPERR_OPENXLSX, err_msg);
+		ok = 0;
+	} catch(std::runtime_error exn) {
+		err_msg = exn.what();
+		//PPSetError(PPERR_OPENXLSX, err_msg);
+		ok = 0;
+	}
+	PPWait(0);
+#else
+	ok = 0;
+#endif
+	return ok;
+}

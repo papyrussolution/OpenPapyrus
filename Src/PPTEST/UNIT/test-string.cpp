@@ -1842,7 +1842,6 @@ SLTEST_FIXTURE(SString, SlTestFixtureSString)
 					total_len += sstrlen(F.P_StrList->at(i));
 			}
 		}
-		// @v11.7.10 {
 		else if(bm == 11) { // smemchr0
 			for(uint phase = 0; phase < max_strlen_phase; phase++) {
 				for(uint i = 0; i < scc; i++) {
@@ -1869,7 +1868,6 @@ SLTEST_FIXTURE(SString, SlTestFixtureSString)
 				}
 			}
 		}
-		// } @v11.7.10 
 	}
 	CATCH
 		CurrentStatus = ok = 0;

@@ -27,6 +27,7 @@ IMPL_CMPFUNC(uint64, i1, i2) { return COMPARE(*static_cast<const uint64 *>(i1), 
 IMPL_CMPFUNC(uint,  i1, i2)  { return COMPARE(*static_cast<const uint *>(i1), *static_cast<const uint *>(i2)); }
 IMPL_CMPFUNC(uintptr_t, i1, i2) { return COMPARE(*static_cast<const uintptr_t *>(i1), *static_cast<const uintptr_t *>(i2)); }
 IMPL_CMPFUNC(double, i1, i2)    { return COMPARE(*static_cast<const double *>(i1), *static_cast<const double *>(i2)); }
+IMPL_CMPFUNC(double_desc, i1, i2) { return COMPARE(*static_cast<const double *>(i2), *static_cast<const double *>(i1)); } // @v12.8.9
 IMPL_CMPFUNC(float, i1, i2)     { return COMPARE(*static_cast<const float *>(i1), *static_cast<const float *>(i2)); } // @v12.5.3
 IMPL_CMPFUNC(LDATE, d1, d2)     { return COMPARE(static_cast<const LDATE *>(d1)->v, static_cast<const LDATE *>(d2)->v); }
 IMPL_CMPFUNC(LDATETIME, d1, d2) { return cmp(*static_cast<const LDATETIME *>(d1), *static_cast<const LDATETIME *>(d2)); }

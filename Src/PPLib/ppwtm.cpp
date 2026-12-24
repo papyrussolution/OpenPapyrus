@@ -1992,8 +1992,8 @@ PPWhatmanWindow::PPWhatmanWindow(int mode) : TWindowBase(L"SLibWindowBase", wbcD
 	Tb.CreatePen_(penGrid, SPaintObj::psDash, 1.0f, SColor(0.7f));
 	Tb.CreatePen_(penSubGrid, SPaintObj::psDot, 1.0f, SColor(0.7f));
 	Tb.CreatePen_(penLayoutBorder, SPaintObj::psDot, 2.0f, SColor(SClrDarkgreen));
-	Tb.CreatePen_(penLayoutEvenBorder, SPaintObj::psSolid, 2.0f, SColor(0xC3, 0xDC, 0xE6)); // @v11.2.2 рамки лейаутов четного уровня 
-	Tb.CreatePen_(penLayoutOddBorder, SPaintObj::psSolid, 2.0f, SColor(0xB8, 0xBE, 0xFD)); // @v11.2.2 рамки лейаутов нечетного уровня 
+	Tb.CreatePen_(penLayoutEvenBorder, SPaintObj::psSolid, 2.0f, SColor(0xC3, 0xDC, 0xE6)); // рамки лейаутов четного уровня 
+	Tb.CreatePen_(penLayoutOddBorder, SPaintObj::psSolid, 2.0f, SColor(0xB8, 0xBE, 0xFD)); // рамки лейаутов нечетного уровня 
 	Tb.CreatePen_(penContainerCandidateBorder, SPaintObj::psSolid, 2.0f, SColor(SClrCoral));
 
 	W.SetTool(TWhatman::toolPenObjBorder, penObjBorder);
@@ -2007,8 +2007,8 @@ PPWhatmanWindow::PPWhatmanWindow(int mode) : TWindowBase(L"SLibWindowBase", wbcD
 	W.SetTool(TWhatman::toolPenGrid, penGrid);
 	W.SetTool(TWhatman::toolPenSubGrid, penSubGrid);
 	W.SetTool(TWhatman::toolPenLayoutBorder, penLayoutBorder);
-	W.SetTool(TWhatman::toolPenLayoutEvenBorder, penLayoutEvenBorder); // @v11.2.2
-	W.SetTool(TWhatman::toolPenLayoutOddBorder, penLayoutOddBorder); // @v11.2.2
+	W.SetTool(TWhatman::toolPenLayoutEvenBorder, penLayoutEvenBorder);
+	W.SetTool(TWhatman::toolPenLayoutOddBorder, penLayoutOddBorder);
 	W.SetTool(TWhatman::toolPenContainerCandidateBorder, penContainerCandidateBorder);
 	if(St.Mode == modeToolbox) {
 		TWhatmanToolArray::Param param;
@@ -2997,7 +2997,8 @@ int PPWhatmanWindow::EditParam()
 
 int PPWhatmanWindow::AddTool(const char * pObjSymb)
 {
-	int    ok = -1, r = 1;
+	int    ok = -1;
+	int    r = 1;
 	TWhatmanObject * p_obj = 0;
 	if(St.Mode == modeToolbox) {
 		TWhatmanToolArray::Item item;

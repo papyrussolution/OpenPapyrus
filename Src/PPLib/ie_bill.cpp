@@ -538,9 +538,6 @@ int DocNalogRu_Reader::ReadSingleXmlFile(const char * pFileName, FileInfo & rHea
 										p_item->VatRate = temp_buf.ToReal();
 									if(SXml::GetAttrib(p_n3, GetToken_Utf8(PPHSC_RU_WAREAMT), temp_buf))
 										p_item->PriceSum = temp_buf.ToReal();
-									if(SXml::GetAttrib(p_n3, GetToken_Utf8(PPHSC_RU_WAREARTICLE), temp_buf)) { // @v12.8.8
-										// ??? p_item->BuyerCode = temp_buf.Transf(CTRANSF_UTF8_TO_INNER);
-									}
 									for(const xmlNode * p_n4 = p_n3->children; p_n4; p_n4 = p_n4->next) {
 										if(SXml::IsName(p_n4, GetToken_Utf8(PPHSC_RU_GTD))) { // @v12.7.9 Сведения о декларации на товары
 											if(SXml::GetAttrib(p_n4, GetToken_Utf8(PPHSC_RU_GTD_COUNTRYCODE), temp_buf)) { // @v12.7.9 Цифровой код страны происхождения товара (графа 10 счета-фактуры)
@@ -561,8 +558,11 @@ int DocNalogRu_Reader::ReadSingleXmlFile(const char * pFileName, FileInfo & rHea
 										}
 										else if(SXml::IsName(p_n4, GetToken_Utf8(PPHSC_RU_WAREEXTRAINFO))) {
 											// PPHSC_RU_WAREEXTRAINFO
-											// PPHSC_RU_WARECODE
-											//
+											// PPHSC_RU_WAREARTICLE "АртикулТов"
+											// PPHSC_RU_WARECODE    "КодТов"
+											if(SXml::GetAttrib(p_n3, GetToken_Utf8(PPHSC_RU_WAREARTICLE), temp_buf)) { // @v12.8.9
+												p_item->GoodsArticle = temp_buf.Transf(CTRANSF_UTF8_TO_INNER);
+											}
 											if(SXml::GetAttrib(p_n4, GetToken_Utf8(PPHSC_RU_WARETYPE), temp_buf)) {
 											}
 											if(SXml::GetAttrib(p_n4, GetToken_Utf8(PPHSC_RU_UNITNAME), temp_buf)) {
@@ -578,7 +578,7 @@ int DocNalogRu_Reader::ReadSingleXmlFile(const char * pFileName, FileInfo & rHea
 													p_item->GTIN = temp_buf;
 												}
 												else if(temp_buf.Len() >= 4) { // @v12.7.4 5-->4
-													p_item->NonEAN_Code = temp_buf;
+													p_item->NonEAN_Code = temp_buf.Transf(CTRANSF_UTF8_TO_INNER); // @v12.8.9 .Transf(CTRANSF_UTF8_TO_INNER)
 												}
 											}
 											for(const xmlNode * p_n5 = p_n4->children; p_n5; p_n5 = p_n5->next) {
@@ -5595,6 +5595,7 @@ int PPBillImporter::Run()
 									PPID   goods_id = 0;
 									Goods2Tbl::Rec goods_rec;
 									BarcodeTbl::Rec bc_rec;
+									ArGoodsCodeTbl::Rec ar_code_rec;
 									barcode.Z();
 									ar_code.Z();
 									if(p_item->GTIN.NotEmpty()) {
@@ -5622,7 +5623,6 @@ int PPBillImporter::Run()
 									if(!goods_id) {
 										if(p_item->NonEAN_Code.NotEmpty()) {
 											if(seller_ar_id) {
-												ArGoodsCodeTbl::Rec ar_code_rec;
 												if(GObj.P_Tbl->SearchByArCode(seller_ar_id, p_item->NonEAN_Code, &ar_code_rec, &goods_rec) > 0) {
 													goods_id = goods_rec.ID;
 												}
@@ -5637,6 +5637,31 @@ int PPBillImporter::Run()
 											}
 										}
 									}
+									// @v12.8.9 {
+									if(!goods_id) {
+										if(p_item->GoodsArticle.NotEmpty()) {
+											if(GObj.SearchByBarcode(p_item->GoodsArticle, &bc_rec, &goods_rec, 0/*disable adopt mode*/) > 0) {
+												goods_id = goods_rec.ID;
+											}
+											else {
+												if(p_item->GoodsArticle.Len() == 14 && p_item->GoodsArticle.C(0) == '0') {
+													(temp_buf = p_item->GoodsArticle).ShiftLeftChr('0');
+													if(GObj.SearchByBarcode(temp_buf, &bc_rec, &goods_rec, 0/*disable adopt mode*/) > 0) {
+														goods_id = goods_rec.ID;
+													}
+												}
+											}
+											if(!goods_id) {
+												if(seller_ar_id) {
+													if(GObj.P_Tbl->SearchByArCode(seller_ar_id, p_item->GoodsArticle, &ar_code_rec, &goods_rec) > 0) {
+														goods_id = goods_rec.ID;
+													}
+													ar_code = p_item->GoodsArticle;
+												}
+											}
+										}
+									}
+									// } @v12.8.9
 									if(!goods_id) {
 										if(p_item->GoodsName.NotEmpty() && GObj.SearchByName(p_item->GoodsName, &goods_id, &goods_rec) > 0) {
 											assert(goods_id == goods_rec.ID);
@@ -7747,6 +7772,21 @@ int DocNalogRu_Generator::WriteWareInfoAddendum(const PPBillImpExpParam & rParam
 						WriteMarkListOnInvoiceItem3(P_X, wmlictxUnified, rParam, chzn_prod_type, chzn_int_qty, ext_codes_set);
 					}
 					else {
+						/*
+							это - фрагмент из приходной накладной для весового товара
+							<ДопСведТов ПрТовРаб="1" КодТов="4810268052309">
+								<НомСредИдентТов ПрПартМарк="048102680523092612051006">
+									<НомУпак>020481026805230937783103000267900</НомУпак>
+								</НомСредИдентТов>
+							</ДопСведТов>
+							//
+								<ДопСведТов КодТов="4810268052309" ГТИН="04810268052309" ПрТовРаб="1" АртикулТов="445039">
+								  <НомСредИдентТов>
+									<НомУпак>0204810268052309371</НомУпак>
+								  </НомСредИдентТов>
+								</ДопСведТов>
+
+						*/ 
 						// @v12.8.4 {
 						if(is_batch_mark > 0) {
 							assert(batch_mark.NotEmpty());
@@ -7759,8 +7799,10 @@ int DocNalogRu_Generator::WriteWareInfoAddendum(const PPBillImpExpParam & rParam
 									Совмещать оба способа в одной строке нельзя — документ обработается с ошибкой. 
 								*/
 								if(batch_gtin.NotEmpty()) {
+									n_marks.PutAttrib(GetToken_Ansi(PPHSC_RU_WAREIDENT_MANUFPART), EncText(temp_buf = batch_mark));
 									temp_buf.Z().Cat("02").Cat(batch_gtin).Cat("37").Cat(checkirange(chzn_int_qty, 1, 1000) ? chzn_int_qty : 1);
-									// @v12.8.5 (оператор эдо матерится на этот суффикс - видать, инфа была ложная) temp_buf.Cat("3103").CatLongZ(R0i(qtty_local * _goods_kg_ratio * 1000.0), 6);
+									// @v12.8.9 // @v12.8.5 (оператор эдо матерится на этот суффикс - видать, инфа была ложная) 
+									temp_buf.Cat("3103").CatLongZ(R0i(qtty_local * _goods_kg_ratio * 1000.0), 6); // @v12.8.9 
 									n_marks.PutInner(GetToken_Ansi(PPHSC_RU_WAREIDENT_PACKCODE), EncText(temp_buf));
 								}
 							}
@@ -8001,7 +8043,7 @@ int DocNalogRu_WriteBillBlock::WriteInvoiceItems_(bool correction)
 				goods_ar_code.Transf(CTRANSF_INNER_TO_OUTER);
 			}
 		}
-		if(correction) { // Корректирующий документа
+		if(correction) { // Корректирующий документ
 			double amt_wo_vat_before = 0.0;
 			double amt_wo_vat_after = 0.0;
 			double excise_sum_before = 0.0;

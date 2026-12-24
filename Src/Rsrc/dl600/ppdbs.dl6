@@ -65,13 +65,13 @@ file:
 // Первые 500 идентификаторов свойств зарезервированы за главным приложением.
 // Следующие 500 - за сторонними приложениями. Пользовательские свойства начинаются с 1001.
 //
-table Property {           // size=84+2048
-	long   ObjType;        // ->Reference.ObjType Тип объекта
-	long   ObjID;          // ->Reference.ObjID   Ид объекта
-	long   Prop;           // Ид свойства
-	raw    Text[64];       //
-	long   Val1;           // Значение 1
-	long   Val2;           // Значение 2
+table Property {     // size=84+2048
+	long   ObjType;  // ->Reference.ObjType Тип объекта
+	long   ObjID;    // ->Reference.ObjID   Ид объекта
+	long   Prop;     // Ид свойства
+	raw    Text[64]; //
+	long   Val1;     // Значение 1
+	long   Val2;     // Значение 2
 	blob   VT[2048];
 index:
 	ObjType, ObjID, Prop (dup mod); // #0
@@ -513,10 +513,10 @@ table Register {          // size=88
 	long   ExtID;         // @v9.0.4 Reserved-->ExtID Дополнительное значение.
 		// Для банковских счетов (PPREGT_BANKACCOUNT) трактуется как тип банковского счета.
 index:
-	ID         (unique);                                                                       // #0
-	ObjType, ObjID (anysegnull dup mod);                                                       // #1
+	ID         (unique);                        // #0
+	ObjType, ObjID (anysegnull dup mod);        // #1
 	// @v8.3.6 PsnID      (anysegnull dup mod); // #1
-	PsnEventID (anysegnull dup mod);                                                           // #2
+	PsnEventID (anysegnull dup mod);            // #2
 	//
 	// @v4.4.5 {
 	// Методы RegisterCore::Add и RegisterCore::Update
@@ -526,7 +526,7 @@ index:
 	// сочетания {RegTypeID, Serial, Num}.
 	// } @v4.4.5
 	//
-	RegTypeID, Serial, Num, UniqCntr (unique mod);            // #3
+	RegTypeID, Serial, Num, UniqCntr (unique mod); // #3
 	RegTypeID, Num, Serial, UniqCntr (unique mod); // @v8.2.3 // #4
 file:
 	"register.btr";
@@ -2080,12 +2080,12 @@ file:
 	"dls.btr";
 }
 
-table DlsObj {             // size=22
-	long   DlsID;          // ->DvcLoadingStat.ID
-	int16  ObjType;        // @#{PPOBJ_GOODS, PPOBJ_SCARD}
-	long   ObjID;          // ИД объекта (товар или дисконтная карта)
-	long   LVal;           // @v4.8.5 Для загрузки товаров на весы - PLU
-	double Val;            // Для товаров - цена, для дисконтных карт - процент скидки
+table DlsObj {      // size=22
+	long   DlsID;   // ->DvcLoadingStat.ID
+	int16  ObjType; // @#{PPOBJ_GOODS, PPOBJ_SCARD}
+	long   ObjID;   // ИД объекта (товар или дисконтная карта)
+	long   LVal;    // @v4.8.5 Для загрузки товаров на весы - PLU
+	double Val;     // Для товаров - цена, для дисконтных карт - процент скидки
 index:
 	ObjType, ObjID, DlsID (unique mod);
 	DlsID, ObjType, ObjID (unique mod); // @v4.8.5
@@ -2445,6 +2445,27 @@ file:
 	access=1;
 }
 //
+// Descr: Журнал запусков оптимизациооных задач.
+//
+table OptiTaskExecJournal { // @v12.8.9 @construction
+	autolong ID;
+	long   TaskID;
+	uint64 UedTmStart;
+	uint64 UedTmEnd;
+	long   ExecStatus;
+	uint32 ExecTimeMs;
+	long   Flags;
+	raw    Reserve[64];
+	blob   VT[1024];
+index:
+	ID (unique);
+	TaskID, UedTmStart (unique mod);
+file:
+	"optitej.btr";
+	compress;
+	vlr;
+}
+//
 // Системный журнал
 // @todo {
 //     Поля Action и ObjType сделать 2-байтовыми для сокращения размера записи
@@ -2512,8 +2533,7 @@ file:
 	access=1;
 }
 //
-// @construction
-// Сохраненные версии модифицированных и удаленных объектов.
+// Descr: Сохраненные версии модифицированных и удаленных объектов.
 // Записи с типом и идентификатором объекта 0 представляют собой
 // сохраненный контекст синхронизации, соответствующий версии системы SysVer.
 // Для таких записей Ver == SysVer (для индексации).
@@ -2561,231 +2581,6 @@ file:
 	access=1;
 }
 */
-//
-// Таблицы для интерфейса с кассовым модулем Кристалл-УКМ
-//
-table Cr_PosLoad {
-	lstring Cash_Code[21];   // Номер кассы в торговой системе
-	int16  DataType;         // Тип данных
-		//  0 - признак наличия данных для кассы
-		//  1 - товары
-		//  2 - штрих-код
-		//  3 - секции
-		//  4 - кассиры
-		//  7 - предельная цена товара
-		// 11 - Дисконтные карты
-	int32  KeyLongint;       // Код товара
-	lstring KeyString[31];   // Штрихкод, Табельный номер
-	lstring F_MODE[2];       // Режим  "+" - добавить, "-" - удалить
-	lstring F_FIRM_NAME[31]; // Товары: Наименование; Кассиры: Пароль
-	lstring F_ARTIKL[31];    // Товары: Артикул; ШК: Штрих код;
-		// Кассиры: Имя кассира; Секции: Наименоване секции
-	double  F_CONTR_COST;
-	lstring F_CURRENCY[4];   // Товары: Валюта
-	double  F_COST;          // Товары: Цена; ШК: Цена
-	lstring F_UNIT[6];       // Товары: Единица измерения //
-	lstring F_ORIGIN[3];     // Товары, ШК = "W0" - запрашивать количество
-	lstring F_GRCODE[10];    // Товары, ШК = Секции
-	lstring F_CODE[17];      // Товары, ШК = Код товара
-	double  F_QUANT;         // Товары: Количество; ШК: Количество по умолчанию
-	lstring F_STORE[7];      // Товары: Код склада
-	lstring F_BAR_CODE[14];  // Товары: Штрихкод
-	int16   F_GROOP1;        // Товары: Первый уровень классификатора
-	int16   F_GROOP2;
-	int16   F_GROOP3;
-	int16   F_GROOP4;
-	int16   F_GROOP5;
-	double  F_NDSX1;         // Товары: НПС
-	double  F_NDSX2;         // Товары = Ставка НДС
-	double  F_NDSX3;
-	double  F_NDSX4;
-	double  F_NDSX5;
-	lstring F_SERIA[11];     // Товары: характеристика 1
-	lstring F_BESTB[11];     // Товары: характеристика 2
-	lstring F_ENABLEX[2];    // Товары: Признак оприходования товара
-	double  F_PRESISION;     // Товары: Мерность товара; ШК: Скидка на штрих код
-	lstring F_CONTR_CODE[8];
-	lstring F_PARENT[5];
-	lstring F_RAW_MAT[7];
-	lstring F_COLOR[11];
-	lstring F_MODEL[8];
-	lstring F_SORT[4];
-	lstring F_SIZE[12];
-	date    F_MK_DATA;
-	double  F_PERCENT;
-	double  F_EXTRA_SUM;
-	date    F_DATE;
-	double  F_SUM;
-	time    F_MK_TIME;
-	int32   F_M_COD;
-	lstring F_S_COD[41];     // Кассиры: права доступа
-index:
-	Cash_Code, DataType, KeyLongint (dup mod);
-	Cash_Code, DataType, KeyString (dup mod);
-file:
-	"posload.btr";
-}
-
-table Cr_CredoPay {
-	lstring BarCode[23];    // Номер карты
-	date    PayDate;        // Дата операции
-	time    PayTime;        // Время операции
-	int16   PayType;        // Тип документа (ПКО-5,РКО-6,Чек-7)m 5
-	double  PaySumma;       // Сумма по операции (расход с минусом) +
-	double  RestSumma;      // Остаток по карте
-	long    CashCode;       // Номер кассы
-	lstring DocNumber[11];  // Номер документа (чека)
-	date    DocDate;        // Дата документа
-	int16   ShopIndex;      // Магазин
-	long    DiscCliID;      // Внутренний ID карты
-	long    Rezerv;         // Резерв
-index:
-	BarCode, PayDate, PayTime (unique mod);
-	CashCode, DocNumber, PayDate, BarCode (dup mod);
-	DiscCliID, DocDate, DocNumber, PayType (dup mod);
-file:
-	"credopay.btr";
-}
-
-table Cr_ZReport {
-	long   CashNumber;  // *
-	long   ZNumber;     // *
-	double ZSale;
-	double ZReturn;
-	double ZDiscount;
-	date   ZDate;       // *
-	time   ZTime;       // *
-	double ZCrSale;
-	double ZCrReturn;
-	double ZCrDiscount;
-	double TSale;
-	double TReturn;
-	double CrSale;
-	double CrReturn;
-	double CurMoney;
-index:
-	CashNumber, ZNumber (dup mod);
-	CashNumber, ZDate (dup mod);
-file:
-	"zreport.btr";
-}
-
-/*
-table Cr_Sale2 { // В рамках проекта 'Кристалл-SetRetail-gateway'
-	int32 NSmena;
-	double PriceNSP;
-	double SumNSP;
-	double SumNDS;
-	double Summa;
-	time Times;
-	double NDSx2;
-	double NDSx1;
-	lstring BestB[11];
-	lstring Seria[11];
-	double Ck_Disc;
-	double Ck_Disg;
-	lstring Ck_CurAbr[4];
-	double Ck_Curs;
-	int32 Ck_Number;
-	lstring Store[7];
-	double Price;
-	date DateOperation;
-	double Contr_Cost;
-	lstring Contr_Code[8];
-	int32 Ck_Card;
-	int32 Cash_Code;
-	lstring Cassir[11];
-	int32 Code;
-	int16 GrCode;
-	double Quant_S;
-	lstring Operation[2];
-	double Quant;
-}
-*/
-
-table Cr_Sale {
-	double  Quant;         // * Quantity
-	lstring Operation[2];  // * Код операции
-	date    DateOperation; // * Дата операции
-	double  Price;         // * Цена (руб)               // 22
-	lstring Store[7];      // Склад                      // 29
-	long    Ck_Number;     // * Номер чека               // 31
-	double  Ck_Curs;       // Курс валюты                // 39
-	lstring Ck_CurAbr[4];  // Аббревиатура валюты        // 43
-	double  Ck_Disg;       // Скидка на покупку в рублях //
-	double  Ck_Disc;       // * Скидка на чек в рублях
-	double  Quant_S;       //
-	int16   GrCode;        // Код группы товара
-	long    Code;          // * ИД товара
-	lstring Cassir[11];    // Кассир
-	long    Cash_Code;     // * Код кассы              ->Cr_ZReport.CashNumber
-	long    Ck_Card;       // * Код кредитной карты
-	lstring Contr_Code[8]; // Код поставщика
-	double  Contr_Cost;    // Цена поступления //
-	lstring Seria[11];
-	lstring BestB[11];
-	double  NDSx1;         // Ставка НДС, %
-	double  NDSx2;         // Ставка налога с продаж, %
-	time    Times;         // * Время продажи
-	double  Summa;         // * Сумма покупки (руб)
-	double  SumNDS;        // Сумма НДС (руб)
-	double  SumNSP;        // Сумма налога с продаж (руб)
-	double  PriceNSP;      // Продажная цена (руб)
-	long    NSmena;        // * Номер смены             ->Cr_ZReport.ZNumber
-index:
-	DateOperation, GrCode, Cash_Code, Ck_Number (dup mod); // #0
-	GrCode, DateOperation, Cash_Code, Ck_Number (dup mod); // #1
-	Cash_Code, Ck_Number, GrCode, Code, Price   (dup mod); // #2
-	DateOperation, Cash_Code, Ck_Number         (dup mod); // #3
-	DateOperation, Cassir, Cash_Code, Ck_Number (dup mod); // #4
-	Cassir, DateOperation, Cash_Code, Ck_Number (dup mod); // #5
-	DateOperation, GrCode, Code, Price          (dup mod); // #6
-	Code, DateOperation                         (dup mod); // #7
-	Cash_Code, NSmena                           (dup mod); // #8 // *
-file:
-	"sale.btr";
-}
-
-table Cr_CashAuth {
-	int16  ShopIndex;
-	int16  CashNumber;
-	int16  ZNumber;
-	long   CheckNumber;
-	int16  ID;
-	lstring CardNumber[20];
-	lstring AuthCode[10];
-	lstring Casher[11];
-	date   DateSale;
-	time   TimeSale;
-	int16  Depart;
-	long   Tovar;
-	double Price;
-	double Summa;
-index:
-	ShopIndex, CashNumber, ZNumber, CheckNumber, ID (unique mod);
-file:
-	"cashauth.btr";
-}
-
-table Cr_CashDCrd {
-	int16  ShopIndex;
-	int16  CashNumber;
-	int16  ZNumber;
-	int32  CheckNumber;
-	int16  CardType;
-	lstring CardNumber[23];
-	double DiscountRub;
-	double DiscountCur;
-	lstring Casher[11];
-	date   DateSale;
-	time   TimeSale;
-index:
-	ShopIndex, CashNumber, ZNumber, CheckNumber, CardType, CardNumber (unique mod);
-	CardType, CardNumber (dup mod);
-	DateSale, CardType, CardNumber (dup mod);
-file:
-	"cashdcrd.btr";
-}
 //
 // Таблица продаж
 //
@@ -3308,6 +3103,231 @@ index:
 file:
 	"tstajrnl.btr";
 	vlr;
+}
+//
+// Таблицы для интерфейса с кассовым модулем Кристалл-УКМ
+//
+table Cr_PosLoad {
+	lstring Cash_Code[21];   // Номер кассы в торговой системе
+	int16  DataType;         // Тип данных
+		//  0 - признак наличия данных для кассы
+		//  1 - товары
+		//  2 - штрих-код
+		//  3 - секции
+		//  4 - кассиры
+		//  7 - предельная цена товара
+		// 11 - Дисконтные карты
+	int32  KeyLongint;       // Код товара
+	lstring KeyString[31];   // Штрихкод, Табельный номер
+	lstring F_MODE[2];       // Режим  "+" - добавить, "-" - удалить
+	lstring F_FIRM_NAME[31]; // Товары: Наименование; Кассиры: Пароль
+	lstring F_ARTIKL[31];    // Товары: Артикул; ШК: Штрих код;
+		// Кассиры: Имя кассира; Секции: Наименоване секции
+	double  F_CONTR_COST;
+	lstring F_CURRENCY[4];   // Товары: Валюта
+	double  F_COST;          // Товары: Цена; ШК: Цена
+	lstring F_UNIT[6];       // Товары: Единица измерения //
+	lstring F_ORIGIN[3];     // Товары, ШК = "W0" - запрашивать количество
+	lstring F_GRCODE[10];    // Товары, ШК = Секции
+	lstring F_CODE[17];      // Товары, ШК = Код товара
+	double  F_QUANT;         // Товары: Количество; ШК: Количество по умолчанию
+	lstring F_STORE[7];      // Товары: Код склада
+	lstring F_BAR_CODE[14];  // Товары: Штрихкод
+	int16   F_GROOP1;        // Товары: Первый уровень классификатора
+	int16   F_GROOP2;
+	int16   F_GROOP3;
+	int16   F_GROOP4;
+	int16   F_GROOP5;
+	double  F_NDSX1;         // Товары: НПС
+	double  F_NDSX2;         // Товары = Ставка НДС
+	double  F_NDSX3;
+	double  F_NDSX4;
+	double  F_NDSX5;
+	lstring F_SERIA[11];     // Товары: характеристика 1
+	lstring F_BESTB[11];     // Товары: характеристика 2
+	lstring F_ENABLEX[2];    // Товары: Признак оприходования товара
+	double  F_PRESISION;     // Товары: Мерность товара; ШК: Скидка на штрих код
+	lstring F_CONTR_CODE[8];
+	lstring F_PARENT[5];
+	lstring F_RAW_MAT[7];
+	lstring F_COLOR[11];
+	lstring F_MODEL[8];
+	lstring F_SORT[4];
+	lstring F_SIZE[12];
+	date    F_MK_DATA;
+	double  F_PERCENT;
+	double  F_EXTRA_SUM;
+	date    F_DATE;
+	double  F_SUM;
+	time    F_MK_TIME;
+	int32   F_M_COD;
+	lstring F_S_COD[41];     // Кассиры: права доступа
+index:
+	Cash_Code, DataType, KeyLongint (dup mod);
+	Cash_Code, DataType, KeyString (dup mod);
+file:
+	"posload.btr";
+}
+
+table Cr_CredoPay {
+	lstring BarCode[23];    // Номер карты
+	date    PayDate;        // Дата операции
+	time    PayTime;        // Время операции
+	int16   PayType;        // Тип документа (ПКО-5,РКО-6,Чек-7)m 5
+	double  PaySumma;       // Сумма по операции (расход с минусом) +
+	double  RestSumma;      // Остаток по карте
+	long    CashCode;       // Номер кассы
+	lstring DocNumber[11];  // Номер документа (чека)
+	date    DocDate;        // Дата документа
+	int16   ShopIndex;      // Магазин
+	long    DiscCliID;      // Внутренний ID карты
+	long    Rezerv;         // Резерв
+index:
+	BarCode, PayDate, PayTime (unique mod);
+	CashCode, DocNumber, PayDate, BarCode (dup mod);
+	DiscCliID, DocDate, DocNumber, PayType (dup mod);
+file:
+	"credopay.btr";
+}
+
+table Cr_ZReport {
+	long   CashNumber;  // *
+	long   ZNumber;     // *
+	double ZSale;
+	double ZReturn;
+	double ZDiscount;
+	date   ZDate;       // *
+	time   ZTime;       // *
+	double ZCrSale;
+	double ZCrReturn;
+	double ZCrDiscount;
+	double TSale;
+	double TReturn;
+	double CrSale;
+	double CrReturn;
+	double CurMoney;
+index:
+	CashNumber, ZNumber (dup mod);
+	CashNumber, ZDate (dup mod);
+file:
+	"zreport.btr";
+}
+
+/*
+table Cr_Sale2 { // В рамках проекта 'Кристалл-SetRetail-gateway'
+	int32 NSmena;
+	double PriceNSP;
+	double SumNSP;
+	double SumNDS;
+	double Summa;
+	time Times;
+	double NDSx2;
+	double NDSx1;
+	lstring BestB[11];
+	lstring Seria[11];
+	double Ck_Disc;
+	double Ck_Disg;
+	lstring Ck_CurAbr[4];
+	double Ck_Curs;
+	int32 Ck_Number;
+	lstring Store[7];
+	double Price;
+	date DateOperation;
+	double Contr_Cost;
+	lstring Contr_Code[8];
+	int32 Ck_Card;
+	int32 Cash_Code;
+	lstring Cassir[11];
+	int32 Code;
+	int16 GrCode;
+	double Quant_S;
+	lstring Operation[2];
+	double Quant;
+}
+*/
+
+table Cr_Sale {
+	double  Quant;         // * Quantity
+	lstring Operation[2];  // * Код операции
+	date    DateOperation; // * Дата операции
+	double  Price;         // * Цена (руб)               // 22
+	lstring Store[7];      // Склад                      // 29
+	long    Ck_Number;     // * Номер чека               // 31
+	double  Ck_Curs;       // Курс валюты                // 39
+	lstring Ck_CurAbr[4];  // Аббревиатура валюты        // 43
+	double  Ck_Disg;       // Скидка на покупку в рублях //
+	double  Ck_Disc;       // * Скидка на чек в рублях
+	double  Quant_S;       //
+	int16   GrCode;        // Код группы товара
+	long    Code;          // * ИД товара
+	lstring Cassir[11];    // Кассир
+	long    Cash_Code;     // * Код кассы              ->Cr_ZReport.CashNumber
+	long    Ck_Card;       // * Код кредитной карты
+	lstring Contr_Code[8]; // Код поставщика
+	double  Contr_Cost;    // Цена поступления //
+	lstring Seria[11];
+	lstring BestB[11];
+	double  NDSx1;         // Ставка НДС, %
+	double  NDSx2;         // Ставка налога с продаж, %
+	time    Times;         // * Время продажи
+	double  Summa;         // * Сумма покупки (руб)
+	double  SumNDS;        // Сумма НДС (руб)
+	double  SumNSP;        // Сумма налога с продаж (руб)
+	double  PriceNSP;      // Продажная цена (руб)
+	long    NSmena;        // * Номер смены             ->Cr_ZReport.ZNumber
+index:
+	DateOperation, GrCode, Cash_Code, Ck_Number (dup mod); // #0
+	GrCode, DateOperation, Cash_Code, Ck_Number (dup mod); // #1
+	Cash_Code, Ck_Number, GrCode, Code, Price   (dup mod); // #2
+	DateOperation, Cash_Code, Ck_Number         (dup mod); // #3
+	DateOperation, Cassir, Cash_Code, Ck_Number (dup mod); // #4
+	Cassir, DateOperation, Cash_Code, Ck_Number (dup mod); // #5
+	DateOperation, GrCode, Code, Price          (dup mod); // #6
+	Code, DateOperation                         (dup mod); // #7
+	Cash_Code, NSmena                           (dup mod); // #8 // *
+file:
+	"sale.btr";
+}
+
+table Cr_CashAuth {
+	int16  ShopIndex;
+	int16  CashNumber;
+	int16  ZNumber;
+	long   CheckNumber;
+	int16  ID;
+	lstring CardNumber[20];
+	lstring AuthCode[10];
+	lstring Casher[11];
+	date   DateSale;
+	time   TimeSale;
+	int16  Depart;
+	long   Tovar;
+	double Price;
+	double Summa;
+index:
+	ShopIndex, CashNumber, ZNumber, CheckNumber, ID (unique mod);
+file:
+	"cashauth.btr";
+}
+
+table Cr_CashDCrd {
+	int16  ShopIndex;
+	int16  CashNumber;
+	int16  ZNumber;
+	int32  CheckNumber;
+	int16  CardType;
+	lstring CardNumber[23];
+	double DiscountRub;
+	double DiscountCur;
+	lstring Casher[11];
+	date   DateSale;
+	time   TimeSale;
+index:
+	ShopIndex, CashNumber, ZNumber, CheckNumber, CardType, CardNumber (unique mod);
+	CardType, CardNumber (dup mod);
+	DateSale, CardType, CardNumber (dup mod);
+file:
+	"cashdcrd.btr";
 }
 //
 // Справочники before v5.8.10

@@ -1851,15 +1851,49 @@ SLTEST_R(LocalStateBinderyCore) // @v12.5.9
 
 SLTEST_R(ChZnCode)
 {
+	int    bm = -1;
 	SString temp_buf;
 	SString out_buf;
-	(temp_buf = GetSuiteEntry()->InPath).SetLastSlash().Cat("chzn-marks.txt");
-	SFile f_in(temp_buf, SFile::mRead);
-	if(f_in.IsValid()) {
-		PPGetPath(PPPATH_TESTROOT, temp_buf);
-		(temp_buf = GetSuiteEntry()->OutPath).SetLastSlash().Cat("chzn-marks-result-regular_test.txt");
-		SFile f_out2(temp_buf, SFile::mWrite);
-		if(f_out2.IsValid()) {
+
+	if(pBenchmark == 0) 
+		bm = 0;
+	else if(sstreqi_ascii(pBenchmark, "bigset")) 
+		bm = 1;
+	if(bm == 0) {
+		(temp_buf = GetSuiteEntry()->InPath).SetLastSlash().Cat("chzn-marks.txt");
+		SFile f_in(temp_buf, SFile::mRead);
+		if(f_in.IsValid()) {
+			PPGetPath(PPPATH_TESTROOT, temp_buf);
+			(temp_buf = GetSuiteEntry()->OutPath).SetLastSlash().Cat("chzn-marks-result-regular_test.txt");
+			SFile f_out2(temp_buf, SFile::mWrite);
+			if(f_out2.IsValid()) {
+				uint   line_no = 0;
+				while(f_in.ReadLine(temp_buf, SFile::rlfChomp|SFile::rlfStrip)) {
+					line_no++;
+					size_t comment_pos = 0;
+					if(temp_buf.Search("///", 0, 0, &comment_pos)) {
+						temp_buf.Trim(comment_pos).Strip();
+					}
+					if(temp_buf.NotEmpty()) {
+						const  SString original_text(temp_buf);
+						GtinStruc gts;
+						(temp_buf = original_text).Transf(CTRANSF_UTF8_TO_INNER);
+						const  int pczcr = PPChZnPrcssr::ParseChZnCode(temp_buf, gts, 0);
+						const  int ntok = gts.GetSpecialNaturalToken();
+						SLCHECK_NZ(pczcr);
+						out_buf.Z().CR().Cat(original_text).Space().CatEq("parse-result", pczcr).CatChar('(').Cat(ntok).CatChar(')');
+						gts.Debug_Output(temp_buf);
+						out_buf.CR().Cat(temp_buf);
+						f_out2.WriteLine(out_buf);
+					}
+				}
+			}
+		}
+	}
+	else if(bm == 1) {
+		(temp_buf = GetSuiteEntry()->InPath).SetLastSlash().Cat("chzn-marks-profile.txt");
+		SFile f_in(temp_buf, SFile::mRead);
+		if(f_in.IsValid()) {
 			while(f_in.ReadLine(temp_buf, SFile::rlfChomp|SFile::rlfStrip)) {
 				size_t comment_pos = 0;
 				if(temp_buf.Search("///", 0, 0, &comment_pos)) {
@@ -1869,13 +1903,7 @@ SLTEST_R(ChZnCode)
 					const  SString original_text(temp_buf);
 					GtinStruc gts;
 					(temp_buf = original_text).Transf(CTRANSF_UTF8_TO_INNER);
-					const  int pczcr = PPChZnPrcssr::ParseChZnCode(temp_buf, gts, 0);
-					const  int ntok = gts.GetSpecialNaturalToken();
-					SLCHECK_NZ(pczcr);
-					out_buf.Z().CR().Cat(original_text).Space().CatEq("parse-result", pczcr).CatChar('(').Cat(ntok).CatChar(')');
-					gts.Debug_Output(temp_buf);
-					out_buf.CR().Cat(temp_buf);
-					f_out2.WriteLine(out_buf);
+					PPChZnPrcssr::ParseChZnCode(temp_buf, gts, 0);
 				}
 			}
 		}
@@ -2649,21 +2677,15 @@ SLTEST_R(PPChZnPrcssr_EstimateQuantityAdequacy) // @v12.7.10
 
 SLTEST_R(CCheck_DiscountDistribution) // @v12.8.1 @construction
 {
+	bool   debug_mark = false;
 	SJson * p_js_in = 0;
 	const  char * p_in_file_name_list[] = {
 		"ccheck_list-01.json", "ccheck_list-02.json"
 	};
-	//SString out_file_name_00(MakeOutputFilePath("ccheck_list-00.json"));
-	//SString out_file_name_01(MakeOutputFilePath("ccheck_list-meth01.json"));
-	//SString out_file_name_02(MakeOutputFilePath("ccheck_list-meth02.json"));
 	SString out_file_name_csv_log(MakeOutputFilePath("discount_distribution.csv"));
-	//SJson * p_js_out00 = 0;
-	//SJson * p_js_out01 = 0;
-	//SJson * p_js_out02 = 0;
-	//TSCollection <CCheckPacket> cc_list_out00;
-	//TSCollection <CCheckPacket> cc_list_out01;
-	//TSCollection <CCheckPacket> cc_list_out02;
 	uint  cc_idx = 0;
+	uint  final_rounding_try_count = 0;
+	uint  final_rounding_success_count = 0;
 	StatBase diff_dis_stat_01;
 	StatBase diff_dis_stat_02;
 	TSCollection <CCheckPacket> cc_list;
@@ -2701,6 +2723,7 @@ SLTEST_R(CCheck_DiscountDistribution) // @v12.8.1 @construction
 						CcTotal cct;
 						CCheckPacket::SetupTotalDiscountResult dr1;
 						CCheckPacket::SetupTotalDiscountResult dr2;
+						CCheckPacket::SetupTotalDiscountResult dr3;
 						CCheckPacket::SetupTotalDiscountResult round_dr1;
 						CCheckPacket::SetupTotalDiscountResult round_dr2;
 						p_cc->SetTotalDiscount__(0.0, 0); // Сбрасываем существующую скидку
@@ -2720,6 +2743,16 @@ SLTEST_R(CCheck_DiscountDistribution) // @v12.8.1 @construction
 							}
 							if(!feqeps(dr2.ReqDiscount, dr2.Discount, 1E-7)) {
 								diff_dis_stat_02.Step(fabs(dr2.ReqDiscount - dr2.Discount));
+							}
+						}
+						{ // Финальное округление суммы
+							CCheckPacket cc03(*p_cc);
+							const  int r = cc03.SetTotalDiscount_Debug(2, _pct_dis, CCheckPacket::stdfPctDis|CCheckPacket::stdfDebugFinalRounding, &dr3);
+							THROW(r);
+							final_rounding_try_count++;
+							if(r != 100) {
+								final_rounding_success_count++;
+								debug_mark = true;
 							}
 						}
 						_count++;
@@ -2796,6 +2829,7 @@ SLTEST_R(CCheck_DiscountDistribution) // @v12.8.1 @construction
 				CatEq("diff_dis_stat_02.Exp", diff_dis_stat_02.GetExp(), MKSFMTD_050).CR().
 				CatEq("diff_dis_stat_02.StdDev", diff_dis_stat_02.GetStdDev(), MKSFMTD_050).CR().
 				CatEq("diff_dis_stat_02.Max", diff_dis_stat_02.GetMax(), MKSFMTD_050).CR();
+			line_buf.Cat("final_rounding").CatDiv(':', 2).Cat(final_rounding_success_count).CatChar('/').Cat(final_rounding_try_count).CR(); // @v12.8.9
 			f_log.WriteLine(line_buf);
 		}
 	}

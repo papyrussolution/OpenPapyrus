@@ -3648,6 +3648,7 @@ int PPViewCCheck::ExportToJson()
 	CCheckViewItem item;
 	SString temp_buf;
 	PPIDArray cc_id_list;
+	StringSet ss_chzn_mark; // @v12.8.9
 	SJson js_result(SJson::tOBJECT);
 	SJson * p_js_list = SJson::CreateArr();
 	PPWait(1);
@@ -3661,6 +3662,15 @@ int PPViewCCheck::ExportToJson()
 		CCheckPacket cc_pack;
 		CCheckPacket cc_pack_debug;
 		if(P_CC->LoadPacket(cc_id, 0, &cc_pack) > 0) {
+			{
+				for(uint i = 0; i < cc_pack.GetCount(); i++) {
+					const CCheckLineTbl::Rec & r_cci = cc_pack.GetLineC(i);
+					cc_pack.GetLineTextExt(i+1, CCheckPacket::lnextChZnMark, temp_buf);
+					if(temp_buf.NotEmptyS()) {
+						ss_chzn_mark.add(temp_buf);
+					}
+				}
+			}
 			SJson * p_js_cc = cc_pack.ToJsonObj();
 			if(p_js_cc) {
 				if(SlDebugMode::CT()) {
@@ -3684,13 +3694,23 @@ int PPViewCCheck::ExportToJson()
 	p_js_list = 0;
 	{
 		SString file_path;
-		PPGetFilePath(PPPATH_OUT, "ccview_list.json", file_path);
-		js_result.ToStr(temp_buf);
 		{
+			PPGetFilePath(PPPATH_OUT, "ccview_list.json", file_path);
+			js_result.ToStr(temp_buf);
+			{
+				SFile f_out(file_path, SFile::mWrite);
+				THROW_SL(f_out.IsValid());
+				f_out.WriteLine(temp_buf.cptr());
+				ok = 1;
+			}
+		}
+		if(ss_chzn_mark.IsCountGreaterThan(0)) { // @v12.8.9
+			PPGetFilePath(PPPATH_OUT, "ccview_list_chzn.txt", file_path);
 			SFile f_out(file_path, SFile::mWrite);
 			THROW_SL(f_out.IsValid());
-			f_out.WriteLine(temp_buf.cptr());
-			ok = 1;
+			for(uint ssp = 0; ss_chzn_mark.get(&ssp, temp_buf);) {
+				f_out.WriteLine(temp_buf.CR());
+			}
 		}
 	}
 	CATCHZOK

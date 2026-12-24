@@ -101,7 +101,7 @@ SLTEST_R(UED)
 			SLCHECK_NZ(UED::BelongsToMeta(ued_, UED_META_SPHERDIR));
 			SphericalDirection sd_;
 			SLCHECK_NZ(UED::GetRaw_SphDir(ued_, sd_));
-			SLCHECK_NZ(sd_.IsEqTol(sd, 1e-5));
+			SLCHECK_NZ(sd_.IsEqTol(sd, 1E-5));
 		}
 	}/**/
 	{
@@ -188,8 +188,8 @@ SLTEST_R(UED)
 							double dist = 0.0;
 							SGeoPosLL gp_;
 							SLCHECK_NZ(UED::GetRaw_GeoLoc(ued_gp, gp_));
-							SLCHECK_EQ_TOL(gp_.Lat, gp.Lat, 1e-5);
-							SLCHECK_EQ_TOL(gp_.Lon, gp.Lon, 1e-5);
+							SLCHECK_EQ_TOL(gp_.Lat, gp.Lat, 1E-5);
+							SLCHECK_EQ_TOL(gp_.Lon, gp.Lon, 1E-5);
 							geo.Inverse(gp, gp_, &dist, 0, 0, 0, 0, 0, 0);
 							temp_buf.Z().CatEq("Distance", dist, MKSFMTD_030);								
 						}

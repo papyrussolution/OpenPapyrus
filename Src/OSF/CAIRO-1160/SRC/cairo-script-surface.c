@@ -2563,7 +2563,6 @@ static cairo_int_status_t _cairo_script_surface_show_text_glyphs(void * abstract
 				break;
 			}
 		}
-
 		if(n < num_clusters) {
 			_cairo_output_stream_puts(ctx->stream, "] [ ");
 			for(n = 0; n < num_clusters; n++) {
@@ -2583,10 +2582,8 @@ static cairo_int_status_t _cairo_script_surface_show_text_glyphs(void * abstract
 			status = _cairo_output_stream_destroy(base85_stream);
 			if(UNLIKELY(status))
 				goto BAIL;
-
 			_cairo_output_stream_puts(ctx->stream, "~>");
 		}
-
 		_cairo_output_stream_printf(ctx->stream,
 		    " //%s show-text-glyphs\n",
 		    _direction_to_string(backward));

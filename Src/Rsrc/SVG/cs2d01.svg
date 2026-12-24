@@ -1,0 +1,57 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Градиенты для деталей -->
+    <linearGradient id="sheetBg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F1F5F9"/>
+      <stop offset="1" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="partBlue" x1="10" y1="10" x2="28" y2="40" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="partTeal" x1="32" y1="10" x2="54" y2="36" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="partIndigo" x1="10" y1="44" x2="40" y2="54" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#4338CA"/>
+    </linearGradient>
+    <linearGradient id="partOrange" x1="32" y1="24" x2="42" y2="40" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F97316"/>
+      <stop offset="1" stop-color="#C2410C"/>
+    </linearGradient>
+    <!-- Паттерн штриховки для остатка (отходов) -->
+    <pattern id="wasteHatch" width="4" height="4" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="4" stroke="#94A3B8" stroke-width="1.5" />
+    </pattern>
+  </defs>
+
+  <!-- Исходный лист (База) -->
+  <rect x="6" y="6" width="52" height="52" rx="6" fill="url(#sheetBg)" stroke="#CBD5E1" stroke-width="2"/>
+
+  <!-- Зона остатка (Отходы) -->
+  <rect x="44" y="40" width="10" height="14" rx="2" fill="url(#wasteHatch)" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2"/>
+
+  <!-- Деталь 1: Большой синий блок -->
+  <rect x="10" y="10" width="18" height="30" rx="3" fill="url(#partBlue)"/>
+  
+  <!-- Деталь 2: Г-образная бирюзовая деталь (показывает сложный 2D раскрой) -->
+  <path d="M32 13C32 11.3431 33.3431 10 35 10H51C52.6569 10 54 11.3431 54 13V33C54 34.6569 52.6569 36 51 36H47C45.3431 36 44 34.6569 44 33V23C44 21.3431 42.6569 20 41 20H35C33.3431 20 32 18.6569 32 17V13Z" fill="url(#partTeal)"/>
+
+  <!-- Деталь 3: Оранжевая деталь, оптимально вписанная в Г-образную -->
+  <rect x="32" y="24" width="8" height="16" rx="2.5" fill="url(#partOrange)"/>
+
+  <!-- Деталь 4: Нижний индиго блок -->
+  <rect x="10" y="44" width="30" height="10" rx="3" fill="url(#partIndigo)"/>
+
+  <!-- Линии реза (Пунктир) -->
+  <line x1="30" y1="8" x2="30" y2="42" stroke="#EF4444" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 3"/>
+  <line x1="8" y1="42" x2="56" y2="42" stroke="#EF4444" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 3"/>
+  <line x1="42" y1="22" x2="42" y2="56" stroke="#EF4444" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 3"/>
+
+  <!-- Точка лазера / Акцент оптимизации -->
+  <circle cx="42" cy="42" r="3" fill="#EF4444"/>
+  <circle cx="42" cy="42" r="6" stroke="#EF4444" stroke-width="1.5" stroke-opacity="0.5"/>
+</svg>

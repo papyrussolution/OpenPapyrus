@@ -1058,7 +1058,7 @@ int BillFiltDialog::setDTS(const BillFilt * pFilt)
 		AddClusterAssoc(CTL_BILLFLT_ORDER, 2, BillFilt::ordByCode);
 		AddClusterAssoc(CTL_BILLFLT_ORDER, 3, BillFilt::ordByObject);
 		// @v12.5.11 {
-		if(this->resourceID == DLG_BILLFLT) { // Остальные диалоги пока не перевели на новый формат!
+		if(oneof2(this->resourceID, DLG_BILLFLT, DLG_BILLFLT_DRAFT)) { // Остальные диалоги пока не перевели на новый формат! // @v12.8.9 DLG_BILLFLT_DRAFT
 			AddClusterAssoc(CTL_BILLFLT_ORDER, 4, BillFilt::ordByContragentDateCode); 
 		}
 		// } @v12.5.11 
@@ -1124,13 +1124,11 @@ int BillFiltDialog::getDTS(BillFilt * pFilt)
 	THROW((Data.Flags & BillFilt::fDebtOnly) || AdjustPeriodToRights(temp_period, true));
 	Data.Period = temp_period;
 	Data.SortOrder = (int16)GetClusterData(CTL_BILLFLT_ORDER);
-	// @v11.7.4 {
 	if(getCtrlView(CTL_BILLFLT_MEMOTEXT)) {
 		SString temp_buf;
 		getCtrlString(CTL_BILLFLT_MEMOTEXT, temp_buf);
 		Data.PutExtStrData(BillFilt::extssMemoText, temp_buf);
 	}
-	// } @v11.7.4 
 	ASSIGN_PTR(pFilt, Data);
 	CATCHZOKPPERRBYDLG
 	return ok;
@@ -3398,7 +3396,6 @@ DBQuery * PPViewBill::CreateBrowserQuery(uint * pBrwId, SString * pSubTitle)
 				dbe_chkpsncat.push(static_cast<DBFunc>(PPDbqFuncPool::IdArIsCatPerson));
 				dbq = & (*dbq && dbe_chkpsncat == 1L);
 			}
-			// @v11.7.4 {
 			{
 				SString memo_pattern;
 				Filt.GetExtStrData(BillFilt::extssMemoText, memo_pattern);
@@ -3410,7 +3407,6 @@ DBQuery * PPViewBill::CreateBrowserQuery(uint * pBrwId, SString * pSubTitle)
 					dbq = & (*dbq && dbe_chkmemosubstr == 1L);
 				}
 			}
-			// } @v11.7.4 
 			if(!IdList.IsExists()) {
 				dbq = ppcheckflag(dbq, bll->Flags, BILLF_NEEDPAYMENT,   BIN(Filt.Flags & BillFilt::fPaymNeeded));
 				dbq = ppcheckflag(dbq, bll->Flags, BILLF_WHITELABEL,    BIN(Filt.Flags & BillFilt::fLabelOnly));

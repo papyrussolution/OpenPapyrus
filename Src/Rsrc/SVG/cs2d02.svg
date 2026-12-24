@@ -1,0 +1,40 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="darkSheet" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1E293B"/>
+      <stop offset="1" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="laserGlow" x1="6" y1="38" x2="58" y2="38" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F59E0B" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#F59E0B"/>
+      <stop offset="1" stop-color="#EF4444"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Лист материала -->
+  <rect x="6" y="8" width="52" height="48" rx="4" fill="url(#darkSheet)" stroke="#475569" stroke-width="2"/>
+
+  <!-- Раскроенные детали -->
+  <rect x="10" y="12" width="22" height="14" rx="1.5" fill="#0EA5E9" fill-opacity="0.2" stroke="#38BDF8" stroke-width="1.5"/>
+  <rect x="10" y="30" width="12" height="22" rx="1.5" fill="#0EA5E9" fill-opacity="0.2" stroke="#38BDF8" stroke-width="1.5"/>
+  <rect x="26" y="30" width="14" height="10" rx="1.5" fill="#10B981" fill-opacity="0.25" stroke="#34D399" stroke-width="1.5"/>
+  <rect x="26" y="44" width="14" height="8" rx="1.5" fill="#0EA5E9" fill-opacity="0.2" stroke="#38BDF8" stroke-width="1.5"/>
+  <rect x="36" y="12" width="18" height="14" rx="1.5" fill="#0EA5E9" fill-opacity="0.2" stroke="#38BDF8" stroke-width="1.5"/>
+  
+  <!-- Деталь со стрелками (символ плотной пристыковки/оптимизации) -->
+  <rect x="44" y="30" width="10" height="14" rx="1.5" fill="#F59E0B" fill-opacity="0.2" stroke="#FBBF24" stroke-width="1.5"/>
+  <path d="M47 35L49 33M49 33L51 35M49 33V39" stroke="#FBBF24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Остаток (маленький уголок) -->
+  <path d="M44 48H54V52H44V48Z" fill="#334155"/>
+
+  <!-- Линия активного реза (Лазер) -->
+  <line x1="6" y1="28" x2="42" y2="28" stroke="url(#laserGlow)" stroke-width="2" stroke-linecap="round"/>
+  <line x1="42" y1="8" x2="42" y2="56" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="3 3"/>
+  
+  <!-- Вспышка реза -->
+  <circle cx="42" cy="28" r="3.5" fill="#FEF08A"/>
+  <circle cx="42" cy="28" r="7" fill="#F59E0B" fill-opacity="0.4"/>
+  <path d="M42 20V36M34 28H50" stroke="#FEF08A" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

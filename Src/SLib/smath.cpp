@@ -1780,11 +1780,11 @@ bool DiscountDistribution::Item::IsVariable() const { return (!(Flags & fNoDisco
 bool FASTCALL DiscountDistribution::Item::IsEqExceptDiscount(const Item & rS) const { return (RefId == rS.RefId && Price == rS.Price && Qtty == rS.Qtty && Flags == rS.Flags); }
 bool FASTCALL DiscountDistribution::Item::IsEq(const Item & rS) const { return (IsEqExceptDiscount(rS) && Discount == rS.Discount); }
 
-DiscountDistribution::Result::Result() : TSVector <Item>(), RuleId(0), TotalDiscount(0.0)
+DiscountDistribution::Result::Result() : TSVector <Item>(), RuleId(0), Flags(0), TotalDiscount(0.0)
 {
 }
 
-DiscountDistribution::Result::Result(const Result & rS) : TSVector <Item>(rS), RuleId(rS.RuleId), TotalDiscount(rS.TotalDiscount)
+DiscountDistribution::Result::Result(const Result & rS) : TSVector <Item>(rS), RuleId(rS.RuleId), Flags(rS.Flags), TotalDiscount(rS.TotalDiscount)
 {
 }
 
@@ -1792,6 +1792,7 @@ DiscountDistribution::Result & FASTCALL DiscountDistribution::Result::operator =
 {
 	TSVector <Item>::operator=(rS);
 	RuleId = rS.RuleId;
+	Flags = rS.Flags;
 	TotalDiscount = rS.TotalDiscount;
 	return *this;
 }
@@ -1799,6 +1800,7 @@ DiscountDistribution::Result & FASTCALL DiscountDistribution::Result::operator =
 DiscountDistribution::Result & DiscountDistribution::Result::Z()
 {
 	RuleId = 0;
+	Flags = 0;
 	TotalDiscount = 0.0;
 	TSVector <Item>::clear();
 	return *this;
@@ -2096,10 +2098,158 @@ int DiscountDistribution::Run_ReferenceMethod01(double totalDiscount, Result & r
 	return ok;
 }
 
-/*static*/int DiscountDistribution::RunFinalRounding(const Result & rWorkingList, double totalDiscount, Result & rResult) // @v12.8.8 @construction
+/*static*/int DiscountDistribution::RunFinalRounding(const Result & rWorkingList, double totalDiscount, Result & rResult) // @v12.8.8
 {
-	int    ok = 1;
-	// @todo
+	//
+	// Реализация предложена LLM'ом, я внес правки
+	//
+	int    ok = -1;
+	const  double tolerance = 1E-5;
+	// 1. Инициализация результата исходным списком с нулевыми скидками
+	rResult = rWorkingList;
+	for(uint i = 0; i < rResult.getCount(); i++) {
+		Item & r_item = rResult.at(i);
+		r_item.Discount = 0LL;
+		r_item.SetPreservedOrgPriceDiscount(0, 0);
+	}
+	rResult.TotalDiscount = 0.0;
+	// Если округлять не требуется — завершаем успешно
+	if(feqeps(totalDiscount, 0.0, tolerance)) {
+		ok = 1;
+	}
+	else {
+		// 2. Сбор кандидатов (только изменяемые позиции)
+		struct RoundCand { // @flat
+			double LineAmount; // @firstmember
+			uint   OrigIdx;
+			uint64 Price;
+			double Qtty;
+		};
+		TSVector <RoundCand> cand_list;
+		for(uint i = 0; i < rResult.getCount(); i++) {
+			const Item & r_item = rResult.at(i);
+			if(r_item.IsVariable()) {
+				RoundCand cand;
+				cand.OrigIdx    = i;
+				cand.Price      = r_item.Price;
+				cand.Qtty       = r_item.Qtty;
+				cand.LineAmount = static_cast<double>(r_item.Price) * r_item.Qtty;
+				THROW(cand_list.insert(&cand));
+			}
+		}
+		if(cand_list.getCount()) { // Есть доступные строки для распределения
+			// Сортируем кандидатов по убыванию суммы позиции (LineAmount),
+			// чтобы в первую очередь задействовать самые дорогие позиции в чеке.
+			cand_list.sort2(PTR_CMPFUNC(double_desc));
+			bool solved = false;
+			{
+				//
+				// Стратегия 1: Точное закрытие всей суммы на ОДНУ позицию
+				//
+				int    best_cand_idx = -1;
+				int64  best_delta_d  = 0;
+				double max_score     = -1.0;
+				for(uint i = 0; i < cand_list.getCount(); i++) {
+					const RoundCand & r_c = cand_list.at(i);
+					if(r_c.Qtty > 0.0) {
+						const double req_d = totalDiscount / r_c.Qtty;
+						const double rounded_d = round(req_d);
+						// Проверяем, делится ли требуемая сумма нацело на количество
+						if(feqeps(req_d, rounded_d, tolerance)) {
+							const  int64 d = static_cast<int64>(rounded_d);
+							bool   valid = false;
+							if(totalDiscount > 0.0) { // Скидка: 0 < Discount <= Price
+								if(d > 0 && d <= static_cast<int64>(r_c.Price))
+									valid = true;
+							}
+							else { // Наценка: Discount < 0
+								if(d < 0)
+									valid = true;
+							}
+							if(valid) {
+								// Приоритет позициям со штучным количеством (Qtty == 1.0) и позициям с наибольшей суммой
+								double score = r_c.LineAmount;
+								if(feqeps(r_c.Qtty, 1.0, tolerance)) {
+									score += 1E12; // Огромный бонус штучному товару
+								}
+								if(score > max_score) {
+									max_score     = score;
+									best_cand_idx = static_cast<int>(i);
+									best_delta_d  = d;
+								}
+							}
+						}
+					}
+				}
+				if(best_cand_idx >= 0) {
+					const RoundCand & r_best = cand_list.at(best_cand_idx);
+					rResult.at(r_best.OrigIdx).Discount = best_delta_d;
+					rResult.TotalDiscount = rResult.EvaluateDiscount();
+					solved = true;
+				}
+			}
+			if(!solved) {
+				//
+				// Стратегия 2: Пошаговый подбор (если одной строкой закрыть не удалось)
+				//
+				double current_disc = 0.0;
+				const  uint max_steps = 2000; // Страховка от бесконечного цикла
+				for(uint step = 0; !solved && step < max_steps; step++) {
+					const double residual = totalDiscount - current_disc;
+					if(fabs(residual) < tolerance) {
+						solved = true;
+					}
+					else {
+						int    best_cand_idx = -1;
+						int    best_dir  = 0;
+						double best_gain = tolerance;
+						double best_amt  = -1.0;
+						for(uint i = 0; i < cand_list.getCount(); i++) {
+							const  RoundCand & r_c = cand_list.at(i);
+							const  Item & r_cur_item = rResult.at(r_c.OrigIdx);
+							const  int dir = (residual > 0.0) ? 1 : -1;
+							const  int64 next_d = r_cur_item.Discount + dir;
+							bool   valid = false;
+							if(totalDiscount > 0.0) {
+								if(next_d >= 0 && next_d <= static_cast<int64>(r_c.Price))
+									valid = true;
+							}
+							else {
+								if(next_d <= 0)
+									valid = true;
+							}
+							if(valid) {
+								const double next_residual = residual - (static_cast<double>(dir) * r_c.Qtty);
+								const double gain = fabs(residual) - fabs(next_residual);
+								if(gain > best_gain || (fabs(gain - best_gain) < 1E-7 && r_c.LineAmount > best_amt)) {
+									best_gain     = gain;
+									best_amt      = r_c.LineAmount;
+									best_cand_idx = static_cast<int>(i);
+									best_dir      = dir;
+								}
+							}
+						}
+						if(best_cand_idx >= 0 && best_gain > 0.0) {
+							const RoundCand & r_c = cand_list.at(best_cand_idx);
+							rResult.at(r_c.OrigIdx).Discount += best_dir;
+							current_disc += (static_cast<double>(best_dir) * r_c.Qtty);
+						}
+						else {
+							break; // Локальный минимум
+						}
+					}
+				}
+				rResult.TotalDiscount = rResult.EvaluateDiscount();
+				if(feqeps(totalDiscount, rResult.TotalDiscount, tolerance)) {
+					solved = true;
+				}
+			}
+			if(solved) { // Удалось достичь целевого округления без нарушения инвариантов
+				ok = 1; 
+			}
+		}
+	}
+	CATCHZOK
 	return ok;
 }
 
@@ -2404,31 +2554,42 @@ int DiscountDistribution::Run(const TSCollection <Rule> & rRuleList, TSCollectio
 						double local_discount = 0.0;
 						Result local_result; 
 						const  double prec_ = is_rounding ? fpow10i(static_cast<int>(p_rule->RoundPrec)) : 0.0;
-						const  double init_amt_to_round = is_rounding ? local_wl.EvaluateInitialAmount(eiafRoundEachItem) : 0.0;
+						const  double init_amt_to_round = is_rounding ? local_wl.EvaluateInitialAmount(/*eiafRoundEachItem*/0) : 0.0;
 						const  double rounded_amt_ = is_rounding ? round(init_amt_to_round, prec_, p_rule->RoundDir) : 0.0;
 						if(is_rounding) {
 							assert(ri == rRuleList.getCount()-1); // Выше мы проверили этот инвариант
 							assert(checkirange(p_rule->RoundPrec, 1U, 5U));
 							assert(local_wl.getCount() == current_set.getCount()); // Выше мы гарантировали то, что правило может применяться только к полному множеству строк
-							local_discount = (init_amt_to_round - rounded_amt_);
+							local_discount = R0(init_amt_to_round - rounded_amt_); // ***
 						}
 						else {
 							local_discount = p_rule->DiscountSum;
 						}
 						if(!feqeps(local_discount, 0.0, 1E-05)) {
-							Result preserve_set;
 							if(is_rounding) {
-								preserve_set = current_set;
-							}
-							THROW(DiscountDistribution::Run(local_wl, local_discount, local_result));
-							THROW(DiscountDistribution::MergeResultWithWorkingListByRule(current_set, *p_rule, local_result));
-							if(is_rounding) {
-								double init_amt = current_set.EvaluateAmount();
-								//double rounded_amt = round(init_amt, prec_, p_rule->RoundDir);
-								if(!feqeps(init_amt, rounded_amt_, 1E-5)) {
-									// Финальное округление не удалось - откатываемся к сохраненному варианту preserve_set
-									current_set = preserve_set;
+								const  Result preserve_set(current_set);
+								const  int rfrr = DiscountDistribution::RunFinalRounding(local_wl, local_discount, local_result);
+								if(rfrr > 0) {
+									THROW(DiscountDistribution::MergeResultWithWorkingListByRule(current_set, *p_rule, local_result));
+									{
+										double init_amt_not_rounded = current_set.EvaluateAmount();
+										double init_amt = R0(init_amt_not_rounded);
+										//double rounded_amt = round(init_amt, prec_, p_rule->RoundDir);
+										if(!feqeps(init_amt, rounded_amt_, 1E-5)) {
+											// Финальное округление не удалось - откатываемся к сохраненному варианту preserve_set
+											current_set = preserve_set;
+											current_set.Flags |= Result::fRoundingFailed;
+											; // нужен какой-то сигнал, наверное
+										}
+									}
 								}
+								else {
+									current_set.Flags |= Result::fRoundingFailed;
+								}
+							}
+							else {
+								THROW(DiscountDistribution::Run(local_wl, local_discount, local_result));
+								THROW(DiscountDistribution::MergeResultWithWorkingListByRule(current_set, *p_rule, local_result));
 							}
 						}
 						{

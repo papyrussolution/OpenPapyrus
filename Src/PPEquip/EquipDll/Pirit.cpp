@@ -2506,15 +2506,17 @@ int PiritEquip::RunCheck(int opertype)
 				*/
 				in_data.Z();
 				CreateStr((Cfg.Flags & 0x08000000L) ? 1 : 0, in_data); // Чек не отрезаем (1) для сервисных документов, для остальных - отрезаем (0)
-				// Адрес покупателя {
-				// @v11.3.6 {
-				if(Check.BuyersEmail.NotEmptyS())
-					CreateStr(Check.BuyersEmail, in_data); 
-				else if(Check.BuyersPhone.NotEmptyS())
-					CreateStr(Check.BuyersPhone, in_data); 
-				else // } // @v11.3.6
-					CreateStr("", in_data); 
-				// } 
+				{ // Адрес покупателя
+					if(Check.BuyersEmail.NotEmptyS()) {
+						CreateStr(Check.BuyersEmail, in_data); 
+					}
+					else if(Check.BuyersPhone.NotEmptyS()) {
+						CreateStr(Check.BuyersPhone, in_data); 
+					}
+					else {
+						CreateStr("", in_data); 
+					}
+				}
 				CreateStr(static_cast<int>(0), in_data); // (число) Разные флаги
 				CreateStr("", in_data); // Зарезервировано
 				CreateStr("", in_data); // Зарезервировано
@@ -2962,9 +2964,9 @@ int PiritEquip::RunCheck(int opertype)
 			CreateStr(Check.Ptt, in_data); // признак способа расчета (integer)
 			CreateStr(Check.Stt, in_data); // @erikO v10.4.12 Признак предмета расчета(integer)
 			{
-				const int do_check_ret = 1; // BIN(Check.Price == 0.0); // @v11.2.3 =1
+				const int do_check_ret = 1; // BIN(Check.Price == 0.0);
 				Check.Z();
-				THROW(ExecCmd("42", in_data, out_data, r_error)); // @v11.2.3
+				THROW(ExecCmd("42", in_data, out_data, r_error));
 				Check.Z();
 			}
 			break;

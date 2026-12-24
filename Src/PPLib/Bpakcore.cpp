@@ -6216,13 +6216,13 @@ int PPBillPacket::CompareTIByCorrection(long tidFlags, long filtGrpID, TSCollect
 				if(SearchLot(r_other.LotID, &lp)) {
 					const PPTransferItem & r_ti = ConstTI(lp);
 					long   dif = 0;
-					if(tidFlags & tidfQtty && !feqeps(r_ti.Quantity_, r_other.Quantity_, 1.0E-6))
+					if(tidFlags & tidfQtty && !feqeps(r_ti.Quantity_, r_other.Quantity_, 1E-6))
 						dif |= tidfQtty;
-					if(tidFlags & tidfCost && !feqeps(r_ti.Cost, r_other.Cost, 1.0E-6))
+					if(tidFlags & tidfCost && !feqeps(r_ti.Cost, r_other.Cost, 1E-6))
 						dif |= tidfCost;
-					if(tidFlags & tidfPrice && !feqeps(r_ti.Price, r_other.Price, 1.0E-6))
+					if(tidFlags & tidfPrice && !feqeps(r_ti.Price, r_other.Price, 1E-6))
 						dif |= tidfPrice;
-					if(tidFlags & tidfNetPrice && !feqeps(r_ti.NetPrice(), r_other.NetPrice(), 1.0E-6))
+					if(tidFlags & tidfNetPrice && !feqeps(r_ti.NetPrice(), r_other.NetPrice(), 1E-6))
 						dif |= tidfNetPrice;
 					if(dif) {
 						LongArray tpl, opl;

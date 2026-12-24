@@ -191,6 +191,10 @@
 			"marktoqttyadequacy_undefpackage": "#lightyellow",
 			"marktoqttyadequacy_mczero": "#AFDAFC",
 			"marktoqttyadequacy_mcgtqtty": "#lightcoral",
+			"chznmarkvstatus_notfound": "#FFCA86",
+			"chznmarkvstatus_unsupportedcat": "#yellow",
+			"chznmarkvstatus_expired": "#red",
+			"chznmarkvstatus_notowned": "#blue",
 			"floatbutton_bg": "#0EA5E9",
 			"floatbutton_fg": "#white"
 		}

@@ -1378,7 +1378,7 @@ ExtCodeRefCore::ExtCodeRefCore() : ExtCodeRefTbl()
 {
 }
 
-int ExtCodeRefCore::AnalyzeBillPacket(const PPBillPacket & rBPack, TSCollection <SCompoundError> & rResult) // @v12.8.8 @construction
+int ExtCodeRefCore::AnalyzeBillPacket(const PPBillPacket & rBPack, TSCollection <SCompoundError> & rResult) // @v12.8.8
 {
 	int    ok = -1;
 	if(rBPack.GetTCount()) {
@@ -1415,6 +1415,7 @@ int ExtCodeRefCore::AnalyzeBillPacket(const PPBillPacket & rBPack, TSCollection 
 					err_entry_base.ItemI = mi+1;
 					err_entry_base.AddedText = me.Code;
 					if(ms.GetByIdx(mi, me)) {
+						ok = 1;
 						SCompoundError * p_err_entry = 0;
 						PPChZnPrcssr::CodeInfoCollection list;
 						const  int gir = GetInfo(me.Code, list);
@@ -1426,6 +1427,16 @@ int ExtCodeRefCore::AnalyzeBillPacket(const PPBillPacket & rBPack, TSCollection 
 									is_there_any_info = true;
 									SUniTime_Internal ut;
 									LDATE   expiry_dt = ZERODATE;
+									if(p_item->Flags & PPChZnPrcssr::CodeInfo::fMarkNotFound) {
+										p_err_entry = new SCompoundError(err_entry_base);
+										p_err_entry->Code = PPERR_CHZNMARKPMFAULT_NOTFOUND;
+										rResult.insert(p_err_entry);
+									}
+									if(p_item->Flags & PPChZnPrcssr::CodeInfo::fUnsupportedCategory) {
+										p_err_entry = new SCompoundError(err_entry_base);
+										p_err_entry->Code = PPERR_CHZNMARKPMFAULT_UNSUPPORTEDCAT;
+										rResult.insert(p_err_entry);
+									}
 									if(UED::GetRaw_Ru_INN(p_item->UedOwnerINN, temp_buf, 0)) {
 										if(temp_buf != main_org_inn) {
 											p_err_entry = new SCompoundError(err_entry_base);
@@ -1466,11 +1477,14 @@ int ExtCodeRefCore::Export(const char * pOutFilePath) // @v12.8.6
 	if(!isempty(pOutFilePath)) {
 		SFile f_out(pOutFilePath, SFile::mWrite);
 		if(f_out.IsValid()) {
+			RECORDNUMBER rec_count = 0;
+			RECORDNUMBER rec_no = 0;
+			getNumRecs(&rec_count);
 			ExtCodeRefTbl::Key0 k0;
 			MEMSZERO(k0);
 			if(search(0, &k0, spFirst)) {
 				SString line_buf;
-				line_buf.Z().Cat("Code").Semicol().Cat("Kind").Semicol().Cat("ModTm").Semicol().Cat("GuaID").CR();
+				line_buf.Z().Cat("Code").Semicol().Cat("Kind").Semicol().Cat("ModTm").Semicol().Cat("GuaID").Semicol().Cat("Flags").CR();
 				f_out.WriteLine(line_buf);
 				do {
 					line_buf.Z().Cat(data.Code);
@@ -1485,6 +1499,7 @@ int ExtCodeRefCore::Export(const char * pOutFilePath) // @v12.8.6
 						line_buf.Semicol().Cat(temp_buf);
 					}
 					line_buf.Semicol().Cat(data.GuaID);
+					line_buf.Semicol().CatHex(data.Flags);
 					if(data.Kind == 3) {
 						PPChZnPrcssr::CodeInfoCollection info;
 						const  int rr = ReadInfoForCurrentRec(info);
@@ -1504,6 +1519,8 @@ int ExtCodeRefCore::Export(const char * pOutFilePath) // @v12.8.6
 						if(p_ci) {
 							SUniTime_Internal ut;
 							ci_buf.Z();
+							info.GetS(p_ci->ParentCodeP, temp_buf);
+							ci_buf.Cat(temp_buf).Semicol();
 							info.GetS(p_ci->ProductNameP, temp_buf);
 							ci_buf.Cat(temp_buf).Semicol();
 							temp_buf.Z();
@@ -1524,6 +1541,8 @@ int ExtCodeRefCore::Export(const char * pOutFilePath) // @v12.8.6
 						}
 					}
 					f_out.WriteLine(line_buf.CR());
+					if(rec_count)
+						PPWaitPercent(rec_no++, rec_count);
 				} while(search(0, &k0, spNext));
 			}
 			else {
@@ -1544,7 +1563,7 @@ int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta)
 		ok = -1;
 	}
 	else if(rSet.getCount() == 1) {
-		const  PPChZnPrcssr::CodeInfo * p_item = rSet.at(0);
+		PPChZnPrcssr::CodeInfo * p_item = rSet.at(0);
 		if(p_item) {
 			ued_t  ued_now_dtm;
 			{
@@ -1556,6 +1575,7 @@ int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta)
 			ExtCodeRefTbl::Rec rec;
 			ExtCodeRefTbl::Key0 k0;
 			SString code;
+			SString temp_buf;
 			rSet.GetS(p_item->ReqCisP, code);
 			if(code.NotEmpty()) {
 				PPTransaction tra(use_ta);
@@ -1566,9 +1586,12 @@ int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta)
 					k0.Kind = kCodeInfo;
 					if(!do_remove) {
 						if(p_item->ErrCode == 404) {
-							debug_mark = true;
+							p_item->Flags |= PPChZnPrcssr::CodeInfo::fMarkNotFound;
 						}
-						else {
+						else if(p_item->ErrCode == 403) {
+							p_item->Flags |= PPChZnPrcssr::CodeInfo::fUnsupportedCategory;
+						}
+						{
 							SBuffer _sbuf;
 							SSerializeContext sctx;
 							THROW(rSet.Serialize(+1, _sbuf, &sctx));
@@ -1587,7 +1610,9 @@ int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta)
 								rec.UedModTm = ued_now_dtm;
 								if(p_item->ErrCode == 404) {
 									rec.Flags |= fMarkNotFound;
-									cbuf.Z(); // При такой ошибке не надо сохранять информацию
+								}
+								else if(p_item->ErrCode == 403) {
+									rec.Flags |= fUnsupportedCategory;
 								}
 								CopyBufFrom(&rec, sizeof(rec));
 								const  size_t cbuf_len = cbuf.GetAvailableSize(); 
@@ -1607,7 +1632,9 @@ int ExtCodeRefCore::PutInfo(PPChZnPrcssr::CodeInfoCollection & rSet, int use_ta)
 								rec.UedModTm = ued_now_dtm;
 								if(p_item->ErrCode == 404) {
 									rec.Flags |= fMarkNotFound;
-									cbuf.Z(); // При такой ошибке не надо сохранять информацию
+								}
+								else if(p_item->ErrCode == 403) {
+									rec.Flags |= fUnsupportedCategory;
 								}
 								CopyBufFrom(&rec, sizeof(rec));
 								const  size_t cbuf_len = cbuf.GetAvailableSize(); 
@@ -1658,7 +1685,7 @@ int ExtCodeRefCore::ReadInfoForCurrentRec(PPChZnPrcssr::CodeInfoCollection & rRe
 				}
 			}
 		}
-		ok = 1;		
+		ok = 1;
 	}
 	CATCHZOK
 	return ok;
@@ -1727,28 +1754,10 @@ int ExtCodeRefCore::GetInfo(const char * pCode, PPChZnPrcssr::CodeInfoCollection
 		}
 	}
 	if(found) {
-		const  int rr = ReadInfoForCurrentRec(rResult); // @v12.8.7
+		const  int rr = ReadInfoForCurrentRec(rResult);
 		THROW(rr);
 		if(rr > 0)
 			ok = 1;
-		/* @v12.8.7
-		SBuffer temp_sbuf;
-		readLobData(this->VT, temp_sbuf);
-		{
-			SBuffer _sbuf;
-			THROW_SL(temp_sbuf.DecompressOptional(_sbuf));
-			{
-				SSerializeContext sctx;
-				THROW(rResult.Serialize(-1, _sbuf, &sctx));
-				for(uint i = 0; i < rResult.getCount(); i++) {
-					PPChZnPrcssr::CodeInfo * p_item = rResult.at(i);
-					if(p_item) {
-						p_item->UedRecModifTm = data.UedModTm;
-					}
-				}
-			}
-		}
-		ok = 1;*/
 	}
 	else {
 		THROW_DB(BTROKORNFOUND);

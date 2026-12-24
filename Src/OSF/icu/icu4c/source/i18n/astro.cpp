@@ -551,7 +551,7 @@ static double trueAnomaly(double meanAnomaly, double eccentricity)
 	do {
 		delta = E - eccentricity * ::sin(E) - meanAnomaly;
 		E = E - delta / (1 - eccentricity * ::cos(E));
-	} while(uprv_fabs(delta) > 1e-5); // epsilon = 1e-5 rad
+	} while(uprv_fabs(delta) > 1E-5); // epsilon = 1e-5 rad
 	return 2.0 * ::atan(::tan(E/2) * ::sqrt( (1+eccentricity) / (1-eccentricity) ));
 }
 

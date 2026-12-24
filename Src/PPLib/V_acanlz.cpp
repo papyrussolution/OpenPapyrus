@@ -1839,7 +1839,7 @@ int FASTCALL PPViewAccAnlz::NextIteration(AccAnlzViewItem * pItem)
 				item.OutRest = MONEYTOLDBL(rec.Rest);
 				item.InRest  = R2(item.OutRest - amt);
 			}
-			else if((Filt.Flags & (AccAnlzFilt::fGroupByCorAcc | AccAnlzFilt::fTrnovrBySheet)) || Filt.Cycl.Cycle) {
+			else if((Filt.Flags & (AccAnlzFilt::fGroupByCorAcc|AccAnlzFilt::fTrnovrBySheet)) || Filt.Cycl.Cycle) {
 				TempAccTrnovrTbl::Rec & atrec = P_TmpATTbl->data;
 				item.Dt = atrec.Dt;
 				if(Filt.Flags & AccAnlzFilt::fTrnovrBySheet) {
@@ -1882,12 +1882,30 @@ int FASTCALL PPViewAccAnlz::NextIteration(AccAnlzViewItem * pItem)
 				item.DbtAmt  = aarec.Dbt;
 				item.CrdAmt  = aarec.Crd;
 				item.OutRest = (IterFlags & PPViewAccAnlz::fIterNegRest) ? -aarec.Rest : aarec.Rest;
-				GetAcctName((Acct*)&aarec.Ac, item.CurID, 0, temp_buf);
+				GetAcctName(reinterpret_cast<const Acct *>(&aarec.Ac), item.CurID, 0, temp_buf);
 				temp_buf.CopyTo(item.AccName, sizeof(item.AccName));
 			}
 			ASSIGN_PTR(pItem, item);
 			ok = 1;
 		}
+	}
+	return ok;
+}
+
+/*virtual*/bool PPViewAccAnlz::GetPredefinedExportFormatList(StrAssocArray & rList) const // @v12.8.9
+{
+	rList.Z();
+	SString temp_buf;
+	PPLoadString("pef_accanlz_sber1c", temp_buf);
+	rList.Add(pefSber1C, temp_buf);
+	return true;
+}
+
+/*virtual*/int PPViewAccAnlz::ImplementPredefinedFormatExport(long predefFormat, SString & rOutFilePath) // @v12.8.9
+{
+	int    ok = -1;
+	if(predefFormat == pefSber1C) {
+		ok = Export_pefSber1C(rOutFilePath);
 	}
 	return ok;
 }

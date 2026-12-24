@@ -385,6 +385,7 @@ PPThreadLocalArea::~PPThreadLocalArea()
 	ZDELETE(P_PhnSvcEvRespr);
 	ZDELETE(P_MqbEvRespr);
 	ZDELETE(P_SysMntnc);
+	ZDELETE(P_ChZnReSet); // @v12.8.9
 	Sign = 0;
 }
 
@@ -1233,6 +1234,20 @@ LocalStateBinderyCore * PPThreadLocalArea::GetLocalStateBindery() // @v12.5.9
 		ZDELETE(P_LStB);
 	}
 	return P_LStB;
+}
+
+int PPThreadLocalArea::GetChZnReSet(SRegExpSet ** ppSet) // @v12.8.9
+{
+	int    result = 0;
+	if(!P_ChZnReSet) {
+		P_ChZnReSet = new SRegExpSet();
+		result = P_ChZnReSet ? 1 : 0;
+	}
+	else {
+		result = -1;
+	}
+	ASSIGN_PTR(ppSet, P_ChZnReSet);
+	return result;
 }
 
 SrDatabase * PPThreadLocalArea::GetSrDatabase()

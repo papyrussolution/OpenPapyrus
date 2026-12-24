@@ -4335,8 +4335,6 @@ dialog DLG_BILLFLT [vertical title: "%s" size: (650, 540) minsize: (650, 540) pa
 			button STDCTL_VIEWOPTBUTTON [title: "@but_viewoptions" tabstop size: (158, 21) margin: 4 command: cmViewOptions];
 		}
 	}
-	//framebox [origin: (8, 49) size: (413, 171)];
-	//framebox [title: "@currency" origin: (206, 270) size: (179, 73)];
 	view [horizontal width: bycontainer growfactor: 0.5] {
 		checkcluster CTL_BILLFLT_FLAGS [growfactor: 1 height: bycontainer margin: 4] {
 			checkbox [title: "@billfilt_fsetupnewbill"];
@@ -11127,6 +11125,165 @@ dialog DLG_PSNEVFLT [vertical title: "@personeventfilt" size: (620, 360) minsize
 		}
 	}
 	checkbox CTL_PSNEVFLT_FLAGS [title: "@personeventfilt_fwithoutpair" tabstop width: bycontainer(60) height: 21 margin: 4];
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	}
+}
+
+dialog DLG_FILTITEM [vertical title: "@namedfilt" size: (600, 250) minsize: (600, 250) padding: 8 justifycontent: spacebetween] { // @v12.8.9
+	view [horizontal width: bycontainer height: 45] {
+		input CTL_FILTITEM_NAME [growfactor: 2 height: 21 margin: 4 tabstop label: "@namedfilt_name"] string[64];
+		input CTL_FILTITEM_SYMB [growfactor: 1 height: 21 margin: 4 tabstop label: "@namedfilt_symb"] string[20];
+		input CTL_FILTITEM_ID [size: (60, 21) margin: 4 readonly label: "@id"] int32;
+	}
+	view [horizontal width: bycontainer height: 90] {
+		view [vertical growfactor: 1.5 height: bycontainer] {
+			combobox CTLSEL_FILTITEM_CMD [width: bycontainer height: 21 margin: 4 tabstop label: "@namedfilt_view" cblinesymb: CTL_FILTITEM_CMD];
+			combobox CTLSEL_FILTITEM_PEF [width: bycontainer height: 21 margin: 4 tabstop label: "@namedfilt_predefexportformat" cblinesymb: CTL_FILTITEM_PEF];
+		}
+		checkcluster CTL_FILTITEM_FLAGS [tabstop growfactor: 1 margin: 4 padding: 4] {
+			checkbox [title: "@namedfilt_fdontwritexmldtd"];
+			checkbox [title: "@namedfilt_fcompressxml"];
+		}
+	}
+	view [horizontal width: bycontainer height: 30] {
+		view [horizontal growfactor: 4 height: bycontainer justifycontent: start] {
+			button CTL_FILTITEM_CMD_CMDPARAM [title: "@but_filt" tabstop size: (100, 21) margin: 4 command: cmCmdParam];
+			button CTL_FILTITEM_CMD_OUTFIELDS [title: "@{but_outfields}..." tabstop size: (100, 21) margin: 4 command: cmOutFields];
+			button CTL_FILTITEM_CMD_GUALIST [title: "@{globaluseracc_pl}..." tabstop size: (175, 21) margin: 4 command: cmGuaList];
+		}
+		view [horizontal growfactor: 2 height: bycontainer margin_right: 12 justifycontent: end] {
+			button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+			button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+		}
+	}
+}
+
+dialog DLG_FILTPOOL [vertical title: "@namedfilter_pl" size: (680, 400) minsize: (680, 300) padding: 4] { // @v12.8.9
+	framebox [vertical width: bycontainer growfactor: 1 margin: 4 padding: 4] {
+		listbox CTL_FILTPOOL_LIST [tabstop width: bycontainer growfactor: 1 margin: 4 columns: "@lbt_filtpool"];
+		view [horizontal width: bycontainer height: 30] {
+			button STDCTL_INSBUTTON [title: "@but_add" tabstop size: (90, 21) margin: 4 command: cmaInsert];
+			button STDCTL_EDITBUTTON [title: "@but_edit" tabstop size: (90, 21) margin: 4 command: cmaEdit];
+			button STDCTL_DELBUTTON [title: "@but_delete" tabstop size: (90, 21) margin: 4 command: cmaDelete];
+		}
+	}
+	view [horizontal width: bycontainer height: 30] {
+		view [horizontal growfactor: 2 height: bycontainer gravity: left justifycontent: start] {
+			button STDCTL_TESTBUTTON [title: "@namedfilt_testexport" tabstop size: (120, 21) margin: 4 command: cmTest];
+		}
+		view [horizontal growfactor: 2 height: bycontainer margin_right: 12 gravity: right justifycontent: end] {
+			button STDCTL_OKBUTTON [title: "@but_ok" tabstop size: (75, 21) margin: 4 command: cmOK];
+			button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+		}
+	}
+}
+
+dialog DLG_JOB_EXPVIEW [vertical title: "@execnfviewparam" size: (420, 240) minsize: (420, 240) padding: 8 justifycontent: spacebetween] {
+	combobox CTLSEL_JOB_EXPVIEW_FILT [tabstop width: bycontainer height: 21 margin: 4 label: "@execnfviewparam_nfsymb" cblinesymb: CTL_JOB_EXPVIEW_FILT]
+		supplement ellipsisbutton(CTL_JOB_EXPVIEW_CMD_EDITFILT cmEditFilt);
+	input CTL_JOB_EXPVIEW_DL6STRUC [width: bycontainer height: 21 margin: 4 tabstop label: "@execnfviewparam_dl600_name"] string[64];
+	input CTL_JOB_EXPVIEW_OUT [width: bycontainer height: 21 margin: 4 tabstop label: "@execnfviewparam_filename"] string[128]
+		supplement filebrowsebutton(CTLBRW_JOB_EXPVIEW_OUT);
+	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
+		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+	}
+}
+
+dialog DLG_BILLFLT_DRAFT [vertical title: "%s" size: (650, 540) minsize: (650, 540) padding: 4] { // @v12.8.9 
+	view [horizontal width: bycontainer height: 45] {
+		view [horizontal growfactor: 2 height: bycontainer] {
+			input CTL_BILLFLT_PERIOD [growfactor: 1 height: 21 margin: 4 tabstop label: "@daterange"] string[30] supplement daterangecalbutton(CTLCAL_BILLFLT_PERIOD);
+			input CTL_BILLFLT_DUEPERIOD [growfactor: 1 height: 21 margin: 4 tabstop label: "@billfilt_dueperiod"] string[30] supplement daterangecalbutton(CTLCAL_BILLFLT_DUEPERIOD);
+		}
+		view [horizontal growfactor: 1 height: bycontainer justifycontent: end] {
+			statictext CTL_BILLFLT_LABEL [size: (21, 21) margin: (4, 17, 4, 4) staticedge];
+		}
+	}
+	view [horizontal width: bycontainer growfactor: 0.8] {
+		framebox [vertical growfactor: 2 height: bycontainer margin: 4 padding: 4] {
+			combobox CTLSEL_BILLFLT_OPRKIND [tabstop width: bycontainer height: 21 margin: 4 label: "@oprkind" cblinesymb: CTL_BILLFLT_OPRKIND];
+			combobox CTLSEL_BILLFLT_OBJECT [tabstop width: bycontainer height: 21 margin: 4 label: "@contractor" cblinesymb: CTL_BILLFLT_OBJECT];
+			view [horizontal width: bycontainer height: 21 justifycontent: end] {
+				button CTLBUT_BILLFLT_OBJPTAGS [title: "@{contractortag_pl}..." tabstop size: (128, 21) margin: 4 command: cmContractorTags];
+			}
+			statictext CTL_BILLFLT_OBJ2NAME [title: "@billfilt_object2" width: bycontainer height: 13 margin: (4, 4, 4, 1)];
+			combobox CTLSEL_BILLFLT_OBJ2 [tabstop width: bycontainer height: 21 margin: (4, 1, 4, 4) cblinesymb: CTL_BILLFLT_OBJ2];
+		}
+		view [vertical growfactor: 1 height: bycontainer] {
+			radiocluster CTL_BILLFLT_ORDER [title: "@sortby" width: bycontainer margin: (4, 3, 4, 4) padding: 4] {
+				radiobutton [title: "@billfilt_ordbydate"];
+				radiobutton [title: "@billfilt_ordbydate_code"];
+				radiobutton [title: "@billfilt_ordbycode"];
+				radiobutton [title: "@billfilt_ordbyobject"];
+				radiobutton [title: "@billfilt_ordbycontragentdatecode"];
+			}
+			input CTL_BILLFLT_AMOUNT [width: bycontainer height: 21 margin: 4 tabstop label: "@amount"] string[30];
+		}
+	}
+	view [horizontal width: bycontainer height: 45] {
+		combobox CTLSEL_BILLFLT_LOC [tabstop growfactor: 2 height: 21 margin: 4 label: "@warehouse" cblinesymb: CTL_BILLFLT_LOC] supplement listbutton(STDCTL_LOCLISTBUTTON cmLocList);
+		combobox CTLSEL_BILLFLT_STATUS [tabstop growfactor: 1 height: 21 margin: 4 label: "@status" cblinesymb: CTL_BILLFLT_STATUS];
+	}
+	view [horizontal width: bycontainer growfactor: 0.5] {
+		view [horizontal growfactor: 2 height: bycontainer] {
+			checkcluster CTL_BILLFLT_PAYM [tabstop growfactor: 1 margin: (4, 3, 4, 4)] {
+				checkbox [title: "@billfilt_fshowdebt"];
+				checkbox [title: "@billfilt_fdebtonly"];
+				checkbox [title: "@billfilt_ft_closedorder"];
+			}
+			framebox [title: "@currency" vertical growfactor: 1 height: bycontainer margin: 4 padding: 4 justifycontent: center alignitems: center] {
+				combobox CTLSEL_BILLFLT_CUR [tabstop width: bycontainer height: 21 margin: 4 cblinesymb: CTL_BILLFLT_CUR];
+				checkbox CTL_BILLFLT_ALLCUR [title: "@billfilt_fallcurrencies" tabstop width: bycontainer height: 21 margin: 4];
+			}
+		}
+		view [vertical growfactor: 1 height: bycontainer alignitems: end] {
+			button STDCTL_SJBUTTON [title: "@but_sysj" tabstop size: (158, 21) margin: 4 command: cmSysjFilt2];
+			button STDCTL_MORE [title: "@{extension}..." tabstop size: (158, 21) margin: 4 command: cmaMore];
+			button STDCTL_VIEWOPTBUTTON [title: "@but_viewoptions" tabstop size: (158, 21) margin: 4 command: cmViewOptions];
+		}
+	}
+	view [horizontal width: bycontainer growfactor: 0.5] {
+		checkcluster CTL_BILLFLT_FLAGS [growfactor: 1 height: bycontainer margin: 4] {
+			checkbox [title: "@billfilt_fsetupnewbill"];
+			checkbox [title: "@billfilt_fshowcreatoronly_"];
+			checkbox [title: "@billfilt_fshowwoagent"];
+			checkbox [title: "@billfilt_fdiscountonly"];
+		}
+		view [vertical growfactor: 1 height: bycontainer] {
+			input CTL_BILLFLT_MEMOTEXT [width: bycontainer height: 21 margin: 4 tabstop label: "@billfilt_extssmemotext"] string[128];
+			view [horizontal width: bycontainer growfactor: 1 justifycontent: end alignitems: end] {
+				button STDCTL_TAGSBUTTON [title: "@but_tags" tabstop size: (90, 21) margin: 4 command: cmTags];
+				button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
+				button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];
+			}
+		}
+	}
+}
+
+dialog DLG_ACCAGGR [vertical title: "@account_grouping" size: (580, 420) minsize: (580, 420) padding: 4 justifycontent: spacebetween] { // @v12.8.9
+	view [horizontal width: bycontainer height: 80] {
+		input CTL_ACCAGGR_CODE [size: (120, 21) margin: 4 tabstop label: "@code"] string[32];
+		input CTL_ACCAGGR_NUMBER [size: (100, 21) margin: 4 tabstop label: "@number"] int16;
+		checkcluster CTL_ACCAGGR_FLAGS [tabstop growfactor: 1 margin: 4 padding: 4] {
+			checkbox [title: "@account_acf_sysnumber"];
+			checkbox [title: "@account_acf_exclinnertrnovr"];
+		}
+	}
+	view [horizontal width: bycontainer height: 45] {
+		input CTL_ACCAGGR_NAME [growfactor: 1 height: 21 margin: 4 tabstop label: "@appellation"] string[48];
+		combobox CTLSEL_ACCAGGR_ACCSHEET [tabstop growfactor: 1 height: 21 margin: 4 label: "@accsheet" cblinesymb: CTL_ACCAGGR_ACCSHEET];
+	}
+	framebox [title: "@account_genlist" vertical width: bycontainer growfactor: 1 margin: 4 padding: (4, 12, 4, 4)] {
+		listbox CTL_ACCAGGR_LIST [width: bycontainer growfactor: 1 margin: 4 columns: "@lbt_accaggr"];
+		view [horizontal width: bycontainer height: 30 justifycontent: start] {
+			button STDCTL_EDITBUTTON [title: "@but_edit" tabstop size: (89, 21) margin: 4 command: cmaEdit];
+			button STDCTL_INSBUTTON [title: "@but_add" tabstop size: (89, 21) margin: 4 command: cmaInsert];
+			button STDCTL_DELBUTTON [title: "@but_delete" tabstop size: (89, 21) margin: 4 command: cmaDelete];
+		}
+	}
 	view [horizontal width: bycontainer height: 30 margin_right: 12 justifycontent: end alignitems: end] {
 		button STDCTL_OKBUTTON [title: "@but_ok" tabstop defaultitem size: (75, 21) margin: 4 command: cmOK];
 		button STDCTL_CANCELBUTTON [title: "@but_cancel" tabstop size: (75, 21) margin: 4 command: cmCancel];

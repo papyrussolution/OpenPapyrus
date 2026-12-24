@@ -1777,6 +1777,7 @@ int CCheckPacket::SetTotalDiscount_Debug(uint method/*1||2*/, double dis, long f
 {
 	int    ok = 1;
 	bool   debug_mark = false; // @debug
+	bool   rounding_failed = false;
 	const  bool is_ret = LOGIC(Rec.Flags & CCHKF_RETURN);
 	SetupTotalDiscountResult stat;
 	THROW(oneof2(method, 1, 2));
@@ -1813,7 +1814,29 @@ int CCheckPacket::SetTotalDiscount_Debug(uint method/*1||2*/, double dis, long f
 			dd.Run_ReferenceMethod01(discount_to_setup * 100.0, r_);
 		}
 		else if(method == 2) {
-			dd.Run(discount_to_setup * 100.0, r_);
+			if(flags & stdfDebugFinalRounding) {
+				TSCollection <DiscountDistribution::Result> result_list_by_rule;
+				TSCollection <DiscountDistribution::Rule> rule_list;
+				{
+					DiscountDistribution::Rule * p_rule = rule_list.CreateNewItem();
+					p_rule->Id = 1;
+					p_rule->DiscountSum = discount_to_setup * 100.0;
+				}
+				{
+					DiscountDistribution::Rule * p_rule = rule_list.CreateNewItem();
+					p_rule->Id = 2;
+					p_rule->RuleFlags |= DiscountDistribution::rfRounding;
+					p_rule->RoundPrec = 2;
+					p_rule->RoundDir = 0;
+				}
+				dd.Run(rule_list, &result_list_by_rule, r_);
+				if(r_.Flags & DiscountDistribution::Result::fRoundingFailed) {
+					rounding_failed = true;
+				}
+			}
+			else {
+				dd.Run(discount_to_setup * 100.0, r_);
+			}
 		}
 		else
 			ok = 0;
@@ -1836,6 +1859,9 @@ int CCheckPacket::SetTotalDiscount_Debug(uint method/*1||2*/, double dis, long f
 			CalcAmount(&final_total);
 			stat.Amount = fabs(final_total.Amount);
 			stat.Discount = final_total.Discount;
+			if(rounding_failed) {
+				ok = 100;
+			}
 		}
 	}
 	CATCH

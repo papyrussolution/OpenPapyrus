@@ -4614,7 +4614,8 @@ int Helper_ExecuteNF_WithSerializedParam(SBuffer * pParam)
 {
 	int    ok = 1;
 	PPView::ExecNfViewParam param;
-	SString result_fname, dest_fname;
+	SString result_fname;
+	SString dest_fname;
 	// @debug {
 		const PPThreadLocalArea & r_tla = DS.GetConstTLA();
 		assert((&r_tla) != 0);

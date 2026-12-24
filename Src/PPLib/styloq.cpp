@@ -3928,13 +3928,13 @@ int PPStyloQInterchange::Document::FromJsonObject(const SJson * pJsObj)
 			}
 			else if(p_cur->Text.IsEqiAscii("uuid"))
 				Uuid.FromStr(p_cur->P_Child->Text);
-			else if(p_cur->Text.IsEqiAscii("orgcmduuid")) // @v11.4.0
+			else if(p_cur->Text.IsEqiAscii("orgcmduuid"))
 				OrgCmdUuid.FromStr(p_cur->P_Child->Text);
 			else if(p_cur->Text.IsEqiAscii("code"))
 				Code = SJson::Unescape(p_cur->P_Child->Text);
 			else if(p_cur->Text.IsEqiAscii("svcident"))
 				SvcIdent.FromMime64(SJson::Unescape(p_cur->P_Child->Text));
-			else if(p_cur->Text.IsEqiAscii("basecurrency")) // @v11.3.12
+			else if(p_cur->Text.IsEqiAscii("basecurrency"))
 				BaseCurrencySymb = SJson::Unescape(p_cur->P_Child->Text);
 			else if(p_cur->Text.IsEqiAscii("crtm")) {
 				CreationTime.Set(SJson::Unescape(p_cur->P_Child->Text), DATF_ISO8601CENT, 0);
@@ -3956,16 +3956,16 @@ int PPStyloQInterchange::Document::FromJsonObject(const SJson * pJsObj)
 			else if(p_cur->Text.IsEqiAscii("icopid")) {
 				InterchangeOpID = p_cur->P_Child->Text.ToLong();
 			}
-			else if(p_cur->Text.IsEqiAscii("svcoptype")) { // @v11.7.2
+			else if(p_cur->Text.IsEqiAscii("svcoptype")) {
 				SvcOpType = p_cur->P_Child->Text.ToLong();
 			}
 			else if(p_cur->Text.IsEqiAscii("svcopid")) {
 				SvcOpID = p_cur->P_Child->Text.ToLong();
 			}
-			else if(p_cur->Text.IsEqiAscii("posnodeid")) { // @v11.4.6
+			else if(p_cur->Text.IsEqiAscii("posnodeid")) {
 				PosNodeID = p_cur->P_Child->Text.ToLong();
 			}
-			else if(p_cur->Text.IsEqiAscii("agentid")) { // @v11.4.6
+			else if(p_cur->Text.IsEqiAscii("agentid")) {
 				AgentID = p_cur->P_Child->Text.ToLong();
 			}
 			else if(p_cur->Text.IsEqiAscii("cliid")) {
@@ -3974,10 +3974,10 @@ int PPStyloQInterchange::Document::FromJsonObject(const SJson * pJsObj)
 			else if(p_cur->Text.IsEqiAscii("dlvrlocid")) {
 				DlvrLocID = p_cur->P_Child->Text.ToLong();
 			}
-			else if(p_cur->Text.IsEqiAscii("quotkindid")) { // @v11.7.1
+			else if(p_cur->Text.IsEqiAscii("quotkindid")) {
 				QuotKindID = p_cur->P_Child->Text.ToLong();
 			}
-			else if(p_cur->Text.IsEqiAscii("statussurrid")) { // @v11.5.1
+			else if(p_cur->Text.IsEqiAscii("statussurrid")) {
 				StatusSurrId = p_cur->P_Child->Text.ToLong();
 			}
 			else if(p_cur->Text.IsEqiAscii("amount")) {
@@ -10846,6 +10846,13 @@ int PPStyloQInterchange::ProcessCmd(const StyloQProtocol & rRcvPack, const SBina
 			*/
 			THROW(SearchGlobalIdentEntry(StyloQCore::kClient, rCliIdent, &cli_pack) > 0);
 			p_js_reply = ProcessCommand_RequestDocumentStatusList(own_ident, cli_pack, p_js_cmd);
+			if(p_js_reply) {
+				cmd_reply_ok = true;
+			}
+		}
+		else if(command.IsEqiAscii("requestdocumentchznmarkvstatus")) { // @v12.8.9 @construction Запрос статусов чзн-марок  
+			THROW(SearchGlobalIdentEntry(StyloQCore::kClient, rCliIdent, &cli_pack) > 0);
+			p_js_reply = ProcessCommand_RequestDocumentChZnMarkVStatus(own_ident, cli_pack, p_in_declaration, p_in_doc);
 			if(p_js_reply) {
 				cmd_reply_ok = true;
 			}

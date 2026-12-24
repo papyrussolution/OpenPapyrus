@@ -757,8 +757,8 @@ private:
 	virtual int  addItem(long * pPos, long * pID);
 	virtual int  delItem(long pos, long id);
 	
-	PPObjAccount    AccObj;
-	PPObjAccTurn    AtObj;
+	PPObjAccount AccObj;
+	PPObjAccTurn AtObj;
 };
 
 IMPL_HANDLE_EVENT(GenAccountDialog)
@@ -1259,15 +1259,17 @@ int PPObjAccount::Edit(PPID * pID, void * extraPtr /*accType*/)
 		}
 	}
 	else if(acc_type == ACY_AGGR) {
-		THROW(CheckDialogPtr(&(p_gen_dlg = new GenAccountDialog())));
+		p_gen_dlg = new GenAccountDialog();
+		THROW(CheckDialogPtr(&p_gen_dlg));
 		THROW(EditPrereq(pID, p_gen_dlg, 0));
 		p_gen_dlg->setDTS(&acc_pack);
-		while(!valid_data && ExecView(p_gen_dlg) == cmOK)
+		while(!valid_data && ExecView(p_gen_dlg) == cmOK) {
 			if((valid_data = p_gen_dlg->getDTS(&acc_pack)) != 0) {
 				THROW(PutPacket(pID, &acc_pack, 1));
 				Dirty(*pID);
 				ok = 1;
 			}
+		}
 	}
 	CATCHZOKPPERR
 	delete p_bal_dlg;

@@ -205,6 +205,24 @@ private:
 	return p_result;
 }
 
+/*static*/PPOptiModule::BaseExecutionBlock * PPOptiModule::CreateExecutionBlock(int taskID)
+{
+	PPOptiModule::BaseExecutionBlock * p_result = 0;
+	if(taskID == taskCuttingStock2D) {
+		p_result = new CuttingStock2D::ExecutionBlock();
+	}
+	return p_result;
+}
+
+/*static*/PPOptiModule::BaseExecutionResult * PPOptiModule::CreateExecutionResult(int taskID)
+{
+	PPOptiModule::BaseExecutionResult * p_result = 0;
+	if(taskID == taskCuttingStock2D) {
+		p_result = new CuttingStock2D::Result();
+	}
+	return p_result;
+}
+
 /*static*/PPOptiModule::BaseExecutionResult * PPOptiModule::ClientExecution(BaseExecutionBlock & rEB)
 {
 	PPOptiModule::BaseExecutionResult * p_result = 0;
@@ -569,28 +587,34 @@ int PrcssrOrtCuttingStock2D::Run()
 	int    ok = -1;
 	Reference * p_ref(PPRef);
 	PPObjBill * p_bobj(BillObj);
-	PPOptiModule::CuttingStock2D::ExecutionBlock eblk;
+
+	SString out_buf;
+	SString temp_buf;
+	SString debug_output_file_path;
+	PPGetFilePath(PPPATH_OUT, "PrcssrOrtCuttingStock2D_Debug_Output", debug_output_file_path);
+	SFile f_debug_out(debug_output_file_path, SFile::mWrite);
+	
 	PPOptiModule::CuttingStock2D::Config model_cfg;
 	PPOptiModule::Config opti_cfg;
+	PPOptiModule::ExecutionPacket epack;
+	PPOptiModule::CuttingStock2D::ExecutionBlock * p_eblk = new PPOptiModule::CuttingStock2D::ExecutionBlock();
+	epack.Task = PPOptiModule::taskCuttingStock2D;
+	epack.P_Eb = p_eblk;
+	THROW_SL(epack.P_Eb);
 	{
 		opti_cfg.TimeLimitMSec = 300000;
 		opti_cfg.ThreadCount   = 8;
 		PPGetFilePath(PPPATH_LOG, "ortools_solver.log", opti_cfg.SolverLogFilePath);
 		PPGetFilePath(PPPATH_LOG, "ortools_ifc.log", opti_cfg.IfcLogFilePath);
-		eblk.SetModuleConfig(opti_cfg);
+		p_eblk->SetModuleConfig(opti_cfg);
 	}
 	{
 		model_cfg.Flags |= PPOptiModule::CuttingStock2D::Config::fGuillotineCut;
 		model_cfg.GuillotineLevels = 3;
 		model_cfg.KerfWidth = 4; // mm
 		model_cfg.Objv = PPOptiModule::CuttingStock2D::objvMinWaste;
-		eblk.SetConfig(model_cfg);
+		p_eblk->SetConfig(model_cfg);
 	}
-	SString out_buf;
-	SString temp_buf;
-	SString debug_output_file_path;
-	PPGetFilePath(PPPATH_OUT, "PrcssrOrtCuttingStock2D_Debug_Output", debug_output_file_path);
-	SFile f_debug_out(debug_output_file_path, SFile::mWrite);
 	if(P.RawI.GoodsID && P.GetDemandList().getCount()) {
 		PPObjGoodsStruc gs_obj;
 		LongArray compl_path_result_list; // @debug
@@ -689,10 +713,10 @@ int PrcssrOrtCuttingStock2D::Run()
 								sh.Cost = gr.Total.Cost;
 								sh.KerfWidth = local_kerf;
 								sh.Padding = local_padding;
-								eblk.AddSheet(sh);
+								p_eblk->AddSheet(sh);
 								if(f_debug_out.IsValid()) {
 									out_buf.Z();
-									out_buf.Cat("Raw").Space().CatChar('#').Cat(eblk.SheetList.getCount()).CatDiv(':', 2);
+									out_buf.Cat("Raw").Space().CatChar('#').Cat(p_eblk->SheetList.getCount()).CatDiv(':', 2);
 									GetGoodsName(raw_id, temp_buf).Transf(CTRANSF_INNER_TO_UTF8);
 									out_buf.CatParStr(temp_buf).Space().Cat("Size").Eq().Cat(sh.Size.x).CatDiv('x', 1).Cat(sh.Size.y).Space();
 									out_buf.CatEq("Qtty", sh.Qtty, MKSFMTD(0, 3, NMBF_NOTRAILZ)).Space().CatEq("Cost", sh.Cost, MKSFMTD_020).CR();
@@ -723,10 +747,10 @@ int PrcssrOrtCuttingStock2D::Run()
 									sh.Cost = r_lot_rec.Cost;
 									sh.KerfWidth = local_kerf;
 									// (здесь padding не применяем, ибо это, скорее всего, обрезки где кромка будет ситуативной) sh.Padding = local_padding;
-									eblk.AddSheet(sh);
+									p_eblk->AddSheet(sh);
 									if(f_debug_out.IsValid()) {
 										out_buf.Z();
-										out_buf.Cat("Raw").Space().CatChar('#').Cat(eblk.SheetList.getCount()).CatDiv(':', 2);
+										out_buf.Cat("Raw").Space().CatChar('#').Cat(p_eblk->SheetList.getCount()).CatDiv(':', 2);
 										GetGoodsName(raw_id, temp_buf).Transf(CTRANSF_INNER_TO_UTF8);
 										temp_buf.Space().Cat("Lot").Space().CatChar('#').Cat(lot_id);
 										out_buf.CatParStr(temp_buf).Space().Cat("Size").Eq().Cat(sh.Size.x).CatDiv('x', 1).Cat(sh.Size.y).Space();
@@ -783,10 +807,10 @@ int PrcssrOrtCuttingStock2D::Run()
 													bomitem.Flags |= PPOptiModule::CuttingStock2D::BomItem::fCanRotate90;
 												}
 											}
-											eblk.AddBomItem(bomitem);
+											p_eblk->AddBomItem(bomitem);
 											if(f_debug_out.IsValid()) {
 												out_buf.Z();
-												out_buf.Cat("Item").Space().CatChar('#').Cat(eblk.BomList.getCount()).CatDiv(':', 2);
+												out_buf.Cat("Item").Space().CatChar('#').Cat(p_eblk->BomList.getCount()).CatDiv(':', 2);
 												GetGoodsName(r_cpe.GoodsID, temp_buf).Transf(CTRANSF_INNER_TO_UTF8);
 												out_buf.CatParStr(temp_buf).Space().Cat("Size").Eq().Cat(bomitem.Size.x).CatDiv('x', 1).Cat(bomitem.Size.y).Space();
 												out_buf.CatEq("Qtty", bomitem.Qtty, MKSFMTD(0, 3, NMBF_NOTRAILZ)).Space().CatEq("Cost", bomitem.Cost, MKSFMTD_020).CR();
@@ -803,10 +827,19 @@ int PrcssrOrtCuttingStock2D::Run()
 			}
 		}
 		{
-			PPOptiModule::BaseExecutionResult * p_result = PPOptiModule::ClientExecution(eblk);
-			if(p_result && p_result->IsSuccess()) {
+			SUniTime_Internal ut;
+			{
+				ut.SetCurrent();
+				p_eblk->UedTmStart = UED::_SetRaw_Time(UED_META_TIME_MSEC, ut);
+			}
+			epack.P_R = PPOptiModule::ClientExecution(*p_eblk);
+			{
+				ut.SetCurrent();
+				p_eblk->UedTmEnd = UED::_SetRaw_Time(UED_META_TIME_MSEC, ut);
+			}
+			if(epack.P_R && epack.P_R->IsSuccess()) {
 				SString svg_out;
-				PPOptiModule::CuttingStock2D::GenerateSvg(eblk, *static_cast<PPOptiModule::CuttingStock2D::Result *>(p_result), 1.0, svg_out);
+				PPOptiModule::CuttingStock2D::GenerateSvg(*p_eblk, *static_cast<PPOptiModule::CuttingStock2D::Result *>(epack.P_R), 1.0, svg_out);
 				if(svg_out.NotEmpty()) {
 					SString svg_file_name;
 					PPGetFilePath(PPPATH_OUT, "PPOptiModule_CuttingStock2D_Test.svg", svg_file_name);
@@ -818,6 +851,156 @@ int PrcssrOrtCuttingStock2D::Run()
 			}
 		}
 	}
+	CATCH
+		ok = 0;
+	ENDCATCH
+	return ok;
+}
+
+PPOptiModule::ExecutionPacket::ExecutionPacket() : Task(0), P_Eb(0), P_R(0)
+{
+}
+
+PPOptiModule::ExecutionPacket::~ExecutionPacket()
+{
+	delete P_Eb;
+	delete P_R;
+}
+
+PPOptiModule::ExecutionPacket & PPOptiModule::ExecutionPacket::Z()
+{
+	Task = 0;
+	ZDELETE(P_Eb);
+	ZDELETE(P_R);
+	return *this;
+}
+
+int PPOptiModule::ExecutionPacket::Serialize(int dir, SBuffer & rBuf, SSerializeContext * pSCtx)
+{
+	int    ok = 1;
+	THROW_SL(pSCtx->Serialize(dir, Task, rBuf));
+	if(dir > 0) {
+		THROW(IsValid());
+		THROW(P_Eb->SerializeV(dir, rBuf, pSCtx));
+		THROW(P_R->SerializeV(dir, rBuf, pSCtx));
+	}
+	else if(dir < 0) {
+		Z();
+		THROW(P_Eb = CreateExecutionBlock(Task));
+		THROW(P_R = CreateExecutionResult(Task));
+		THROW(P_Eb->SerializeV(dir, rBuf, pSCtx));
+		THROW(P_R->SerializeV(dir, rBuf, pSCtx));
+	}
+	CATCH
+		if(dir < 0) {
+			Z();
+		}
+		ok = 0;
+	ENDCATCH
+	return ok;
+}
+
+PPOptiModule::OptiTaskExecJournal::OptiTaskExecJournal() : OptiTaskExecJournalTbl()
+{
+}
+		
+int PPOptiModule::OptiTaskExecJournal::Store(PPID * pID, PPOptiModule::ExecutionPacket * pPack, int use_ta)
+{
+	int    ok = 1;
+	PPID   id = DEREFPTRORZ(pID);
+	SBuffer cbuf;
+	{
+		PPTransaction tra(use_ta);
+		THROW(tra);
+		if(id == 0) { // create
+			OptiTaskExecJournalTbl::Rec rec;
+			THROW(pPack); // @todo @err
+			THROW(pPack->P_Eb && pPack->P_R); // @todo @err
+			THROW(pPack->P_Eb->GetTask()); // @todo @err
+			rec.TaskID = pPack->P_Eb->GetTask();
+			{
+				SUniTime_Internal ut;
+				if(UED::_GetRaw_Time(pPack->P_Eb->UedTmStart, ut)) {
+					rec.UedTmStart = pPack->P_Eb->UedTmStart;
+					rec.UedTmEnd = pPack->P_Eb->UedTmEnd;
+				}
+				else {
+					ut.SetCurrent();
+					rec.UedTmStart = UED::_SetRaw_Time(UED_META_TIME_MSEC, ut);
+					rec.UedTmEnd = 0ULL;
+				}
+			}
+			rec.ExecStatus = pPack->P_R->Status;
+			rec.ExecTimeMs = pPack->P_R->SolveTimeMSec;
+			{
+				SBuffer _sbuf;
+				SSerializeContext sctx;
+				THROW(pPack->Serialize(+1, _sbuf, &sctx));
+				THROW_SL(_sbuf.CompressOptional(256, cbuf));
+			}
+			CopyBufFrom(&rec, sizeof(rec));
+			const  size_t cbuf_len = cbuf.GetAvailableSize(); 
+			if(cbuf_len) {
+				THROW(writeLobData(this->VT, cbuf.constptr(), cbuf_len));
+			}
+			THROW(insertRec());
+		}
+		else if(pPack) { // update
+			// unsupported
+			//THROW(pBlk->GetTask()); // @todo @err
+		}
+		else { // delete
+			THROW(RemoveByID(this, id, 0));
+		}
+		THROW(tra.Commit());
+	}
+	CATCHZOK
+	return ok;
+}
+
+int PPOptiModule::OptiTaskExecJournal::ReadInfoForCurrentRec(PPOptiModule::ExecutionPacket & rPack)
+{
+	rPack.Z();
+	int    ok = 1;
+	{
+		SBuffer temp_sbuf;
+		readLobData(this->VT, temp_sbuf);
+		{
+			SBuffer _sbuf;
+			THROW_SL(temp_sbuf.DecompressOptional(_sbuf));
+			{
+				SSerializeContext sctx;
+				THROW(rPack.Serialize(-1, _sbuf, &sctx));
+			}
+		}
+	}
+	CATCH
+		rPack.Z();
+		ok = 0;
+	ENDCATCH
+	return ok;
+}
+		
+int PPOptiModule::OptiTaskExecJournal::Get(PPID id, PPOptiModule::ExecutionPacket & rPack)
+{
+	OptiTaskExecJournalTbl::Rec rec;
+	int    ok = SearchByID(this, 0, id, &rec);
+	if(ok > 0) {
+		ok = ReadInfoForCurrentRec(rPack);
+	}
+	return ok;
+}
+		
+int PPOptiModule::OptiTaskExecJournal::GetList(int task, PPIDArray & rIdList)
+{
+	rIdList.Z();
+	int    ok = -1;
+	OptiTaskExecJournalTbl::Key1 k1;
+	MEMSZERO(k1);
+	k1.TaskID = task;
+	if(search(1, &k1, spGe) && data.TaskID == task) do {
+		rIdList.add(data.ID);
+	} while(search(1, &k1, spNext) && data.TaskID == task);
 	return ok;
 }
 

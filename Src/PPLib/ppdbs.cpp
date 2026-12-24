@@ -496,6 +496,12 @@ MrpLineTbl::Rec & MrpLineTbl::Rec::Clear()
 	THISZERO();
 	return *this;
 }
+DBTABLE_CONSTRUCTOR(OptiTaskExecJournal, ID)
+OptiTaskExecJournalTbl::Rec & OptiTaskExecJournalTbl::Rec::Clear()
+{
+	THISZERO();
+	return *this;
+}
 DBTABLE_CONSTRUCTOR(SysJournal, Dt)
 SysJournalTbl::Rec & SysJournalTbl::Rec::Clear()
 {
@@ -516,42 +522,6 @@ GtaJournalTbl::Rec & GtaJournalTbl::Rec::Clear()
 }
 DBTABLE_CONSTRUCTOR(ObjVer, ID)
 ObjVerTbl::Rec & ObjVerTbl::Rec::Clear()
-{
-	THISZERO();
-	return *this;
-}
-DBTABLE_CONSTRUCTOR(Cr_PosLoad, Cash_Code)
-Cr_PosLoadTbl::Rec & Cr_PosLoadTbl::Rec::Clear()
-{
-	THISZERO();
-	return *this;
-}
-DBTABLE_CONSTRUCTOR(Cr_CredoPay, BarCode)
-Cr_CredoPayTbl::Rec & Cr_CredoPayTbl::Rec::Clear()
-{
-	THISZERO();
-	return *this;
-}
-DBTABLE_CONSTRUCTOR(Cr_ZReport, CashNumber)
-Cr_ZReportTbl::Rec & Cr_ZReportTbl::Rec::Clear()
-{
-	THISZERO();
-	return *this;
-}
-DBTABLE_CONSTRUCTOR(Cr_Sale, Quant)
-Cr_SaleTbl::Rec & Cr_SaleTbl::Rec::Clear()
-{
-	THISZERO();
-	return *this;
-}
-DBTABLE_CONSTRUCTOR(Cr_CashAuth, ShopIndex)
-Cr_CashAuthTbl::Rec & Cr_CashAuthTbl::Rec::Clear()
-{
-	THISZERO();
-	return *this;
-}
-DBTABLE_CONSTRUCTOR(Cr_CashDCrd, ShopIndex)
-Cr_CashDCrdTbl::Rec & Cr_CashDCrdTbl::Rec::Clear()
 {
 	THISZERO();
 	return *this;
@@ -654,6 +624,42 @@ StyloQSettlementTbl::Rec & StyloQSettlementTbl::Rec::Clear()
 }
 DBTABLE_CONSTRUCTOR(TsTaJournal, ID)
 TsTaJournalTbl::Rec & TsTaJournalTbl::Rec::Clear()
+{
+	THISZERO();
+	return *this;
+}
+DBTABLE_CONSTRUCTOR(Cr_PosLoad, Cash_Code)
+Cr_PosLoadTbl::Rec & Cr_PosLoadTbl::Rec::Clear()
+{
+	THISZERO();
+	return *this;
+}
+DBTABLE_CONSTRUCTOR(Cr_CredoPay, BarCode)
+Cr_CredoPayTbl::Rec & Cr_CredoPayTbl::Rec::Clear()
+{
+	THISZERO();
+	return *this;
+}
+DBTABLE_CONSTRUCTOR(Cr_ZReport, CashNumber)
+Cr_ZReportTbl::Rec & Cr_ZReportTbl::Rec::Clear()
+{
+	THISZERO();
+	return *this;
+}
+DBTABLE_CONSTRUCTOR(Cr_Sale, Quant)
+Cr_SaleTbl::Rec & Cr_SaleTbl::Rec::Clear()
+{
+	THISZERO();
+	return *this;
+}
+DBTABLE_CONSTRUCTOR(Cr_CashAuth, ShopIndex)
+Cr_CashAuthTbl::Rec & Cr_CashAuthTbl::Rec::Clear()
+{
+	THISZERO();
+	return *this;
+}
+DBTABLE_CONSTRUCTOR(Cr_CashDCrd, ShopIndex)
+Cr_CashDCrdTbl::Rec & Cr_CashDCrdTbl::Rec::Clear()
 {
 	THISZERO();
 	return *this;

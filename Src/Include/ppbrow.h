@@ -5273,4 +5273,7 @@ struct Sdr_FiasRawAddrObj {
 #define PPDV_QK_PROGNCOEFF                   33061
 #define PPDV_QK_SUPPLDEAL                    33062
 #define PPDV_QUOT_FRAME                      33063
+#define PPDV_CS2D01                          33064
+#define PPDV_CS2D02                          33065
+#define PPDV_CS2D03                          33066
 

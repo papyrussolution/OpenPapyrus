@@ -787,13 +787,32 @@ int PPStyloQInterchange::ProcessCommand_PersonEvent(const StyloQCommandList::Ite
 	return ok;
 }
 
+SJson * PPStyloQInterchange::ProcessCommand_RequestDocumentChZnMarkVStatus(const SBinaryChunk & rOwnIdent, const StyloQCore::StoragePacket & rCliPack, 
+	const SJson * pDeclaration, const SJson * pDocument) // @v12.8.9 @construction
+{
+	SJson * p_js_reply = SJson::CreateObj();
+	SString temp_buf;
+	SString db_symb;
+	Document doc;
+	DocumentDeclaration ddecl(0, 0);
+	DbProvider * p_dict = CurDict;
+	THROW_PP(p_dict && p_dict->GetDbSymb(db_symb), PPERR_SESSNAUTH);
+	{
+		THROW(doc.FromJsonObject(pDocument));
+	}
+	CATCH
+		ZDELETE(p_js_reply);
+	ENDCATCH
+	return p_js_reply;
+}
+
 SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rOwnIdent, const StyloQCore::StoragePacket & rCliPack, 
 	const SJson * pDeclaration, const SJson * pDocument, PPID * pResultID)
 {
 	int    result_obj_type = 0;
 	PPID   result_obj_id = 0;
 	bool   do_store_original_doc = false; // »ндикатор необходимости сохранить вход€щий док в реестре (если проведение "родной" операции было успешным)
-	bool   do_return_updated_incoming_list = false; // @v11.6.4 »ндикатор необходимости вернуть клиенту обновленный список вход€щих документов
+	bool   do_return_updated_incoming_list = false; // »ндикатор необходимости вернуть клиенту обновленный список вход€щих документов
 	SString temp_buf;
 	SString db_symb;
 	SJson * p_js_reply = 0;
@@ -831,11 +850,9 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 				RVALUEPTR(org_cmd_item, p_cmd);
 			}
 		}
-		// @v11.6.4 {
 		if(oneof2(org_cmd_item.BaseCmdId, StyloQCommandList::sqbcIncomingListCCheck, StyloQCommandList::sqbcIncomingListOrder)) {
 			do_return_updated_incoming_list = true;
 		}
-		// } @v11.6.4 
 		if(doc.InterchangeOpID == StyloQCommandList::sqbdtCCheck) { //  ассовые чеки
 			PPID   pos_node_id = 0;
 			PPObjCashNode cn_obj;
@@ -866,7 +883,6 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 						PPID   cc_id = 0;
 						CPosProcessor cpp(pos_node_id, 0, 0, 0, 0);
 						PPIDArray ex_cc_list;
-						//CCheckCore & r_cc = cpp.GetCc();
 						if(cpp.CsObj.GetListByUuid(doc.Uuid, 14, ex_cc_list) > 0) {
 							assert(ex_cc_list.getCount());
 							if(ex_cc_list.getCount()) {
@@ -967,7 +983,7 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 					}
 				}
 				if(is_ex_tsess) {
-					THROW(tses_obj.GetPacket(ex_rec.ID, &tses_pack, PPObjTSession::gpoLoadLines) > 0); // @v11.6.6 PPObjTSession::gpoLoadLines
+					THROW(tses_obj.GetPacket(ex_rec.ID, &tses_pack, PPObjTSession::gpoLoadLines) > 0);
 					result_obj_id = ex_rec.ID;
 				}
 				else {
@@ -1017,7 +1033,6 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 							}
 						}
 						THROW(tses_obj.PutPacket(&result_obj_id, &tses_pack, 0));
-						// @v11.6.6 {
 						if(p_item->Set.Price > 0.0) {
 							uint ex_line_count = 0;
 							{
@@ -1033,7 +1048,6 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 								}
 							}
 						}
-						// } @v11.6.6 
 						THROW(tra.Commit());
 						result_obj_type = PPOBJ_TSESSION;
 						{
@@ -1108,10 +1122,8 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 						THROW_PP_S(p_item, PPERR_SQ_INDOCINVTITEM, (temp_buf = doc_text).Space().CatChar('[').CatEq("ln", i+1).CatChar(']'));
 						THROW_PP_S(gobj.Search(p_item->GoodsID, &goods_rec) > 0, PPERR_SQ_INDOCGOODSNFOUND, (temp_buf = doc_text).Space().
 							CatChar('[').CatEq("ln", i+1).Space().CatEq("GoodsID", p_item->GoodsID).CatChar(']'));
-						// @v11.7.0 {
 						if(!is_there_accept_rows && p_item->Flags & Document::__TransferItem::fHasAcceptance)
 							is_there_accept_rows = true;
-						// } @v11.7.0 
 						if(p_item->Set.Qtty < 0.0) {
 							// ≈сли клиент передал нам отрицательное количество, то мы должны убедитьс€ что это допустимо.
 							// ѕредполагаетс€, что клиент при этом знает вид операции (svc_op_id) который будет использован
@@ -1142,12 +1154,10 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 					BillTbl::Rec ex_bill_rec;
 					bool   is_new_pack = true;
 					THROW(p_bobj);
-					if(p_bobj->SearchByGuid(doc.Uuid, &ex_bill_rec) > 0/*&& ex_bill_rec.EdiOp == PPEDIOP_ORDER*/) {
+					if(p_bobj->SearchByGuid(doc.Uuid, &ex_bill_rec) > 0) {
 						if(p_bobj->ExtractPacket(ex_bill_rec.ID, &ex_bpack_) > 0) {
-							/*if(ex_bpack_.BTagL.GetItemStr(PPTAG_BILL_EDICHANNEL, temp_buf) > 0 && temp_buf.IsEqiAscii("STYLOQ"))*/ {
-								p_bpack = &ex_bpack_;
-								is_new_pack = false;
-							}
+							p_bpack = &ex_bpack_;
+							is_new_pack = false;
 						}
 					}
 					{
@@ -1163,11 +1173,9 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 								tag_item.SetTimestamp(PPTAG_BILL_CREATEDTM, doc.CreationTime);
 								bpack_.BTagL.PutItem(PPTAG_BILL_CREATEDTM, &tag_item);
 							}
-							// @v11.6.2 {
 							if(doc.CreationGeoLoc.IsValid() && !doc.CreationGeoLoc.IsZero()) {
 								bpack_.BTagL.PutItemStr(PPTAG_BILL_GPSCOORD, temp_buf.Z().Cat(doc.CreationGeoLoc.Lat).CatChar(',').Cat(doc.CreationGeoLoc.Lon));
 							}
-							// } @v11.6.2 
 							p_bpack = &bpack_;
 						}
 						else {
@@ -1191,11 +1199,11 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 						}
 						{
 							const  PPID agent_acs_id = GetAgentAccSheet();
-							PPID  person_id = 0;
+							PPID   person_id = 0;
 							ArticleTbl::Rec ar_rec;
 							if(is_new_pack || !ddecl.ActionFlags) {
 								if(agent_acs_id) {
-									if(doc.AgentID > 0 && ar_obj.Search(doc.AgentID, &ar_rec) > 0 && ar_rec.AccSheetID == agent_acs_id) { // @v11.4.8
+									if(doc.AgentID > 0 && ar_obj.Search(doc.AgentID, &ar_rec) > 0 && ar_rec.AccSheetID == agent_acs_id) {
 										p_bpack->Ext.AgentID = doc.AgentID;
 									}
 									else if(acs_obj.Fetch(agent_acs_id, &acs_rec) > 0 && acs_rec.Assoc == PPOBJ_PERSON && acs_rec.ObjGroup) {
@@ -1234,7 +1242,6 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 							}
 						}
 						if(!is_new_pack) {
-							// @v11.7.0 {
 							if(acceptance == StyloQIncomingListParam::acceptanceLinkDraft) {
 								; // @todo
 							}
@@ -1284,7 +1291,7 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 									}
 								}
 							} 
-							else /* } @v11.7.0 */ if(!ddecl.ActionFlags) {
+							else if(!ddecl.ActionFlags) {
 								LongArray ti_idx_list_to_remove;
 								for(uint j = 0; j < p_bpack->GetTCount(); j++) {
 									const  PPTransferItem & r_ti = p_bpack->ConstTI(j);
@@ -1321,8 +1328,7 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 								// ¬ыше мы уже проверили количество THROW(p_item->Set.Qtty > 0.0);
 								if(p_item->RowIdx > 0 && p_bpack->SearchTI(p_item->RowIdx, &ex_row_pos)) {
 									PPTransferItem & r_ti = p_bpack->TI(ex_row_pos);
-									// @v11.7.10 if(is_new_pack || !ddecl.ActionFlags) {
-									if(is_new_pack || (ddecl.ActionFlags & StyloQIncomingListParam::actionGoodsItemCorrection)) { // @v11.7.10 
+									if(is_new_pack || (ddecl.ActionFlags & StyloQIncomingListParam::actionGoodsItemCorrection)) {
 										if(p_item->GoodsID != r_ti.GoodsID)
 											r_ti.SetupGoods(p_item->GoodsID);
 										// ÷ену поступлени€ не акцептируем поскольку мы ее не передавали клиенту (see comment in PPStyloQInterchange::Document::FromBillPacket)
@@ -1388,7 +1394,6 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 							}
 							if(p_bpack->Rec.ID) {
 								PPBillPacket org_bpack;
-								//if()
 								p_bpack->InitAmounts();
 								THROW(p_bobj->FillTurnList(p_bpack));
 								THROW(p_bobj->UpdatePacket(p_bpack, 0));
@@ -1453,7 +1458,6 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 			THROW(P_T->PutDocument(&inner_doc_id, cli_ident, -1/*input*/, StyloQCore::doctypGeneric, doc_ident, doc_pool, 1/*use_ta*/));
 			//rResult.CatEq("stored-document-id", doc_id).CatDiv(';', 2).CatEq("raw-json-size", js_doc_text.Len()+1).CatDiv(';', 2).CatEq("result-pool-size", doc_pool.GetDataLen());
 		}
-		// @v11.6.4 {
 		if(do_return_updated_incoming_list) {
 			if(org_cmd_item.BaseCmdId == StyloQCommandList::sqbcIncomingListCCheck) {
 				
@@ -1461,13 +1465,12 @@ SJson * PPStyloQInterchange::ProcessCommand_PostDocument(const SBinaryChunk & rO
 			else if(org_cmd_item.BaseCmdId == StyloQCommandList::sqbcIncomingListOrder) {
 			}
 		}
-		// } @v11.6.4 
 	}
 	CATCH
 		result_obj_type = 0;
 		result_obj_id = 0;
 		ZDELETE(p_js_reply);
-		// @v11.6.11 ¬ случае ошибки сохраним оригинальный json-документ дл€ того, чтобы можно было разобратьс€ пост-фактум с проблемой
+		// ¬ случае ошибки сохраним оригинальный json-документ дл€ того, чтобы можно было разобратьс€ пост-фактум с проблемой
 		if(pDocument) {
 			pDocument->ToStr(temp_buf);
 			PPLogMessage(PPFILNAM_STYLOQSVC_LOG, 0, LOGMSGF_LASTERR|LOGMSGF_TIME|LOGMSGF_DBINFO|LOGMSGF_UTF8);

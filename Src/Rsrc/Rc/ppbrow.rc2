@@ -24,13 +24,12 @@ declare command REFRESHBYPERIOD          // ѕри установленном в броузере периоде
 declare command SEARCHNEXT               //
 declare command SETUPSARTREINDICATORS    // @internal
 declare command USERSORT                 // @internal ¬ызываетс€ базовым классом PPViewBrowser в ответ на cmSort дл€ информировани€ порожденного класса о том, что надо отсортировать данные
-declare command FOREIGNFOCUCNOTIFICATION // @v11.1.12 ¬ызываетс€ базовым классом PPViewBrowser в ответ на cmNotifyForeignFocus
-declare command QUICKTAGEDIT             // @v11.2.8  ¬ызываетс€ базовым классом PPViewBrowser в ответ на нажатие '/' и следом гор€чей клавиши редактировани€ тега
+declare command FOREIGNFOCUCNOTIFICATION // ¬ызываетс€ базовым классом PPViewBrowser в ответ на cmNotifyForeignFocus
+declare command QUICKTAGEDIT             // ¬ызываетс€ базовым классом PPViewBrowser в ответ на нажатие '/' и следом гор€чей клавиши редактировани€ тега
 declare command IDLE                     // @internal @v12.5.11  ¬ызываетс€ базовым классом PPViewBrowser в ответ cmIdle (если установлен IdleTimer)
 declare command QUERYDATASOURCETYPE      // @internal @v12.5.12  ¬ызываетс€ базовым классом PPView чтобы определить тип источника данных дл€ таблицы отображени€ результатов.
 	// „аще всего тип источника определ€етс€ флагом PPView::implBrowseArray (ImplementFlags): если установлен, то данные берутс€ из inmem-массива, в противном случае - из запроса DBQuery.
-	// Ќо если класс семейства PPView хочет предоставл€ть либо тот либо иной источник в зависимости от текущего состо€ни€, то дл€ этого команда PPVCMD_QUERYDATASOURCETYPE и 
-	// нужна:
+	// Ќо если класс семейства PPView хочет предоставл€ть либо тот либо иной источник в зависимости от текущего состо€ни€, то дл€ этого команда PPVCMD_QUERYDATASOURCETYPE и нужна
 //
 // —писок изображений дл€ иконок тулбаров
 // (текст после TBBM_ должен с точностью до регистра совпадать с наименованием соответствующего файла в каталоге)
@@ -5042,16 +5041,16 @@ browser SSTAT_SORD_CT north(100), 3, 1, "@{ordertosuppliercalculation} {%s}", OW
 
 browser FREIGHT north(100), 2, 1, "@{freight}", OWNER|GRID, 0
 {
-	"@shipped",               13, notype, 0, 2 // @v12.7.11 +#1
+	"@shipped",               14, notype, 0, 2 // @v12.7.11 +#1 // @v12.8.9 +#1
 	"@billdate",               1, notype, DATF_DMY, 8
 	"@billno",                 2, notype, 0, 9
-	"@contractor",             4, notype, 0, 20 // @v12.7.11 +#1
-	"@agent",                 15, notype, 0, 20 // @v12.7.11 +#1
-	"@bill_freight_dlvrdate",  5, notype, DATF_DMY, 8 // @v12.7.11 +#1
-	"@transport",              6, notype, 0, 20 // @v12.7.11 +#1
-	"@bill_freight_dlvrcity",  7, notype, 0, 20 // @v12.7.11 +#1
-	"@daddress",               8, notype, 0, 30 // @v12.7.11 +#1
-	"@memo",                  16, notype, 0, 60 // @v12.7.11 +#1
+	"@contractor",             5, notype, 0, 20 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@agent",                 16, notype, 0, 20 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@bill_freight_dlvrdate",  6, notype, DATF_DMY, 8 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@transport",              7, notype, 0, 20 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@bill_freight_dlvrcity",  8, notype, 0, 20 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@daddress",               9, notype, 0, 30 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@memo",                  17, notype, 0, 60 // @v12.7.11 +#1 // @v12.8.9 +#1
 	toolbar TB_FIRST_TOOLBAR {
 		DETAIL            : kbEnter,  PPDV_DOCUMENT_PL02,  "@{document}\tEnter"
 		EDITBILLFREIGHT   : kbCtrlF4, PPDV_FREIGHT02,      "@{freight}\tCtrl-F4"
@@ -5067,7 +5066,6 @@ browser FREIGHT north(100), 2, 1, "@{freight}", OWNER|GRID, 0
 		PRINTBILLLIST     : kbAltF7,   PPDV_PRINTER_EXCLGREEN01, "@{printselectionofdocuments}\tAlt-F7" // @v12.6.0 TBBM_PRINTLIST-->PPDV_PRINTER_EXCLGREEN01
 		PRINTBILLINFOLIST : kbShiftF7, PPDV_NOICON,    "@{printselectionofdocumentsinfo}\tShift-F7"
 		PRINTALLBILLS     : kbCtrlS,   PPDV_NOICON,    "@{printeachdoc}\tCtrl-S"
-		// @v10.0.0 PRINTCHECK        : kbCtrlF7,  PPDV_NOICON,    "@{printcheck}\tCtrl-F7"
 		separator
 		REPLACEMENT       : kbCtrlF9,  TBBM_REPLACE,     "@{doupdateall}\tCtrl-F9"
 		DORECOVER         : kbCtrlX,   PPDV_REPAIR02,    "@{verificationandrecovery}\tCtrl-X"
@@ -5080,20 +5078,20 @@ browser FREIGHT north(100), 2, 1, "@{freight}", OWNER|GRID, 0
 
 browser FREIGHT_LAGG north(100), 2, 1, "@{freight}", OWNER|GRID, 0
 {
-	"@shipped",               13, notype, 0, 2 // @v12.7.11 +#1
+	"@shipped",               14, notype, 0, 2 // @v12.7.11 +#1 // @v12.8.9 +#1
 	"@billdate",               1, notype, DATF_DMY, 8
 	"@billno",                 2, notype, 0, 9
-	"@contractor",             4, notype, 0, 20 // @v12.7.11 +#1
-	"@agent",                 15, notype, 0, 20 // @v12.7.11 +#1
-	"@bill_freight_dlvrdate",  5, notype, DATF_DMY, 8 // @v12.7.11 +#1
-	"@transport",              6, notype, 0, 20 // @v12.7.11 +#1
-	"@bill_freight_dlvrcity",  7, notype, 0, 20 // @v12.7.11 +#1
-	"@daddress",               8, notype, 0, 30 // @v12.7.11 +#1
-	"@amount",                 9, notype, 0, 10.2 // @v12.7.11 +#1
-	"@cargobrutto",           10, notype, NMBF_NOTRAILZ, 8.3 // @v12.7.11 +#1
-	"@volume",                11, notype, NMBF_NOTRAILZ, 8.3 // @v12.7.11 +#1
-	"ћест",                   12, notype, 0, 8 // @v12.7.11 +#1
-	"@memo",                  16, notype, 0, 60 // @v12.7.11 +#1
+	"@contractor",             5, notype, 0, 20 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@agent",                 16, notype, 0, 20 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@bill_freight_dlvrdate",  6, notype, DATF_DMY, 8 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@transport",              7, notype, 0, 20 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@bill_freight_dlvrcity",  8, notype, 0, 20 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@daddress",               9, notype, 0, 30 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@amount",                10, notype, 0, 10.2 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@cargobrutto",           11, notype, NMBF_NOTRAILZ, 8.3 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@volume",                12, notype, NMBF_NOTRAILZ, 8.3 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"ћест",                   13, notype, 0,  8 // @v12.7.11 +#1 // @v12.8.9 +#1
+	"@memo",                  17, notype, 0, 60 // @v12.7.11 +#1 // @v12.8.9 +#1
 	toolbar TB_FIRST_TOOLBAR {
 		DETAIL            : kbEnter,  PPDV_DOCUMENT_PL02,  "@{document}\tEnter"
 		EDITBILLFREIGHT   : kbCtrlF4, PPDV_FREIGHT02,      "@{freight}\tCtrl-F4"
@@ -5109,7 +5107,6 @@ browser FREIGHT_LAGG north(100), 2, 1, "@{freight}", OWNER|GRID, 0
 		PRINTBILLLIST     : kbAltF7,   PPDV_PRINTER_EXCLGREEN01, "@{printselectionofdocuments}\tAlt-F7" // @v12.6.0 TBBM_PRINTLIST-->PPDV_PRINTER_EXCLGREEN01
 		PRINTBILLINFOLIST : kbShiftF7, PPDV_NOICON,       "@{printselectionofdocumentsinfo}\tShift-F7"
 		PRINTALLBILLS     : kbCtrlS,   PPDV_NOICON,       "@{printeachdoc}\tCtrl-S"
-		// @v10.0.0 PRINTCHECK        : kbCtrlF7,  PPDV_NOICON,    "@{printcheck}\tCtrl-F7"
 		separator
 		REPLACEMENT       : kbCtrlF9,  TBBM_REPLACE,      "@{doupdateall}\tCtrl-F9"
 		DORECOVER         : kbCtrlX,   PPDV_REPAIR02,     "@{verificationandrecovery}\tCtrl-X"
@@ -7411,7 +7408,7 @@ cmd TestGlobalSvcAccessibility { "@{testglobalserviceaccessibility}"          PP
 cmd ConstructionFacadeWindow  { "@{cmd_constructionfacadewindow}"             none                   none cmConstructionFacadeWindow } // @v12.5.3
 cmd ExecSessionOnTechRoute    { "@{cmd_execsessionontechroute}"               none                   none cmExecSessionOnTechRoute } // @v12.6.12
 cmd LaunchApp                 { "@{job_launchapp}"                            none                   none cmLaunchApp } // @v12.6.5
-cmd OptiRunCuttingStock2D     { "@{cmd_optiruncuttingstock2d}"                none                   none cmOptiRunCuttingStock2D } // @v12.8.7
+cmd OptiRunCuttingStock2D     { "@{cmd_optiruncuttingstock2d}"                PPDV_CS2D01            none cmOptiRunCuttingStock2D } // @v12.8.7
 cmd ChZnMarkInfoCollector     { "@{cmd_chznmarkinfocollector}"                PPDV_LOGOCHZN          none cmChZnMarkInfoCollector } // @v12.8.8
 //
 // -------------- ќписани€ серверных задач
@@ -9711,4 +9708,7 @@ drawvector "..\rsrc\svg" #000000 {
 	PPDV_QK_PROGNCOEFF       // @v12.8.7
 	PPDV_QK_SUPPLDEAL        // @v12.8.7
 	PPDV_QUOT_FRAME          // @v12.8.7
+	PPDV_CS2D01 noreplacecolor // @v12.8.9 CuttingStock2D
+	PPDV_CS2D02 noreplacecolor // @v12.8.9 CuttingStock2D
+	PPDV_CS2D03 noreplacecolor // @v12.8.9 CuttingStock2D
 }

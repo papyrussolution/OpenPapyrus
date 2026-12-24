@@ -6796,6 +6796,15 @@ public:
     SrDatabase * GetSrDatabase();
 	PPEgaisProcessor * GetEgaisProcessor();
 	LocalStateBinderyCore * GetLocalStateBindery(); // @v12.5.9
+	//
+	// Descr: По указателю ppSet присваивает указатель на локальный для потока набор регулярных 
+	//   выражений для распознавания кодов чзн.
+	// Returns:
+	//   >0 - внутренний экземпляр был создан во время этого вызова
+	//   <0 - внутренний экземпляр уже существовал до этого вызова 
+	//    0 - внутренний экземпляр не существовал до этого вызова и его не удалось создать
+	//
+	int    GetChZnReSet(SRegExpSet ** ppSet); // @v12.8.9
 private:
 	int    RegisterAdviseObjects();
 	void   OnLogout();
@@ -6839,6 +6848,7 @@ private:
 	SysMaintenanceEventResponder * P_SysMntnc;
 	PPEgaisProcessor * P_EgPrc_;    // @v12.2.11
 	LocalStateBinderyCore * P_LStB; // @v12.5.9
+	SRegExpSet * P_ChZnReSet; // @v12.8.9 Набор регулярных выражений, необходимых для правильного распознавания кодов чзн
 public:
 	class WaitBlock {
 	public:
@@ -10860,8 +10870,9 @@ public:
 	// Descr: Флаги функции SetTotalDiscount
 	//
 	enum {
-		stdfPctDis = 0x0001, // Параметр dis задает размер скидки в процентах. Иначе - абсолютное значение.
-		stdfPlus   = 0x0002  // Скидка увеличивает сумму чека
+		stdfPctDis             = 0x0001, // Параметр dis задает размер скидки в процентах. Иначе - абсолютное значение.
+		stdfPlus               = 0x0002, // Скидка увеличивает сумму чека
+		stdfDebugFinalRounding = 0x0004, // Отладочное округление финальной суммы (только SetTotalDiscount_Debug)
 	};
 	void   SetTotalDiscount__(double dis, long flags);
 
@@ -16790,6 +16801,8 @@ public:
 	//    ссылки на которые были переданы клиенту, не были бы разрушены.
 	//
 	virtual int   SerializeState(int dir, SBuffer & rBuf, SSerializeContext * pCtx);
+	virtual bool  GetPredefinedExportFormatList(StrAssocArray & rList) const; // @v12.8.9
+	virtual int   ImplementPredefinedFormatExport(long predefFormat, SString & rOutFilePath); // @v12.8.9
 	const  PPBaseFilt * GetBaseFilt() const;
 	//
 	// Descr: Высокоуровневая helper-функция, реализующая инициализацию экземпляра PPView
@@ -17510,9 +17523,9 @@ public:
 			SString FieldName;
 			SString Text;
 			int32  TotalFunc; // AGGRFUNC_XXX
-			TYPEID DataType;  // @v11.4.2 0 или автоматически извлекается из DL600
-			int32  Format;    // @v11.4.2 Если DataType определен, то формат задается пользователем
-			int32  Format2;   // @v11.4.2 Если DataType определен, то в этом поле задается дополнительное значение формата 
+			TYPEID DataType;  // 0 или автоматически извлекается из DL600
+			int32  Format;    // Если DataType определен, то формат задается пользователем
+			int32  Format2;   // Если DataType определен, то в этом поле задается дополнительное значение формата 
 				// Сейчас, это формат времени для TIMESTAMP (формат даты при этом идет в Format)
 		};
 		ViewDefinition();
@@ -17560,7 +17573,7 @@ public:
 	int    Write2(xmlTextWriter * pXmlWriter);//@erik
 	int    Read2(const xmlNode * pParentNode);//@erik
 	int    XmlWriteGuaList(xmlTextWriter * pXmlWriter); //@erik
-	int    ReadGuaListFromStr(SString & rGuaListInStr);//@erik
+	int    ReadGuaListFromStr(SString & rGuaListInStr); //@erik
 
 	enum {
 		fDontWriteXmlDTD = 0x0001, // В исходящий XML-файле на писать DTD
@@ -17568,9 +17581,10 @@ public:
 	};
 	PPID   ID;          // Уникальный идентификатор фильтра внутри пула
 	long   Ver;         // Номер версии хранимой копии именованного фильтра
-    long   ViewID;      // Идентификатор обьекта PPView, по которому строится фильтр
+    long   ViewID;      // Идентификатор объекта PPView, по которому строится фильтр
     long   Flags;       // @flags
-	char   Reserve[28]; // @reserve
+	long   PredefExportFormat; // @v12.8.9 Предопределенный формат экспорта (определяется объектом PPView)
+	char   Reserve[24]; // @reserve // @v12.8.9 [28]-->[24]
 	SString Name;       // Уникальная строка описания именованного фильтра
 	SString DbSymb;     // Символ базы данных, относительно которой определен именованный фильтр
 	SString Symb;       // Уникальная (непустая) строка символа именованного фильтра
@@ -17653,6 +17667,11 @@ private:
 //
 class PPNamedFiltMngr {
 public:
+	//
+	// Descr: Отображает диалог редактирования именованного фильтра
+	//
+	static int EditNamedFilt(PPNamedFiltPool & rNFiltPool, PPNamedFilt * pData);
+
 	PPNamedFiltMngr();
 	~PPNamedFiltMngr();
 	//
@@ -42330,6 +42349,7 @@ public:
 		LDATE  Dt;
 		char   Code[48];
 		int16  ChZnMarkIndicator;
+		uint32 ChZnMarkVStatus; // @v12.8.9
 	};
 	enum IterOrder {
 		OrdByDefault = 0,
@@ -42338,6 +42358,13 @@ public:
 		OrdByArrivalDate,
 		OrdByPortName,
 		OrdByDlvrAddr
+	};
+	enum { // ChZnMarkVStatus
+		chznmvsNotFound            = 0x00000001,
+		chznmvsExpired             = 0x00000002,
+		chznmvsNotOwned            = 0x00000004,
+		chznmvsUnsupportedCategory = 0x00000008,
+		chznmvsNoAnyMark           = 0x10000000,
 	};
 	PPViewFreight();
 	~PPViewFreight();
@@ -45701,19 +45728,19 @@ struct AccAnlzViewItem {
 	PPID   BillID;
 	short  RByBill;
 	short  Reverse;
-	PPID   ThisAccRelID;      //
+	PPID   ThisAccRelID;
 	PPID   AccID;
-	PPID   AccRelID;          // If grouping by ACO_1 or ACO_2 then AccRelID = 0
-	PPID   RelPersonID;       // Связанная со статьей счета персоналия //
+	PPID   AccRelID;     // If grouping by ACO_1 or ACO_2 then AccRelID = 0
+	PPID   RelPersonID;  // Связанная со статьей счета персоналия //
 		// Для оборотки по статьям счета, то это - персоналия, связанная со статьей
 		// Для анализа - это персоналия, связанная с корр счетом.
-	PPID   CurID;             // Валюта
-	char   AccName[128];      // Наименование счета
-	long   Count;             // In case of grouping Count > 1
-	double InRest;            // Входящий остаток
-	double DbtAmt;            // Оборот по кредиту
-	double CrdAmt;            // Оборот по кредиту
-	double OutRest;           // Исходящий остаток
+	PPID   CurID;        // Валюта
+	char   AccName[128]; // Наименование счета
+	long   Count;        // In case of grouping Count > 1
+	double InRest;       // Входящий остаток
+	double DbtAmt;       // Оборот по кредиту
+	double CrdAmt;       // Оборот по кредиту
+	double OutRest;      // Исходящий остаток
 	double SupplGoodsRestAmt; // Остаток товара по поставщику в ценах поступления //
 };
 
@@ -45794,7 +45821,12 @@ public:
 	LDATE  ExpiryDate; //
 	uint   IterFlags;  // PPViewAccAnlz::fIterXXX
 private:
+	enum {
+		pefSber1C = 1001, // @v12.8.9 Предопределенный формат экспорта в формате, требуемом сбербанком (типа 1с)
+	};
 	static DECL_CMPFUNC(PPViewAccAnlz_InternalViewItem_ByDate);
+	virtual bool  GetPredefinedExportFormatList(StrAssocArray & rList) const; // @v12.8.9
+	virtual int   ImplementPredefinedFormatExport(long predefFormat, SString & rOutFilePath); // @v12.8.9
 	virtual DBQuery * CreateBrowserQuery(uint * pBrwId, SString * pSubTitle);
 	virtual SArray  * CreateBrowserArray(uint * pBrwId, SString * pSubTitle);
 	virtual void PreprocessBrowser(PPViewBrowser * pBrw);
@@ -45808,6 +45840,8 @@ private:
 	int    ViewGraph(const PPViewBrowser * pBrw);
 	bool   IsDedicatedRestEvaluationNeeded() const;
 	int    PutAccTurnToInternalList(const BillTbl::Rec & rBillRec, const PPAccTurn & rAt, TSVector <InternalViewItem> & rList); // @v12.8.3
+	int    Export_pefSber1C(SString & rResultFileName); // @v12.8.9
+
 	struct BillEntry {
 		PPID   ID;
 		PPID   LocID;
@@ -50715,7 +50749,7 @@ public:
 		Document & Z();
 		int    FromBillPacket(const PPBillPacket & rS, const TSVector <CliStatus> * pCliStatusList, PPIDArray * pGoodsIdList);
 		int    FromCCheckPacket(const CCheckPacket & rS, PPID posNodeID, PPIDArray * pGoodsIdList);
-		int    FromTSessionPacket(const TSessionPacket & rS, PPIDArray * pGoodsIdList); // @v11.6.5
+		int    FromTSessionPacket(const TSessionPacket & rS, PPIDArray * pGoodsIdList);
 		int    FromJsonObject(const SJson * pJsObj);
 		int    FromJson(const char * pJson);
 		SJson * ToJsonObject() const;
@@ -50752,7 +50786,7 @@ public:
 				fCcPartOfComplex = 0x0004,
 				fCcQuotedByGift  = 0x0008,
 				fCcFixedPrice    = 0x0010,
-				fHasAcceptance   = 0x0020, // @v11.7.0 Флаг нужен для правильной обработки
+				fHasAcceptance   = 0x0020, // Флаг нужен для правильной обработки
 					// документа на стороне сервиса: если установлен, то считается, что SetAccepted инициализирован
 					// даже если SetAccepted.Qtty == 0. На стороне клиента такой проблемы нет поскольку
 					// неинициализированный SetAccepted == null
@@ -50762,10 +50796,10 @@ public:
 			int    GoodsID; // service-domain-id
 			int    UnitID;  // service-domain-id
 			int    Flags;
-			int    CcQueue; // @v11.5.2 Проекция поля CCheckPacket::LineExt::Queue
-			SString Serial; // @v11.5.2
+			int    CcQueue; // Проекция поля CCheckPacket::LineExt::Queue
+			SString Serial;
 			ValuSet Set;
-			ValuSet SetAccepted; // @v11.4.8 Набор величин, с которыми согласна принимающая сторона (например при инвентаризации, приемке приходного документа и т.д.)
+			ValuSet SetAccepted; // Набор величин, с которыми согласна принимающая сторона (например при инвентаризации, приемке приходного документа и т.д.)
 			TSVector <LotExtCode> XcL;
 		};
 		struct BookingItem {
@@ -50783,20 +50817,20 @@ public:
 		LDATETIME CreationTime;
 		LDATETIME Time;
 		LDATETIME DueTime;
-		SGeoPosLL CreationGeoLoc; // @v11.6.2
-		int    InterchangeOpID; // @v11.4.9 OpID-->InterchangeOpID
-		int    SvcOpType; // @v11.7.2 Тип операции, определенный на стороне сервиса.
+		SGeoPosLL CreationGeoLoc;
+		int    InterchangeOpID;
+		int    SvcOpType; // Тип операции, определенный на стороне сервиса.
 			// Это значение - только для входящих (по отношению к клиенту) документов.
 			// if SvcOpID == 0 then SvcOpType == 0
-		int    SvcOpID;   // @v11.4.9 Ид вида операции, определенный на стороне сервиса.
+		int    SvcOpID;   // Ид вида операции, определенный на стороне сервиса.
 			// Если клиент создает новый документ (в смысле PPObjBill), но не знает точный ид вида операции на
 			// стороне сервиса, то определяет InterchangeOpID.
 		int    ClientID;  // service-domain-id
 		int    DlvrLocID; // service-domain-id
-		int    AgentID;   // @v11.4.6 service-domain-id
-		int    QuotKindID; // @v11.7.1 "quotkindid"
-		int    PosNodeID; // @v11.4.6 service-domain-id
-		int    StatusSurrId; // @v11.5.1 Специальное суррогатное значение, идентифицирующее клиентский статус документа.
+		int    AgentID;   // service-domain-id
+		int    QuotKindID; // "quotkindid"
+		int    PosNodeID; // service-domain-id
+		int    StatusSurrId; // Специальное суррогатное значение, идентифицирующее клиентский статус документа.
 			// Значение ссылается на поле BusinessEntity.DocStatus.SurrId.
 		double Amount;    // Номинальная сумма документа
 		SString Code;
@@ -50824,9 +50858,9 @@ public:
 		uint   BrandCount;
 		uint   ClientCount;
 		uint   DlvrLocCount;
-		uint   PrcCount; // @v11.3.8
-		PPObjIDArray OidList; // @v11.4.7 Список объектов, обработанных при подготовке данных
-		PPObjIDArray BlobOidList; // @v11.3.8 Список объектов, имеющих blob'ы, обработанных при подготовке данных
+		uint   PrcCount;
+		PPObjIDArray OidList;     // Список объектов, обработанных при подготовке данных
+		PPObjIDArray BlobOidList; // Список объектов, имеющих blob'ы, обработанных при подготовке данных
 	};
 	//
 	// Descr: intermediate-структура для представления уведомления от сервиса к клиенту.
@@ -50841,7 +50875,7 @@ public:
 		LDATETIME EventOrgTime;
 		LDATETIME EventIssueTime;
 		LDATETIME ObjNominalTime; // Номинальная метка времени объекта. Необходима для адекватной сортировки. Для документа это - номинальная дата документа.
-		S_GUID CmdUuid; // @v11.5.11 Этот uuid возвращается клиенту (он запрашивает извещения в привязке к команде) для того, чтобы он мог правильно обрабатывать
+		S_GUID CmdUuid; // Этот uuid возвращается клиенту (он запрашивает извещения в привязке к команде) для того, чтобы он мог правильно обрабатывать
 			// клики по извещениям.
 		int    EventId;
 		SObjID Oid;
@@ -51153,6 +51187,10 @@ private:
 	//
 	SJson * ProcessCommand_PostDocument(const SBinaryChunk & rOwnIdent, const StyloQCore::StoragePacket & rCliPack, const SJson * pDeclaration, const SJson * pDocument, PPID * pResultID);
 	SJson * ProcessCommand_RequestDocumentStatusList(const SBinaryChunk & rOwnIdent, const StyloQCore::StoragePacket & rCliPack, const SJson * pCommand);
+	//
+	// Descr: Ответ на запрос со стороны клиента верифицировать чзн-марки, ассоциированные со строками документа
+	//
+	SJson * ProcessCommand_RequestDocumentChZnMarkVStatus(const SBinaryChunk & rOwnIdent, const StyloQCore::StoragePacket & rCliPack, const SJson * pDeclaration, const SJson * pDocument); // @v12.8.9
 	SJson * MakeRsrvAttendancePrereqResponse_Prc(const SBinaryChunk & rOwnIdent, PPID prcID, PPID mainQuotKindID, PPObjTSession & rTSesObj, long maxScheduleDays, 
 		LAssocArray * pGoodsToPrcList, Stq_CmdStat_MakeRsrv_Response * pStat);
 	//
@@ -58533,11 +58571,12 @@ public:
 		int    Serialize(int dir, SBuffer & rBuf, SSerializeContext * pSCtx);
 
 		enum {
-			fIsMultSales = 0x0001, // Признак множественных продаж
-			fIsTracking  = 0x0002, // Признак прослеживаемости кода
-			fIsWithdraw  = 0x0004, // 
-			fVarQtty     = 0x0008, // Признак переменного веса
-			fEmpty       = 0x0010, // Специальный внутренний признак, означающий что для марки ReqCisP нет данных
+			fIsMultSales          = 0x0001, // Признак множественных продаж
+			fIsTracking           = 0x0002, // Признак прослеживаемости кода
+			fIsWithdraw           = 0x0004, // 
+			fVarQtty              = 0x0008, // Признак переменного веса
+			fMarkNotFound         = 0x0010, // Специальный внутренний признак, означающий что для марки ReqCisP нет данных
+			fUnsupportedCategory  = 0x0020, // @v12.8.9 Марка относится к категории продукции, для которой у организации нет договора
 		};
 		int    ErrCode;         //
 		uint   ErrMessageP;     // utf8
@@ -58778,7 +58817,8 @@ public:
 	// Descr: Флаги записей 
 	//
 	enum { // @persistent
-		fMarkNotFound = 0x0001 // При запросе сервер ответил, что код маркировки не найден
+		fMarkNotFound        = 0x0001, // При запросе сервер ответил, что код маркировки не найден
+		fUnsupportedCategory = 0x0002, // 
 	};
 	ExtCodeRefCore();
 	int    PutAggregation(const char * pCode, PPLotExtCodeContainer::MarkSet & rSet, int use_ta);
@@ -58831,7 +58871,24 @@ public:
 	int	   Init(const PrcssrChZnMarkInfoCollectorFilt *);
 	int	   Run();
 private:
-	int    ProcessMarkSet(ChZnInterface & rIfc, const void * pInitBlock, const StringSet & rSsBase, StringSet * pSsDerived, PPLogger & rLogger);
+	class MarkChildrenContainer {
+	public:
+		struct Entry {
+			SString Mark;
+			StringSet Children;
+		};
+		MarkChildrenContainer();
+		MarkChildrenContainer & FASTCALL operator = (const MarkChildrenContainer & rS);
+		int   Add(const char * pMark, const StringSet & rChildren);
+		uint  GetChildrenCount() const;
+		const Entry * Search(const char * pMark) const;
+		const Entry * SearchChild(const char * pMark) const;
+
+		TSCollection <Entry> L;
+	};
+	int    ProcessMarkSet(ChZnInterface & rIfc, const void * pInitBlock, const MarkChildrenContainer & rSetBase, bool childrenPass, MarkChildrenContainer * pSetDerived, PPLogger & rLogger);
+	int    ExecuteAndProcessQuery(ChZnInterface & rIfc, const void * pInitBlock, const StringSet & rSs, const MarkChildrenContainer & rSetBase, 
+		bool markAsIs, MarkChildrenContainer * pSetDerived, PPLogger & rLogger);
 	ExtCodeRefCore * P_EcrT;
 	PrcssrChZnMarkInfoCollectorFilt P;
 	Stat   St;
@@ -60661,7 +60718,8 @@ public:
 		SString SupplCode; // @v11.9.5 Код товара у поставщика
 		SString BuyerCode; // @v11.9.5 Код товара у покупателя //
 		SString GTIN; // Штрихкод товара (EAN/UPC)
-		SString NonEAN_Code; // Код товара, не являющийся EAN или UPC-кодом. Пытаемся идентифицировать товар по нему как коду по статье
+		SString NonEAN_Code;  // Код товара, не являющийся EAN или UPC-кодом. Пытаемся идентифицировать товар по нему как коду по статье
+		SString GoodsArticle; // @v12.8.9 Еще один артикул товара. Здесь может быть как штрихкод, так и GTIN14 (штрихкод с нуле впереди), так и код по статье
 		SString OKEI;
 		SString UOM;
 		SString GtdNumber;    // @v12.7.9
@@ -63720,7 +63778,7 @@ public:
 		Config();
 		int    Serialize(int dir, SBuffer & rBuf, SSerializeContext * pSCtx);
 
-		uint   TimeLimitMSec; // Максимальное время решения (секунды)
+		uint   TimeLimitMSec; // Максимальное время решения (миллисекунды)
 		uint   ThreadCount;   // Количество параллельных потоков
 		SString IfcLogFilePath;    // @v12.8.8 Путь к файлу, в который интерфейсный модуль должен записывать ход работы
 		SString SolverLogFilePath; // @v12.8.8 Путь к файлу, в который солвер должен записывать процесс работы
@@ -63731,11 +63789,14 @@ public:
 		uint32 Task;
 	public:
 		explicit BaseExecutionBlock(uint32 task);
+		virtual ~BaseExecutionBlock();
 		bool   SetModuleConfig(const PPOptiModule::Config & rCfg);
 		uint32 GetTask() const { return Task; }
 		virtual int SerializeV(int dir, SBuffer & rBuf, SSerializeContext * pSCtx);
 
 		PPOptiModule::Config ModuleCfg;
+		ued_t  UedTmStart;
+		ued_t  UedTmEnd;
 	};
 	//
 	// Descr: Результат решения
@@ -63753,6 +63814,7 @@ public:
 	class BaseExecutionResult {
 	public:
 		BaseExecutionResult();
+		virtual ~BaseExecutionResult();
 		bool   IsSuccess() const { return oneof2(Status, stOptimal, stFeasible); }
 		virtual int SerializeV(int dir, SBuffer & rBuf, SSerializeContext * pSCtx);
 
@@ -63761,8 +63823,25 @@ public:
 		int    Status;
 		uint   SolveTimeMSec;
 	};
+	//
+	//
+	//
+	class ExecutionPacket {
+	public:
+		ExecutionPacket();
+		~ExecutionPacket();
+		ExecutionPacket & Z();
+		bool   IsValid() const { return (P_Eb && P_R); }
+		int    Serialize(int dir, SBuffer & rBuf, SSerializeContext * pSCtx);
+
+		uint32 Task;
+		BaseExecutionBlock * P_Eb;
+		BaseExecutionResult * P_R;
+	};
 
 	static const char * GetResultStatusSymb(int status);
+	static BaseExecutionBlock * CreateExecutionBlock(int taskID);
+	static BaseExecutionResult * CreateExecutionResult(int taskID);
 	static BaseExecutionResult * ClientExecution(BaseExecutionBlock & rEB);
 	static BaseExecutionResult * Helper_ClientExecution_Task(SIntHandle hPipe, BaseExecutionBlock & rEB); // private
 
@@ -63940,6 +64019,16 @@ public:
 		static void PickColor(uint64 itemId, SString & rColor);
 
 		ExecutionBlock EB; // Данные задачи
+	};
+
+	class OptiTaskExecJournal : public OptiTaskExecJournalTbl {
+	public:
+		OptiTaskExecJournal();
+		int    Store(PPID * pID, PPOptiModule::ExecutionPacket * pPack, int use_ta);
+		int    Get(PPID id, PPOptiModule::ExecutionPacket & rPack);
+		int    GetList(int task, PPIDArray & rIdList);
+	private:
+		int    ReadInfoForCurrentRec(PPOptiModule::ExecutionPacket & rPack);
 	};
 };
 //

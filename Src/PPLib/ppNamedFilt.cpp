@@ -5,26 +5,27 @@
 #include <pp.h>
 #pragma hdrstop
 
-static const long Current_PPNamedFilt_Ver = 3;
+static const long Current_PPNamedFilt_Ver = 4; // @v12.8.9 3-->4
 
-PPNamedFilt::PPNamedFilt() : ID(0), Ver(Current_PPNamedFilt_Ver), ViewID(0), Flags(0)
+PPNamedFilt::PPNamedFilt() : ID(0), Ver(Current_PPNamedFilt_Ver), ViewID(0), Flags(0), PredefExportFormat(0)
 {
 	memzero(Reserve, sizeof(Reserve));
 }
 
-PPNamedFilt & FASTCALL PPNamedFilt::operator = (const PPNamedFilt & s)
+PPNamedFilt & FASTCALL PPNamedFilt::operator = (const PPNamedFilt & rS)
 {
-	ID = s.ID;
-	Ver = s.Ver;
-	ViewID = s.ViewID;
-	Flags = s.Flags;
-	Name = s.Name;
-	DbSymb = s.DbSymb;
-	Symb = s.Symb;
-	ViewSymb = s.ViewSymb;
-	Param = s.Param;
-	VD = s.VD;
-	DestGuaList = s.DestGuaList;
+	ID = rS.ID;
+	Ver = rS.Ver;
+	ViewID = rS.ViewID;
+	Flags = rS.Flags;
+	PredefExportFormat = rS.PredefExportFormat; // @v12.8.9
+	Name = rS.Name;
+	DbSymb = rS.DbSymb;
+	Symb = rS.Symb;
+	ViewSymb = rS.ViewSymb;
+	Param = rS.Param;
+	VD = rS.VD;
+	DestGuaList = rS.DestGuaList;
 	return *this;
 }
 
@@ -37,7 +38,8 @@ int PPNamedFilt::Write(SBuffer & rBuf, long p) // @erik const -> notConst
 	THROW_SL(rBuf.Write(Ver));
 	THROW_SL(rBuf.Write(ViewID));
 	THROW_SL(rBuf.Write(Flags));
-	THROW_SL(rBuf.Write(Reserve, sizeof(Reserve)));
+	THROW_SL(rBuf.Write(PredefExportFormat)); // @v12.8.9
+	// @v12.8.9 THROW_SL(rBuf.Write(Reserve, sizeof(Reserve)));
 	THROW_SL(rBuf.Write(Name));
 	THROW_SL(rBuf.Write(DbSymb));
 	THROW_SL(rBuf.Write(Symb));
@@ -62,7 +64,15 @@ int PPNamedFilt::Read(SBuffer & rBuf, long p)
 	THROW_SL(rBuf.Read(Ver));
 	THROW_SL(rBuf.Read(ViewID));
 	THROW_SL(rBuf.Read(Flags));
-	THROW_SL(rBuf.Read(Reserve, sizeof(Reserve)));
+	if(Ver > 3) {
+		THROW_SL(rBuf.Read(PredefExportFormat));
+	}
+	else {
+		PredefExportFormat = 0;
+		uint8  local_reserve[24];
+		THROW_SL(rBuf.Read(local_reserve, sizeof(local_reserve)));
+		memzero(Reserve, sizeof(Reserve));
+	}
 	THROW_SL(rBuf.Read(Name));
 	THROW_SL(rBuf.Read(DbSymb));
 	THROW_SL(rBuf.Read(Symb));
@@ -99,6 +109,7 @@ int PPNamedFilt::Write2(xmlTextWriter * pXmlWriter)
 		pp_nfilt_node.PutInner("Ver", temp_buf.Z().Cat(Ver));
 		pp_nfilt_node.PutInner("ViewID", temp_buf.Z().Cat(ViewID));
 		pp_nfilt_node.PutInner("Flags", temp_buf.Z().Cat(Flags));
+		pp_nfilt_node.PutInner("PredefExportFormat", temp_buf.Z().Cat(PredefExportFormat)); // @v12.8.9
 		XMLReplaceSpecSymb(temp_buf.Z().Cat(Name), "&<>\'");
 		temp_buf.Transf(CTRANSF_INNER_TO_UTF8);
 		pp_nfilt_node.PutInner("Name", temp_buf);
@@ -182,6 +193,9 @@ int PPNamedFilt::Read2(const xmlNode * pParentNode)
 		}
 		else if(SXml::GetContentByName(p_node, "Flags", temp_buf)) {
 			Flags = temp_buf.ToLong();
+		}
+		else if(SXml::GetContentByName(p_node, "PredefExportFormat", temp_buf)) { // @v12.8.9
+			PredefExportFormat = temp_buf.ToLong();
 		}
 		else if(SXml::GetContentByName(p_node, "Name", temp_buf)) {
 			Name = temp_buf.Transf(CTRANSF_UTF8_TO_INNER);
@@ -318,7 +332,7 @@ int PPNamedFiltPool::PutNamedFilt(PPID * pNamedFiltID, const PPNamedFilt * pNFil
 		else if(p_nfilt->ID > max_id)
 			max_id = p_nfilt->ID;
 	}
-	if (ok < 0 && pNFilt) {
+	if(ok < 0 && pNFilt) {
 		PPNamedFilt * p_nfilt = CreateNewItem();
 		THROW_SL(p_nfilt);
 		*p_nfilt = *pNFilt;
@@ -591,19 +605,19 @@ int ViewFiltPool()
 class FiltItemDialog : public TDialog {
 	DECL_DIALOG_DATA(PPNamedFilt);
 public:
-	FiltItemDialog(PPNamedFiltMngr * pMngr, PPNamedFiltPool * pPool) : TDialog(DLG_FILTITEM), P_Mngr(pMngr), P_Pool(pPool)
+	FiltItemDialog(/*PPNamedFiltMngr * pMngr,*/PPNamedFiltPool & rPool) : TDialog(DLG_FILTITEM), /*P_Mngr(pMngr),*/R_Pool(rPool)
 	{
 		PPView::GetDescriptionList(false, &CmdSymbList, &CmdTextList);
 	}
 	DECL_DIALOG_SETDTS()
 	{
 		int    ok = 1;
-		PPID   view_id = 0;                            // Идентификатор обьекта PPView
+		PPID   view_id = 0; // Идентификатор обьекта PPView
 		RVALUEPTR(Data, pData);
 		setCtrlString(CTL_FILTITEM_NAME, Data.Name); // Поле "Наименование"
 		setCtrlString(CTL_FILTITEM_SYMB, Data.Symb); // Поле "Символ"
 		setCtrlLong(CTL_FILTITEM_ID, Data.ID);       // Поле "ID"
-		disableCtrl(CTL_FILTITEM_ID, true);             // Идентификатор только отображается //
+		disableCtrl(CTL_FILTITEM_ID, true);          // Идентификатор только отображается //
 		view_id = Data.ViewID; // Может быть и ноль, если это создание (а не редактирование) именованного фильтра
 		//
 		// Инициализировать комбобокс:
@@ -614,6 +628,7 @@ public:
 		AddClusterAssoc(CTL_FILTITEM_FLAGS, 0, PPNamedFilt::fDontWriteXmlDTD);
 		AddClusterAssoc(CTL_FILTITEM_FLAGS, 1, PPNamedFilt::fCompressXml);
 		SetClusterData(CTL_FILTITEM_FLAGS, Data.Flags);
+		SetupCtrlsOnView();
 		return ok;
 	}
 	DECL_DIALOG_GETDTS()
@@ -621,15 +636,16 @@ public:
 		int    ok = 1;
 		PPID   view_id = 0; // Идентификатор обьекта PPView
 		uint   sel = 0;     // Идентификатор управляющего элемента, данные из которого анализировались в момент ошибки
-		uint pos;
+		uint   pos;
 		getCtrlString(sel = CTL_FILTITEM_NAME, Data.Name);
 		THROW_PP(Data.Name.NotEmptyS(), PPERR_NFILTNAMENEEDED);
 		getCtrlString(sel = CTL_FILTITEM_SYMB, Data.Symb);
-		THROW_PP(stricmp(Data.Symb, "") != 0, PPERR_SYMBNEEDED);
-		THROW(P_Pool->CheckUniqueNamedFilt(&Data));
+		THROW_PP(!isempty(Data.Symb), PPERR_SYMBNEEDED);
+		THROW(R_Pool.CheckUniqueNamedFilt(&Data));
 		getCtrlData(sel = CTLSEL_FILTITEM_CMD, &view_id);
 		THROW_PP(CmdSymbList.Search(view_id, &pos), PPERR_INVNFCMD);
 		GetClusterData(CTL_FILTITEM_FLAGS, &Data.Flags);
+		getCtrlData(CTLSEL_FILTITEM_PEF, &Data.PredefExportFormat); // @v12.8.9
 		Data.ViewSymb = CmdSymbList.Get(pos).Txt;
 		Data.ViewID = view_id;
 		ASSIGN_PTR(pData, Data);
@@ -638,30 +654,33 @@ public:
 	}
 private:
 	DECL_HANDLE_EVENT;
-	int    ChangeBaseFilter();    // Обрабатывает изменение базового фильтра
-	// @v11.1.10 (replaced with PPNamedFilt::EditRestrictedViewDefinitionList) int    ViewMobColumnList(); //@erik 10.5.0
+	int    ChangeBaseFilter(); // Обрабатывает изменение базового фильтра
+	void   SetupCtrlsOnView(); // @v12.8.9
+
 	StrAssocArray CmdSymbList; // Список ассоциаций для обьектов PPView {id, символ}
 	StrAssocArray CmdTextList; // Список ассоциаций для обьектов PPView {id, описание} (упорядоченный по возрастанию)
-	PPNamedFiltPool * P_Pool;  // @notowned
-	PPNamedFiltMngr * P_Mngr;  // @notowned
+	PPNamedFiltPool & R_Pool;  // @notowned
+	// @v12.8.9 PPNamedFiltMngr * P_Mngr;  // @notowned
 };
 //
 // Descr: Отображает диалог редактирования именованного фильтра
 //
-int EditFiltItem(PPNamedFiltMngr * pMngr, PPNamedFiltPool * pNFiltPool, PPNamedFilt * pData)
+//int EditNamedFilt(PPNamedFiltMngr * pMngr, PPNamedFiltPool * pNFiltPool, PPNamedFilt * pData)
+/*static*/int PPNamedFiltMngr::EditNamedFilt(PPNamedFiltPool & rNFiltPool, PPNamedFilt * pData)
 {
-	DIALOG_PROC_BODY_P2(FiltItemDialog, pMngr, pNFiltPool, pData);
+	DIALOG_PROC_BODY_P1(FiltItemDialog, /*pMngr,*/rNFiltPool, pData);
 }
-
 //
 // Descr: Обрабатывает события диалога "Создать фильтр"
 //
 IMPL_HANDLE_EVENT(FiltItemDialog)
 {
 	TDialog::handleEvent(event);
-	uint   pos;
+	//uint   pos;
 	// Событие: выбор элемента в комбобоксе
 	if(event.isCbSelected(CTLSEL_FILTITEM_CMD)) {
+		SetupCtrlsOnView();
+		/* @v12.8.9
 		PPID view_id = getCtrlLong(CTLSEL_FILTITEM_CMD);
 		if(view_id && CmdTextList.Search(view_id, &pos)) {
 			// Если пользователь еще не ввел название, возможно он захочет совпадающее с именем PPView
@@ -675,6 +694,7 @@ IMPL_HANDLE_EVENT(FiltItemDialog)
 		}
 		else
 			enableCommand(cmCmdParam, false);
+		*/
 	}
 	// Событие: нажатие кнопки "Фильтр.."
 	else if(event.isCmd(cmCmdParam)) {
@@ -696,13 +716,59 @@ IMPL_HANDLE_EVENT(FiltItemDialog)
 	clearEvent(event);
 }
 
+void FiltItemDialog::SetupCtrlsOnView()
+{
+	const  PPID preserve_view_id = Data.ViewID;
+	const  PPID view_id = getCtrlLong(CTLSEL_FILTITEM_CMD);
+	PPView * p_view = 0;
+	uint   pos;
+	bool   do_hide_pef = true;
+	bool   do_disable_param = true;
+	if(view_id != preserve_view_id)
+		Data.Param.Z(); // Поменялся PPView, фильтр устарел
+	if(view_id && CmdTextList.Search(view_id, &pos)) {
+		if(PPView::CreateInstance(view_id, &p_view)) {
+			assert(p_view);
+			if(p_view) {
+				{
+					// Если пользователь еще не ввел название, возможно он захочет совпадающее с именем PPView
+					SString name;
+					getCtrlString(CTL_FILTITEM_NAME, name);
+					if(!name.NotEmptyS()) {
+						setCtrlString(CTL_FILTITEM_NAME, name = CmdTextList.Get(pos).Txt);
+					}
+				}
+				{
+					StrAssocArray pef_list;
+					if(p_view->GetPredefinedExportFormatList(pef_list)) {
+						assert(pef_list.getCount());
+						do_hide_pef = false;
+					}
+					else {
+						assert(pef_list.getCount() == 0);
+					}
+					SetupStrAssocCombo(this, CTLSEL_FILTITEM_PEF, pef_list, Data.PredefExportFormat, 0);
+				}
+				do_disable_param = false;
+			}
+		}
+	}
+	Data.ViewID = view_id;
+	enableCommand(cmCmdParam, !do_disable_param);
+	setCtrlReadOnly(CTLSEL_FILTITEM_PEF, do_hide_pef);
+	if(do_hide_pef) {
+		Data.PredefExportFormat = 0;
+	}
+	delete p_view;
+}
+
 int FiltItemDialog::ChangeBaseFilter()
 {
 	int    ok = 1;
 	size_t sav_offs = 0;
 	PPBaseFilt * p_filt = 0;
 	PPView * p_view = 0;
-	PPID   view_id = getCtrlLong(CTLSEL_FILTITEM_CMD);
+	const  PPID view_id = getCtrlLong(CTLSEL_FILTITEM_CMD);
 	if(view_id && CmdSymbList.Search(view_id)) {
 		sav_offs = Data.Param.GetRdOffs();
 		THROW(PPView::CreateInstance(view_id, &p_view) > 0);
@@ -718,7 +784,6 @@ int FiltItemDialog::ChangeBaseFilter()
 			else
 				Data.Param.SetRdOffs(sav_offs);
 		}
-
 	}
 	CATCH
 		Data.Param.SetRdOffs(sav_offs);
@@ -735,7 +800,7 @@ int FiltPoolDialog::addItem(long * pPos, long * pID)
 	int    ok = -1;
 	PPNamedFilt  nfilt;
 	nfilt.DbSymb = P_Data->GetDbSymb();
-	if(EditFiltItem(P_Mngr, P_Data, &nfilt) > 0) {
+	if(PPNamedFiltMngr::EditNamedFilt(*P_Data, &nfilt) > 0) {
 		PPID   id = 0;
 		THROW(P_Data->PutNamedFilt(&id, &nfilt));
 		ASSIGN_PTR(pID, id);
@@ -754,7 +819,7 @@ int FiltPoolDialog::editItem(long pos, long id)
 	if(p_nfilt) {
 		PPNamedFilt nfilt = *p_nfilt;
 		// Вызываем диалог редактировани
-		if(EditFiltItem(P_Mngr, P_Data, &nfilt) > 0) {
+		if(PPNamedFiltMngr::EditNamedFilt(*P_Data, &nfilt) > 0) {
 			// OK - сохраняем данные
 			ok = P_Data->PutNamedFilt(&id, &nfilt);
 		}
@@ -774,7 +839,7 @@ PPNamedFilt::ViewDefinition::Entry::Entry() : TotalFunc(0), DataType(0), Format(
 {
 }
 
-bool   FASTCALL PPNamedFilt::ViewDefinition::Entry::IsEq(const Entry & rS) const
+bool FASTCALL PPNamedFilt::ViewDefinition::Entry::IsEq(const Entry & rS) const
 {
 	#define F(f) if(f != rS.f) return false;
 	F(Zone);
@@ -794,9 +859,9 @@ PPNamedFilt::ViewDefinition::Entry & PPNamedFilt::ViewDefinition::Entry::Z()
 	FieldName.Z();
 	Text.Z();
 	TotalFunc = 0;
-	DataType = 0; // @v11.4.2
-	Format = 0; // @v11.4.2
-	Format2 = 0; // @v11.4.2
+	DataType = 0;
+	Format = 0;
+	Format2 = 0;
 	return *this;
 }
 
@@ -859,9 +924,9 @@ int PPNamedFilt::ViewDefinition::SetEntry(const Entry & rE)
 		AddS(rE.FieldName, &new_entry.FieldNameP);
 		AddS(rE.Text, &new_entry.TextP);
 		new_entry.TotalFunc = rE.TotalFunc;
-		new_entry.DataType = rE.DataType; // @v11.4.2
-		new_entry.Format   = rE.Format; // @v11.4.2
-		new_entry.Format2  = rE.Format2; // @v11.4.2
+		new_entry.DataType = rE.DataType;
+		new_entry.Format   = rE.Format;
+		new_entry.Format2  = rE.Format2;
 		L.at(pos) = new_entry;
 		ok = 1;
 	}
@@ -870,9 +935,9 @@ int PPNamedFilt::ViewDefinition::SetEntry(const Entry & rE)
 		AddS(rE.FieldName, &new_entry.FieldNameP);
 		AddS(rE.Text, &new_entry.TextP);
 		new_entry.TotalFunc = rE.TotalFunc;
-		new_entry.DataType = rE.DataType; // @v11.4.2
-		new_entry.Format   = rE.Format; // @v11.4.2
-		new_entry.Format2  = rE.Format2; // @v11.4.2
+		new_entry.DataType = rE.DataType;
+		new_entry.Format   = rE.Format;
+		new_entry.Format2  = rE.Format2;
 		L.insert(&new_entry);
 		ok = 2;
 	}
@@ -889,9 +954,9 @@ int PPNamedFilt::ViewDefinition::GetEntry(const uint pos, Entry & rE) const
 		GetS(r_entry.FieldNameP, rE.FieldName);
 		GetS(r_entry.TextP, rE.Text);
 		rE.TotalFunc = r_entry.TotalFunc;
-		rE.DataType = r_entry.DataType; // @v11.4.2
-		rE.Format   = r_entry.Format; // @v11.4.2
-		rE.Format2  = r_entry.Format2; // @v11.4.2
+		rE.DataType = r_entry.DataType;
+		rE.Format   = r_entry.Format;
+		rE.Format2  = r_entry.Format2;
 	}
 	else
 		ok = 0;
@@ -922,7 +987,7 @@ int PPNamedFilt::ViewDefinition::XmlWrite(xmlTextWriter * pXmlWriter) const
 	{
 		SXml::WNode pp_vd_node(pXmlWriter, "VD");
 		Entry tmp_entry;
-		pp_vd_node.PutInnerSkipEmpty("DlStrucSymb", StrucSymb); // @v11.2.0
+		pp_vd_node.PutInnerSkipEmpty("DlStrucSymb", StrucSymb);
 		for(uint i = 0; i < GetCount(); i++) {
 			if(GetEntry(i, tmp_entry)) {
 				SXml::WNode pp_entry_node(pXmlWriter, "Entry");
@@ -984,7 +1049,6 @@ int PPNamedFilt::ViewDefinition::XmlRead(const xmlNode * pParentNode)
 				else if(SXml::GetContentByName(p_entry_node, "TotalFunc", temp_buf)) {
 					tmp_entry.TotalFunc = temp_buf.ToLong();
 				}
-				// @v11.4.2 {
 				else if(SXml::GetContentByName(p_entry_node, "DataType", temp_buf)) {
 					if(temp_buf.IsEqiAscii("int"))
 						tmp_entry.DataType = BTS_INT;
@@ -1005,7 +1069,6 @@ int PPNamedFilt::ViewDefinition::XmlRead(const xmlNode * pParentNode)
 				else if(SXml::GetContentByName(p_entry_node, "Format2", temp_buf)) {
 					tmp_entry.Format2 = temp_buf.ToLong();
 				}
-				// } @v11.4.2 
 			}	
 			SetEntry(tmp_entry);
 		}
@@ -1387,7 +1450,6 @@ private:
 		bool   ok = false;
 		if(pZone && (!isempty(pFieldName) || pFullList)) {
 			{
-				// @v11.4.5 {
 				const DlScope * p_scope = 0;
 				SdbField iter_fld;
 				for(uint j = 0; (!ok || pFullList) && pZone->EnumInheritance(&j, &p_scope);) {
@@ -1399,20 +1461,7 @@ private:
 						CALLPTRMEMB(pFullList, Add(iter_fld.ID, iter_fld.Name));
 					}
 				}
-				// } @v11.4.5 
 			}
-			/* @v11.4.5 {
-				SdbField iter_fld;
-				for(uint i = 0; (!ok || pFullList) && i < pZone->GetCount(); i++) {
-					if(pZone->GetFieldByPos(i, &iter_fld)) {
-						if(iter_fld.Name.IsEqiAscii(pFieldName)) {
-							rFld = iter_fld;
-							ok = true;
-						}
-						CALLPTRMEMB(pFullList, Add(iter_fld.ID, iter_fld.Name));
-					}
-				}
-			}*/
 		}
 		return ok;
 	}

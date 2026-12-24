@@ -282,7 +282,7 @@ public:
 		doctypMdlpMovePlace                = 431,
 		doctypMdlpMoveUnregisteredOrder    = 441,
 		doctypMdlpRetailSale               = 511,
-		doctypMdlpMoveOrderNotification    = 601, // @v11.8.2
+		doctypMdlpMoveOrderNotification    = 601,
 		doctypMdlpReceiveOrderNotification = 602,
 		doctypMdlpAccept                   = 701,
 		doctypMdlpPosting                  = 702,
@@ -405,7 +405,7 @@ public:
 	//   Марки, полученные в результате запроса, включаются в контейнер rResult с привязкой к соответствующему коду бокса.
 	//
 	int    GetAggrMarkList(const InitBlock & rIb, const StringSet & rBoxCodeList, PPLotExtCodeContainer::MarkSet & rResult); // @v12.6.7 //_afQueryAggrMarkList
-	int    GetMarkInfo(const InitBlock & rIb, const StringSet & rCodeList, PPChZnPrcssr::CodeInfoCollection & rResult); // @v12.6.9
+	int    GetMarkInfo(const InitBlock & rIb, const StringSet & rCodeList, bool markAsIs, PPChZnPrcssr::CodeInfoCollection & rResult); // @v12.6.9
 	int    GetMarkOps(const InitBlock & rIb, const char * pCode, PPChZnPrcssr::CodeOpsCollection & rResult); // @v12.7.1
 	int    ReadJsonReplyForSingleItem(const char * pReply, const char * pTarget, SString & rResult);
 	int    TransmitDocument2(const InitBlock & rIb, const ChZnInterface::Packet & rPack, SString & rReply);
@@ -631,6 +631,7 @@ DRAFTBEER HORECA @v11.9.4
 	// 0124810268052228310301128011261103101002210017          /// сыр брест-литовск
 	//      (01)24810268052228(3103)011280(11)261103(10)1002210017 
 	//
+	const  bool use_re_pool = true; // Ускоряет в 5 раз!
 	int    ok = 0;
 	static const int8 serial_len_variant_list[] = { 6, 7, 8, 11, 12, 13 };
 	static const int8 serial_len_variant_list_83[] = { 13 }; // Длины серии [21] для марок с длиной 83 байта
@@ -723,8 +724,6 @@ DRAFTBEER HORECA @v11.9.4
 			}
 		}
 		if(!ok) {
-			SRegExp2::FindResult reresult;
-			uint   dedicated_case = 0;
 			enum {
 				dedicatedcase_37_01_21_93      =  1,
 				dedicatedcase_motoroil_package =  2, // @v12.5.12
@@ -744,7 +743,62 @@ DRAFTBEER HORECA @v11.9.4
 				dedicatedcase_cheesebrlit      = 16, // @v12.8.3  "^01(\\d{14})310([0-6])(\\d{6})11(\\d{6})10([!-~]{4,20})$";
 				dedicatedcase_alpenland_pck    = 17, // @v12.8.3  "^01(\\d{14})11(\\d{6})10([!-~]{4,20})$";
 			};
-
+			SRegExp2::FindResult reresult;
+			uint   dedicated_case = 0;
+			SRegExpSet * p_re_set = 0;
+			if(use_re_pool) {
+				const  int gczresetr = DS.GetTLA().GetChZnReSet(&p_re_set);
+				if(gczresetr > 0) {
+					//const char * p_re_motoroil_package = "^240(.*?)00(\\d{18})11(\\d{6})10(.*?)37(\\d{1,8})$";
+					//SRegExp2 re(p_re_motoroil_package, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^240(.*?)00(\\d{18})11(\\d{6})10(.*?)37(\\d{1,8})$", dedicatedcase_motoroil_package);
+					//const char * p_re_mdlp_01 = "^01(\\d{14})17(\\d{6})10(.{4,20}?)21(.{13})$";
+					//SRegExp2 re(p_re_mdlp_01, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})17(\\d{6})10(.{4,20}?)21(.{13})$", dedicatedcase_mdlp_01);
+					//const char * p_re_mdlp_02 = "^01(\\d{14})17(\\d{6})10(.{1,20}?)11(\\d{6})21(.{13})91(.{4})92(.{44})$";
+					//SRegExp2 re(p_re_mdlp_02, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})17(\\d{6})10(.{1,20}?)11(\\d{6})21(.{13})91(.{4})92(.{44})$", dedicatedcase_mdlp_02);
+					//const char * p_re_mdlp_03 = "^01(\\d{14})21(.{4,13}?)10(.{1,20}?)91(.{4})92(.+)$";
+					//SRegExp2 re(p_re_mdlp_03, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})21(.{4,13}?)10(.{1,20}?)91(.{4})92(.+)$", dedicatedcase_mdlp_03);
+					//const char * p_re_dedicatedcase_motoroil_01 = "^01(\\d{14})21(.{4,20})91(.{4})92(.+)$"; 
+						// @v12.7.12 "^01(\\d{14})21(.{4,13}?)91(.{4})92(.+)$"-->"^01(\\d{14})21(.{4,13})91(.{4})92(.+)$"
+						// @v12.8.8 "^01(\\d{14})21(.{4,13})91(.{4})92(.+)$" -->"^01(\\d{14})21(.{4,20})91(.{4})92(.+)$"
+					//SRegExp2 re(p_re_dedicatedcase_motoroil_01, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})21(.{4,20})91(.{4})92(.+)$", dedicatedcase_motoroil_01);
+					//const char * p_re_01_21_91_92 = "^01(\\d{14})21(.{13})91(.{1,4}?)92(.+)$";
+					//SRegExp2 re(p_re_01_21_91_92, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})21(.{13})91(.{1,4}?)92(.+)$", dedicatedcase_01_21_91_92);
+					//const char * p_re_01_21_240 = "^01(\\d{14})21(.{16})240(.{8})$";
+					//SRegExp2 re(p_re_01_21_240, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})21(.{16})240(.{8})$", dedicatedcase_01_21_240);
+					//const char * p_re_01_21_240_10_17 = "^01(\\d{14})21(.{13})240(.+?)10(.+?)17(\\d{6})$";
+					//SRegExp2 re(p_re_01_21_240_10_17, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})21(.{13})240(.+?)10(.+?)17(\\d{6})$", dedicatedcase_01_21_240_10_17);
+					//const char * p_re_01_17_10_21 = "^01(\\d{14})17(\\d{6})10(.{2,20}?)21(.{2,20})$";
+					//SRegExp2 re(p_re_01_17_10_21, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})17(\\d{6})10(.{2,20}?)21(.{2,20})$", dedicatedcase_01_17_10_21);
+					//const char * p_re_02_13_21 = "^02(\\d{14})13(\\d{6})21(.{10})$";
+					//SRegExp2 re(p_re_02_13_21, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^02(\\d{14})13(\\d{6})21(.{10})$", dedicatedcase_02_13_21);
+					//const char * p_re_01_10_21 = "^01(\\d{14})10(.{4,20}?)21(.{4,20})$";
+					//SRegExp2 re(p_re_01_10_21, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})10(.{4,20}?)21(.{4,20})$", dedicatedcase_sunfruit_01);
+					//const char * p_re_01_21_93 = "^01(\\d{14})21(.{7,15}?)93(.{4,8})$"; // @v12.7.12
+					//SRegExp2 re(p_re_01_21_93, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})21(.{7,15}?)93(.{4,8})$", dedicatedcase_sunfruit_02);
+					//const char * p_re_02_11_17_310y_10 = "^02(\\d{14})11(\\d{6})17(\\d{6})310([0-6])(\\d{6})10([!-~]{4,20})$"; // @v12.8.1
+					//                                       1          2         3          4      5         6   
+					//SRegExp2 re(p_re_02_11_17_310y_10, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^02(\\d{14})11(\\d{6})17(\\d{6})310([0-6])(\\d{6})10([!-~]{4,20})$", dedicatedcase_cheeseminsk);
+					//const char * p_re_01_310y_11_10 = "^01(\\d{14})310([0-6])(\\d{6})11(\\d{6})10([!-~]{4,20})$";
+					//SRegExp2 re(p_re_01_310y_11_10, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})310([0-6])(\\d{6})11(\\d{6})10([!-~]{4,20})$", dedicatedcase_cheesebrlit);
+					//const char * p_re_01_11_10 = "^01(\\d{14})11(\\d{6})10([!-~]{4,20})$";
+					//SRegExp2 re(p_re_01_11_10, cpANSI, SRegExp2::syntaxDefault, 0);
+					p_re_set->RegisterRe("^01(\\d{14})11(\\d{6})10([!-~]{4,20})$", dedicatedcase_alpenland_pck);
+				}
+			}
 			// 0124810268052228310301128011261103101002210017          /// сыр брест-литовск
 			//      (01)24810268052228(3103)011280(11)261103(10)1002210017 
 			// 010460677997072611261024100000882809                    /// йогурт alpenland упаковка
@@ -765,10 +819,18 @@ DRAFTBEER HORECA @v11.9.4
 			rS.Z();
 			// @v12.5.12 {
 			if(preprocessed_code_buf.HasPrefix("240") && preprocessed_code_buf.Len() >= 51) {
-				// (240)...(00)...(11)...(10)...(37)...
-				const char * p_re_motoroil_package = "^240(.*?)00(\\d{18})11(\\d{6})10(.*?)37(\\d{1,8})$";
-				SRegExp2 re(p_re_motoroil_package, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_motoroil_package;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_motoroil_package = "^240(.*?)00(\\d{18})11(\\d{6})10(.*?)37(\\d{1,8})$";
+					SRegExp2 re(p_re_motoroil_package, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 5+1);
 					rS.AddOnlyToken(GtinStruc::fldAddendumId);
 					rS.SetSpecialFixedToken(GtinStruc::fldAddendumId, reresult.GetItemLen(1));
@@ -778,7 +840,7 @@ DRAFTBEER HORECA @v11.9.4
 					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(4));
 					rS.AddOnlyToken(GtinStruc::fldCount);
 					rS.SetSpecialFixedToken(GtinStruc::fldCount, reresult.GetItemLen(5));
-					dedicated_case = dedicatedcase_motoroil_package;
+					dedicated_case = re_handle;
 				}
 			} // } @v12.5.12 
 			else if(preprocessed_code_buf.Len() == 37) {
@@ -810,10 +872,18 @@ DRAFTBEER HORECA @v11.9.4
 			// } @v12.5.3 
 			// @v12.5.12 {
 			if(!dedicated_case) {
-				// "01189011480058361722030010V900310240300421B6CL03VI4NAUH",
-				const char * p_re_mdlp_01 = "^01(\\d{14})17(\\d{6})10(.{4,20}?)21(.{13})$";
-				SRegExp2 re(p_re_mdlp_01, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_mdlp_01;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_mdlp_01 = "^01(\\d{14})17(\\d{6})10(.{4,20}?)21(.{13})$";
+					SRegExp2 re(p_re_mdlp_01, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 4+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldExpiryDate);
@@ -821,14 +891,22 @@ DRAFTBEER HORECA @v11.9.4
 					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(3));
 					rS.AddOnlyToken(GtinStruc::fldSerial);
 					rS.SetSpecialFixedToken(GtinStruc::fldSerial, reresult.GetItemLen(4));
-					dedicated_case = dedicatedcase_mdlp_01;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) {
-				//dedicatedcase_mdlp_02          = 10, // @v12.5.12 "^01(\\d{14})17(\\d{6})10(.{1,20}?)11(\\d{6})21(.{13})91(.{4})92(.{44})$"
-				const char * p_re_mdlp_02 = "^01(\\d{14})17(\\d{6})10(.{1,20}?)11(\\d{6})21(.{13})91(.{4})92(.{44})$";
-				SRegExp2 re(p_re_mdlp_02, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_mdlp_02;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_mdlp_02 = "^01(\\d{14})17(\\d{6})10(.{1,20}?)11(\\d{6})21(.{13})91(.{4})92(.{44})$";
+					SRegExp2 re(p_re_mdlp_02, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 7+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldExpiryDate);
@@ -841,17 +919,25 @@ DRAFTBEER HORECA @v11.9.4
 					rS.SetSpecialFixedToken(GtinStruc::fldUSPS, reresult.GetItemLen(6));
 					rS.AddOnlyToken(GtinStruc::fldInner1);
 					rS.SetSpecialFixedToken(GtinStruc::fldInner1, reresult.GetItemLen(7));
-					dedicated_case = dedicatedcase_mdlp_02;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) { // @v12.6.2
 				// @todo проверить строку "010290000149084921"
-				//dedicatedcase_motoroil_01      = 12, // @v12.6.2  "^01(\\d{14})21(.+?)91(.+?)92(.+)$"
-				const char * p_re_dedicatedcase_motoroil_01 = "^01(\\d{14})21(.{4,20})91(.{4})92(.+)$"; 
-					// @v12.7.12 "^01(\\d{14})21(.{4,13}?)91(.{4})92(.+)$"-->"^01(\\d{14})21(.{4,13})91(.{4})92(.+)$"
-					// @v12.8.8 "^01(\\d{14})21(.{4,13})91(.{4})92(.+)$" -->"^01(\\d{14})21(.{4,20})91(.{4})92(.+)$"
-				SRegExp2 re(p_re_dedicatedcase_motoroil_01, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_motoroil_01;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_dedicatedcase_motoroil_01 = "^01(\\d{14})21(.{4,20})91(.{4})92(.+)$"; 
+						// @v12.7.12 "^01(\\d{14})21(.{4,13}?)91(.{4})92(.+)$"-->"^01(\\d{14})21(.{4,13})91(.{4})92(.+)$"
+						// @v12.8.8 "^01(\\d{14})21(.{4,13})91(.{4})92(.+)$" -->"^01(\\d{14})21(.{4,20})91(.{4})92(.+)$"
+					SRegExp2 re(p_re_dedicatedcase_motoroil_01, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 4+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldSerial);
@@ -860,14 +946,22 @@ DRAFTBEER HORECA @v11.9.4
 					rS.SetSpecialFixedToken(GtinStruc::fldUSPS, reresult.GetItemLen(3));
 					rS.AddOnlyToken(GtinStruc::fldInner1);
 					rS.SetSpecialFixedToken(GtinStruc::fldInner1, reresult.GetItemLen(4));
-					dedicated_case = dedicatedcase_motoroil_01;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) { // @v12.6.1
-				//dedicatedcase_mdlp_03          = 11, // @v12.6.1  "^01(\\d{14})21(.{1,13}?)10(.{1,20}?)91(.{4})92(.{44})$"
-				const char * p_re_mdlp_03 = "^01(\\d{14})21(.{4,13}?)10(.{1,20}?)91(.{4})92(.+)$";
-				SRegExp2 re(p_re_mdlp_03, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_mdlp_03;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_mdlp_03 = "^01(\\d{14})21(.{4,13}?)10(.{1,20}?)91(.{4})92(.+)$";
+					SRegExp2 re(p_re_mdlp_03, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 5+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldSerial);
@@ -878,15 +972,23 @@ DRAFTBEER HORECA @v11.9.4
 					rS.SetSpecialFixedToken(GtinStruc::fldUSPS, reresult.GetItemLen(4));
 					rS.AddOnlyToken(GtinStruc::fldInner1);
 					rS.SetSpecialFixedToken(GtinStruc::fldInner1, reresult.GetItemLen(5));
-					dedicated_case = dedicatedcase_mdlp_03;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) {
 				// 0104871137141098213JXg8%ulOT7iZ91ZF092FGgseJh+6bAziF94k3nUWcO4uYU=
-				//dedicatedcase_01_21_91_92      = 4, // @v12.5.12 "^01(\\d{14})21(.{13})91(.{1,4}?)92(.+)$";
-				const char * p_re_01_21_91_92 = "^01(\\d{14})21(.{13})91(.{1,4}?)92(.+)$";
-				SRegExp2 re(p_re_01_21_91_92, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_01_21_91_92;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_01_21_91_92 = "^01(\\d{14})21(.{13})91(.{1,4}?)92(.+)$";
+					SRegExp2 re(p_re_01_21_91_92, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 4+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldSerial);
@@ -895,13 +997,22 @@ DRAFTBEER HORECA @v11.9.4
 					rS.SetSpecialFixedToken(GtinStruc::fldUSPS, reresult.GetItemLen(3));
 					rS.AddOnlyToken(GtinStruc::fldInner1);
 					rS.SetSpecialFixedToken(GtinStruc::fldInner1, reresult.GetItemLen(4));
-					dedicated_case = dedicatedcase_01_21_91_92;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) {
-				const char * p_re_01_21_240_10_17 = "^01(\\d{14})21(.{13})240(.+?)10(.+?)17(\\d{6})$";
-				SRegExp2 re(p_re_01_21_240_10_17, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_01_21_240_10_17;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_01_21_240_10_17 = "^01(\\d{14})21(.{13})240(.+?)10(.+?)17(\\d{6})$";
+					SRegExp2 re(p_re_01_21_240_10_17, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 5+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldSerial);
@@ -911,14 +1022,22 @@ DRAFTBEER HORECA @v11.9.4
 					rS.AddOnlyToken(GtinStruc::fldPart);
 					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(4));
 					rS.AddOnlyToken(GtinStruc::fldExpiryDate);
-					dedicated_case = dedicatedcase_01_21_240_10_17;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) {
-				//dedicatedcase_01_17_10_21      = 6, // @v12.5.12 "^01(\\d{14})17(\\d{6})10(.{1,20}?)21(.{1,20})$";
-				const char * p_re_01_17_10_21 = "^01(\\d{14})17(\\d{6})10(.{2,20}?)21(.{2,20})$";
-				SRegExp2 re(p_re_01_17_10_21, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_01_17_10_21;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_01_17_10_21 = "^01(\\d{14})17(\\d{6})10(.{2,20}?)21(.{2,20})$";
+					SRegExp2 re(p_re_01_17_10_21, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 4+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldExpiryDate);
@@ -926,63 +1045,94 @@ DRAFTBEER HORECA @v11.9.4
 					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(3));
 					rS.AddOnlyToken(GtinStruc::fldSerial);
 					rS.SetSpecialFixedToken(GtinStruc::fldSerial, reresult.GetItemLen(4));
-					dedicated_case = dedicatedcase_01_17_10_21;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) {
-				//dedicatedcase_01_21_240        = 8, // @v12.5.12 "^01(\\d{14})21(.{16})240(.{8})$" 012460081800728621069162482170081024014501203
-				const char * p_re_01_21_240 = "^01(\\d{14})21(.{16})240(.{8})$";
-				SRegExp2 re(p_re_01_21_240, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_01_21_240;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_01_21_240 = "^01(\\d{14})21(.{16})240(.{8})$";
+					SRegExp2 re(p_re_01_21_240, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 3+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldSerial);
 					rS.SetSpecialFixedToken(GtinStruc::fldSerial, reresult.GetItemLen(2));
 					rS.AddOnlyToken(GtinStruc::fldAddendumId);
 					rS.SetSpecialFixedToken(GtinStruc::fldAddendumId, reresult.GetItemLen(3));
-					dedicated_case = dedicatedcase_01_21_240;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) {
-				//dedicatedcase_02_13_21         = 9, // @v12.5.12 "^02(\\d{14})13(\\d{6})21(.{9})$" весовой товар
-				const char * p_re_02_13_21 = "^02(\\d{14})13(\\d{6})21(.{10})$";
-				SRegExp2 re(p_re_02_13_21, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_02_13_21;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_02_13_21 = "^02(\\d{14})13(\\d{6})21(.{10})$";
+					SRegExp2 re(p_re_02_13_21, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 3+1);
 					rS.AddOnlyToken(GtinStruc::fldContainerCt);
 					rS.AddOnlyToken(GtinStruc::fldPackDate);
 					rS.AddOnlyToken(GtinStruc::fldSerial);
 					rS.SetSpecialFixedToken(GtinStruc::fldSerial, reresult.GetItemLen(3));
-					dedicated_case = dedicatedcase_02_13_21;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) { // @v12.6.10
-				//dedicatedcase_sunfruit_01      = 13, // @v12.7.0  "^01(\\d{14})10(.{4,20}?)21(.{4,20})$"
-				const char * p_re_01_10_21 = "^01(\\d{14})10(.{4,20}?)21(.{4,20})$";
-				SRegExp2 re(p_re_01_10_21, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_sunfruit_01;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_01_10_21 = "^01(\\d{14})10(.{4,20}?)21(.{4,20})$";
+					SRegExp2 re(p_re_01_10_21, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 3+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldPart);
 					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(2));
 					rS.AddOnlyToken(GtinStruc::fldSerial);
 					rS.SetSpecialFixedToken(GtinStruc::fldSerial, reresult.GetItemLen(3));
-					dedicated_case = dedicatedcase_sunfruit_01;
+					dedicated_case = re_handle;
 				}
 			}
 			if(!dedicated_case) { // @v12.7.2
-				//dedicatedcase_sunfruit_02      = 14, // @v12.7.2  "^01(\\d{14})21(.{8,15}?)93(.+)$";
-				// @v12.7.12 const char * p_re_01_21_93 = "^01(\\d{14})21(.{8,15}?)93(.+)$";
-				const char * p_re_01_21_93 = "^01(\\d{14})21(.{7,15}?)93(.{4,8})$"; // @v12.7.12
-				SRegExp2 re(p_re_01_21_93, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
+				const  long re_handle = dedicatedcase_sunfruit_02;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_01_21_93 = "^01(\\d{14})21(.{7,15}?)93(.{4,8})$"; // @v12.7.12
+					SRegExp2 re(p_re_01_21_93, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
 					assert(reresult.getCount() == 3+1);
 					rS.AddOnlyToken(GtinStruc::fldGTIN14);
 					rS.AddOnlyToken(GtinStruc::fldSerial);
 					rS.SetSpecialFixedToken(GtinStruc::fldSerial, reresult.GetItemLen(2));
 					rS.AddOnlyToken(GtinStruc::fldInner2);
 					rS.SetSpecialFixedToken(GtinStruc::fldInner2, reresult.GetItemLen(3));
-					dedicated_case = dedicatedcase_sunfruit_02;
+					dedicated_case = re_handle;
 				}
 			}
 			/*if(!dedicated_case) {
@@ -994,6 +1144,72 @@ DRAFTBEER HORECA @v11.9.4
 				}
 			}*/
 			// } @v12.5.12 
+			if(!dedicated_case) {
+				const  long re_handle = dedicatedcase_cheeseminsk;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_02_11_17_310y_10 = "^02(\\d{14})11(\\d{6})17(\\d{6})310([0-6])(\\d{6})10([!-~]{4,20})$"; // @v12.8.1
+					SRegExp2 re(p_re_02_11_17_310y_10, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
+					assert(reresult.getCount() == 6+1);
+					rS.AddOnlyToken(GtinStruc::fldContainerCt/*fldGTIN14*/); // 02xxx
+					rS.AddOnlyToken(GtinStruc::fldManufDate);
+					rS.AddOnlyToken(GtinStruc::fldExpiryDate);
+					rS.AddOnlyToken(GtinStruc::fldWtNettKg);
+					rS.AddOnlyToken(GtinStruc::fldPart); // @fix
+					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(6));
+					dedicated_case = re_handle;
+				}
+			}
+			if(!dedicated_case) {
+				const  long re_handle = dedicatedcase_cheesebrlit;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) {
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_01_310y_11_10 = "^01(\\d{14})310([0-6])(\\d{6})11(\\d{6})10([!-~]{4,20})$";
+					SRegExp2 re(p_re_01_310y_11_10, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
+					assert(reresult.getCount() == 5+1);
+					rS.AddOnlyToken(GtinStruc::fldGTIN14);
+					rS.AddOnlyToken(GtinStruc::fldWtNettKg);
+					rS.AddOnlyToken(GtinStruc::fldManufDate);
+					rS.AddOnlyToken(GtinStruc::fldPart); // @fix
+					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(5));
+					dedicated_case = re_handle;
+				}
+			}
+			if(!dedicated_case) {
+				const  long re_handle = dedicatedcase_alpenland_pck;
+				const  SRegExp2 * p_re = p_re_set ? p_re_set->GetRe(re_handle) : 0;
+				int    rer = 0;
+				if(p_re) { // *
+					rer = p_re->Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				else {
+					const  char * p_re_01_11_10 = "^01(\\d{14})11(\\d{6})10([!-~]{4,20})$";
+					SRegExp2 re(p_re_01_11_10, cpANSI, SRegExp2::syntaxDefault, 0);
+					rer = re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult);
+				}
+				if(rer) {
+					assert(reresult.getCount() == 3+1);
+					rS.AddOnlyToken(GtinStruc::fldGTIN14);
+					rS.AddOnlyToken(GtinStruc::fldManufDate);
+					rS.AddOnlyToken(GtinStruc::fldPart); // @fix
+					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(3));
+					dedicated_case = re_handle;
+				}
+			}
 			if(!dedicated_case) {
 				rS.AddSpecialStopChar(0x1D);
 				rS.AddSpecialStopChar(0xE8);
@@ -1021,52 +1237,8 @@ DRAFTBEER HORECA @v11.9.4
 				//rS.AddOnlyToken(GtinStruc::fldPriceRuTobacco);
 				//rS.AddOnlyToken(GtinStruc::fldPrice);
 			}
-			if(!dedicated_case) {
-				//dedicatedcase_cheeseminsk      = 15, // @v12.8.1  "^02(\\d{14})11(\\d{6})17(\\d{6})310([0-6])(\\d{6})10([!-~]{4,20})$";
-				const char * p_re_02_11_17_310y_10 = "^02(\\d{14})11(\\d{6})17(\\d{6})310([0-6])(\\d{6})10([!-~]{4,20})$"; // @v12.8.1
-				//                                       1          2         3          4      5         6   
-				SRegExp2 re(p_re_02_11_17_310y_10, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
-					assert(reresult.getCount() == 6+1);
-					rS.AddOnlyToken(GtinStruc::fldContainerCt/*fldGTIN14*/); // 02xxx
-					rS.AddOnlyToken(GtinStruc::fldManufDate);
-					rS.AddOnlyToken(GtinStruc::fldExpiryDate);
-					rS.AddOnlyToken(GtinStruc::fldWtNettKg);
-					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(6));
-					dedicated_case = dedicatedcase_cheeseminsk;
-				}
-			}
-			if(!dedicated_case) {
-				//dedicatedcase_cheesebrlit      = 16, // @v12.8.3  "^01(\\d{14})310([0-6])(\\d{6})11(\\d{6})10([!-~]{4,20})$";
-				const char * p_re_01_310y_11_10 = "^01(\\d{14})310([0-6])(\\d{6})11(\\d{6})10([!-~]{4,20})$";
-				SRegExp2 re(p_re_01_310y_11_10, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
-					assert(reresult.getCount() == 5+1);
-					rS.AddOnlyToken(GtinStruc::fldGTIN14);
-					rS.AddOnlyToken(GtinStruc::fldWtNettKg);
-					rS.AddOnlyToken(GtinStruc::fldManufDate);
-					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(5));
-					dedicated_case = dedicatedcase_cheesebrlit;
-				}
-			}
-			if(!dedicated_case) {
-				//dedicatedcase_alpenland_pck    = 17, // @v12.8.3  "^01(\\d{14})11(\\d{6})10([!-~]{4,20})$";
-				const char * p_re_01_11_10 = "^01(\\d{14})11(\\d{6})10([!-~]{4,20})$";
-				SRegExp2 re(p_re_01_11_10, cpANSI, SRegExp2::syntaxDefault, 0);
-				if(re.Find(preprocessed_code_buf, preprocessed_code_buf.Len(), 0, &reresult)) {
-					assert(reresult.getCount() == 3+1);
-					rS.AddOnlyToken(GtinStruc::fldGTIN14);
-					rS.AddOnlyToken(GtinStruc::fldManufDate);
-					rS.SetSpecialFixedToken(GtinStruc::fldPart, reresult.GetItemLen(3));
-					dedicated_case = dedicatedcase_alpenland_pck;
-				}
-			}
 			int   pr = 0;
 			{
-				/* @v12.8.4 {
-					raw_buf = preprocessed_code_buf; // @v12.5.3
-					pCode = raw_buf;
-				}*/
 				pr = rS.Parse(preprocessed_code_buf, &nta);
 				assert(!dedicated_case || pr == 1); // Если у нас специально обрабатываемый случай, то не может быть, что функция Parse сбойнула - иначе надо искать ошибку в коде!
 				if(dedicated_case == dedicatedcase_motoroil_package) {
@@ -1080,7 +1252,6 @@ DRAFTBEER HORECA @v11.9.4
 					ok = SNTOK_CHZN_PALLET_MOTOROIL;
 				}
 				else {
-					//dedicatedcase_sunfruit_01
 					if(rS.GetToken(GtinStruc::fldGTIN14, 0)) {
 						if(code_len == 83) {
 							while(pr != 1 && serial_len_variant_idx < SIZEOFARRAY(serial_len_variant_list_83)) {
@@ -4422,7 +4593,7 @@ int ChZnInterface::GetMarkOps(const InitBlock & rIb, const char * pCode, PPChZnP
 	return ok;
 }
 
-int ChZnInterface::GetMarkInfo(const InitBlock & rIb, const StringSet & rCodeList, PPChZnPrcssr::CodeInfoCollection & rResult) // @v12.6.9
+int ChZnInterface::GetMarkInfo(const InitBlock & rIb, const StringSet & rCodeList, bool markAsIs, PPChZnPrcssr::CodeInfoCollection & rResult) // @v12.6.9
 {
 	int    ok = -1;
 	SJson * p_json_result = 0;
@@ -4441,24 +4612,32 @@ int ChZnInterface::GetMarkInfo(const InitBlock & rIb, const StringSet & rCodeLis
 				SString _21buf;
 				SString _10buf;
 				for(uint ssp = 0; rCodeList.get(&ssp, temp_buf);) {
-					const  int  ipczcr = PPChZnPrcssr::InterpretChZnCodeResult(PPChZnPrcssr::ParseChZnCode(temp_buf, gts, 0));
-					if(ipczcr > 0 || ipczcr == PPChZnPrcssr::chznciSurrogateBatchN) { // @v12.8.6 (|| ipczcr == PPChZnPrcssr::chznciSurrogateBatchN)
-						if(ipczcr == PPChZnPrcssr::chznciPallet || ipczcr == PPChZnPrcssr::chznciSurrogateBatchN) {
-							_ss.add(temp_buf);
-						}
-						else {
-							gts.GetToken(GtinStruc::fldGTIN14, &_01buf);
-							gts.GetToken(GtinStruc::fldSerial, &_21buf);
-							gts.GetToken(GtinStruc::fldPart, &_10buf);
-							temp_buf.Z();
-							if(_01buf.NotEmpty()) {
-								if(_21buf.NotEmpty()) {
-									temp_buf.Cat("01").Cat(_01buf).Cat("21").Cat(_21buf);
-									_ss.add(temp_buf);
-								}
-								else if(_10buf.NotEmpty()) {
-									temp_buf.Cat("01").Cat(_01buf).Cat("10").Cat(_10buf);
-									_ss.add(temp_buf);
+					if(markAsIs) {
+						_ss.add(temp_buf);
+					}
+					else {
+						const  int  ipczcr = PPChZnPrcssr::InterpretChZnCodeResult(PPChZnPrcssr::ParseChZnCode(temp_buf, gts, 0));
+						if(ipczcr > 0 || ipczcr == PPChZnPrcssr::chznciSurrogateBatchN) { // @v12.8.6 (|| ipczcr == PPChZnPrcssr::chznciSurrogateBatchN)
+							if(ipczcr == PPChZnPrcssr::chznciPallet || ipczcr == PPChZnPrcssr::chznciSurrogateBatchN) {
+								_ss.add(temp_buf);
+							}
+							else {
+								gts.GetToken(GtinStruc::fldGTIN14, &_01buf);
+								gts.GetToken(GtinStruc::fldSerial, &_21buf);
+								gts.GetToken(GtinStruc::fldPart, &_10buf);
+								temp_buf.Z();
+								if(_01buf.NotEmpty()) {
+									if(_21buf.NotEmpty()) {
+										temp_buf.Cat("01").Cat(_01buf).Cat("21").Cat(_21buf);
+										if(_10buf.NotEmpty()) {
+											temp_buf.Cat("10").Cat(_10buf);
+										}
+										_ss.add(temp_buf);
+									}
+									else if(_10buf.NotEmpty()) {
+										temp_buf.Cat("01").Cat(_01buf).Cat("10").Cat(_10buf);
+										_ss.add(temp_buf);
+									}
 								}
 							}
 						}
@@ -5242,7 +5421,7 @@ int PPChZnPrcssr::DoQuery(const ChZnInteractiveQueryFilt & rParam, SString & rRe
 							for(uint i = 0; i < ss_list.getCount(); i++) {
 								const StringSet * p_ss = ss_list.at(i);
 								if(p_ss) {
-									if(ifc.GetMarkInfo(*p_ib, *p_ss, result)) {
+									if(ifc.GetMarkInfo(*p_ib, *p_ss, false, result)) {
 										query_result_count++;
 										result_buf.Z();
 										if(result.getCount()) {
@@ -6807,8 +6986,56 @@ int PPChZnPrcssr::PmCheck(PPID guaID, const char * pFiscalDriveNumber, int offli
 	for(uint i = 0; i < rList.getCount(); i++) {
 		PPChZnPrcssr::CodeStatus * p_cle = rList.at(i);
 		if(p_cle) {
-			p_cle->PriceBlk.PmMrp = R2(p_cle->Mrp / 100.0);
-			p_cle->PriceBlk.PmSmp = R2(p_cle->Smp / 100.0);
+			if(rList.Flags & CodeStatusCollection::fCheckedOffline && !oneof3(p_cle->ChZnProdType, GTCHZNPT_TOBACCO, GTCHZNPT_ALTTOBACCO, GTCHZNPT_NCP)) {
+				// @v12.8.9 это условие введено как костыль в ответ на то, что проверка марки в offline-режиме иногда может вернуть ненулевое
+				// значение PmSmp. 
+				/* вот пример (это - питьевая вода):
+					req: {
+						"codes": [
+							"MDEwNDYxMDAxMTUwMDAxNTIxNUR1cCU3OyFJdDRmVR05M1E4emE="
+						],
+						"client_info": {
+							"name": "Papyrus",
+							"version": "11.5.0",
+							"id": "41D489C3-3CA2-4D4E-99BD-086144D7427F",
+							"token": "BCF00CF5-751B-4B79-A871-2E285512F749"
+						}
+					}
+					rep: {
+						"codesResponse": [
+							{
+								"code": 0,
+								"codes": [
+									{
+										"cis": "0104610011500015215Dup%7;!It4fU",
+										"found": false,
+										"valid": false,
+										"printView": "0104610011500015215Dup%7;!It4fU",
+										"gtin": "04610011500015",
+										"verified": false,
+										"realizable": false,
+										"utilised": false,
+										"isBlocked": false,
+										"sold": false,
+										"smp": 15300
+									}
+								],
+								"reqId": "549588e1-4df5-8812-ba9c-4e37dc01c196",
+								"reqTimestamp": 1797864026696,
+								"isCheckedOffline": true,
+								"version": "01a21cb8-8f23-72e6-a5c5-f621b3c857b5",
+								"inst": "01a27848-34f5-754f-89fa-b51d238cdafc"
+							}
+						]
+					}
+				*/ 
+				p_cle->PriceBlk.PmMrp = 0.0;
+				p_cle->PriceBlk.PmSmp = 0.0;
+			}
+			else {
+				p_cle->PriceBlk.PmMrp = R2(p_cle->Mrp / 100.0);
+				p_cle->PriceBlk.PmSmp = R2(p_cle->Smp / 100.0);
+			}
 			if(ccfg_f2 & CCFLG2_RESTRICTCHZNPMPRICE) { // @v12.2.5
 				// 3 tobacco Табачная продукция
 				// 16 ncp Никотинсодержащая продукция
@@ -8264,6 +8491,10 @@ int PPChZnPrcssr::CodeInfoCollection::MoveEntryTo(uint entryIdx/*[0..]*/, CodeIn
 					rDest.AddS(temp_buf, &p_new_entry->ProductNameP);
 					GetS(p_entry->BrandNameP, temp_buf);
 					rDest.AddS(temp_buf, &p_new_entry->BrandNameP);
+					// @v12.8.9 {
+					GetS(p_entry->ParentCodeP, temp_buf);
+					rDest.AddS(temp_buf, &p_new_entry->ParentCodeP);
+					// } @v12.8.9 
 					p_new_entry->Children = p_entry->Children;
 					p_new_entry->UedRecModifTm = p_entry->UedRecModifTm;
 					p_new_entry->ExtraValue = p_entry->ExtraValue; // @v12.7.0
@@ -8382,11 +8613,153 @@ int	PrcssrChZnMarkInfoCollector::Init(const PrcssrChZnMarkInfoCollectorFilt * pP
 	return ok;
 }
 
-int PrcssrChZnMarkInfoCollector::ProcessMarkSet(ChZnInterface & rIfc, const void * pInitBlock, const StringSet & rSsBase, StringSet * pSsDerived, PPLogger & rLogger)
+PrcssrChZnMarkInfoCollector::MarkChildrenContainer::MarkChildrenContainer()
+{
+}
+
+PrcssrChZnMarkInfoCollector::MarkChildrenContainer & FASTCALL PrcssrChZnMarkInfoCollector::MarkChildrenContainer::operator = (const PrcssrChZnMarkInfoCollector::MarkChildrenContainer & rS)
+{
+	TSCollection_Copy(L, rS.L);
+	return *this;
+}
+
+int PrcssrChZnMarkInfoCollector::MarkChildrenContainer::Add(const char * pMark, const StringSet & rChildren)
 {
 	int    ok = -1;
+	if(!isempty(pMark)) {
+		const  Entry * p_ex_item = Search(pMark);
+		if(!p_ex_item) {
+			Entry * p_new_entry = new Entry;
+			p_new_entry->Mark = pMark;
+			p_new_entry->Children = rChildren;
+			L.insert(p_new_entry);
+			ok = 1;
+		}
+	}
+	return ok;
+}
+
+const PrcssrChZnMarkInfoCollector::MarkChildrenContainer::Entry * PrcssrChZnMarkInfoCollector::MarkChildrenContainer::Search(const char * pMark) const
+{
+	const  Entry * p_result = 0;
+	for(uint i = 0; !p_result && i < L.getCount(); i++) {
+		const  Entry * p_iter = L.at(i);
+		if(p_iter) {
+			if(p_iter->Mark == pMark) {
+				p_result = p_iter;
+			}
+		}
+	}
+	return p_result;
+}
+
+const PrcssrChZnMarkInfoCollector::MarkChildrenContainer::Entry * PrcssrChZnMarkInfoCollector::MarkChildrenContainer::SearchChild(const char * pMark) const
+{
+	const  Entry * p_result = 0;
+	for(uint i = 0; !p_result && i < L.getCount(); i++) {
+		const  Entry * p_iter = L.at(i);
+		if(p_iter) {
+			uint   _pos = 0;
+			//if(p_iter->Children.search(pMark, 0/*fcmp*/, &_pos, 0)) {
+			if(p_iter->Children.search(pMark, &_pos, 0)) {
+				p_result = p_iter;
+			}
+		}
+	}
+	return p_result;
+}
+
+uint  PrcssrChZnMarkInfoCollector::MarkChildrenContainer::GetChildrenCount() const
+{
+	uint   result = 0;
+	for(uint i = 0; i < L.getCount(); i++) {
+		const  Entry * p_iter = L.at(i);
+		if(p_iter) {
+			result += p_iter->Children.getCount();
+		}
+	}
+	return result;
+}
+
+static constexpr const char * P_TopLevelMarkSymb = ".toplevel.";
+
+int PrcssrChZnMarkInfoCollector::ExecuteAndProcessQuery(ChZnInterface & rIfc, const void * pInitBlock, const StringSet & rSs, 
+	const MarkChildrenContainer & rSetBase, bool markAsIs, MarkChildrenContainer * pSetDerived, PPLogger & rLogger)
+{
+	int    ok = 1;
+	const  uint ssc = rSs.getCount();
+	SFile * p_404_file = 0;
+	if(ssc) {
+		St.MarkToQueryCount += ssc;
+		St.QueryCount++;
+		const  ChZnInterface::InitBlock * p_iblk = static_cast<const ChZnInterface::InitBlock *>(pInitBlock);
+		PPChZnPrcssr::CodeInfoCollection cic;
+		if(rIfc.GetMarkInfo(*p_iblk, rSs, markAsIs, cic) > 0) {
+			SString temp_buf;
+			SString code_buf2;
+			SString ex_par_code;
+			for(uint cici = 0; cici < cic.getCount(); cici++) {
+				PPChZnPrcssr::CodeInfo * p_ci = cic.at(cici);
+				if(p_ci) {
+					if(p_ci->ErrCode == 404) {
+						cic.GetS(p_ci->ReqCisP, code_buf2);
+						if(!p_404_file) {
+							SString file_path;
+							PPGetFilePath(PPPATH_OUT, "chzn_getinfo_nfound_code_list.txt", file_path);
+							p_404_file = new SFile(file_path, SFile::mAppend);
+						}
+						if(p_404_file && p_404_file->IsValid()) {
+							p_404_file->WriteLine((temp_buf = code_buf2).CR());
+						}
+						if(false) {
+							const  MarkChildrenContainer::Entry * p_sbp = rSetBase.SearchChild(code_buf2);
+							if(!p_sbp) {
+								// @debug {
+								//const int sr1 = rSs.search(code_buf2, 0, 0);
+								//const int sr2 = rSs.search(code_buf2, static_cast<CompFunc>(0), 0, 0);
+								//assert(sr1 == 0);
+								//assert(sr2 == 0);
+								// } @debug 
+							}
+							else if(p_sbp && p_sbp->Mark.NotEmpty() && p_sbp->Mark != P_TopLevelMarkSymb) {
+								cic.GetS(p_ci->ParentCodeP, ex_par_code);
+								if(p_sbp->Mark != ex_par_code)
+									cic.AddS(p_sbp->Mark, &p_ci->ParentCodeP);
+							}
+						}
+					}
+					else if(p_ci->ErrCode == 403) { // Отсутствует действующий договор для этой продукции
+						cic.GetS(p_ci->ReqCisP, code_buf2);
+					}
+				}
+			}
+			if(P_EcrT->PutInfo(cic, 1)) {
+				if(pSetDerived && cic.IsThereChildren()) {
+					for(uint i = 0; i < cic.getCount(); i++) {
+						const  PPChZnPrcssr::CodeInfo * p_entry = cic.at(i);
+						if(p_entry) {
+							cic.GetS(p_entry->ReqCisP, temp_buf);
+							pSetDerived->Add(temp_buf, p_entry->Children);
+						}
+					}
+				}
+				ok = 1;
+			}
+			else {
+				rLogger.LogLastError();
+			}
+		}
+	}
+	delete p_404_file;
+	return ok;
+}
+
+int PrcssrChZnMarkInfoCollector::ProcessMarkSet(ChZnInterface & rIfc, const void * pInitBlock, const MarkChildrenContainer & rSetBase, bool childrenPass, 
+	MarkChildrenContainer * pSetDerived, PPLogger & rLogger)
+{
+	int    ok = 1;
 	assert(pInitBlock);
-	if(pInitBlock && rSsBase.IsCountGreaterThan(0)) {
+	if(pInitBlock && rSetBase.L.getCount()) {
 		SETIFZ(P_EcrT, new ExtCodeRefCore());
 		if(P_EcrT) {
 			const  ChZnInterface::InitBlock * p_iblk = static_cast<const ChZnInterface::InitBlock *>(pInitBlock);
@@ -8395,74 +8768,52 @@ int PrcssrChZnMarkInfoCollector::ProcessMarkSet(ChZnInterface & rIfc, const void
 			StringSet ss_part;
 			PPChZnPrcssr::CodeInfoCollection cic;
 			StringSet ss_secondary;
-			const  uint ss_global_count = rSsBase.getCount();
+			const  uint ss_global_count = rSetBase.GetChildrenCount();
 			const  uint max_items_per_query = 800; // Не более 1000! // @v12.8.8 500-->800
 			uint   part_count = 0;
 			uint   ss_global_iter_no = 0;
 			//
 			//
 			PPLoadText(PPTXT_CHZNMARKINFO_EXTRACTING, msg_buf);
-			for(uint ssp = 0; rSsBase.get(&ssp, temp_buf);) {
-				if(P_EcrT->GetInfo(temp_buf, cic) > 0) {
-					St.MarkInDbCount++;
-					if(pSsDerived && cic.IsThereChildren()) {
-						for(uint i = 0; i < cic.getCount(); i++) {
-							const  PPChZnPrcssr::CodeInfo * p_entry = cic.at(i);
-							if(p_entry) {
-								pSsDerived->add(p_entry->Children);
-							}
-						}
-					}
-				}
-				else {
-					ss_part.add(temp_buf);
-					part_count++;
-					if(part_count >= max_items_per_query) {
-						St.MarkToQueryCount += part_count;
-						St.QueryCount++;
-						if(rIfc.GetMarkInfo(*p_iblk, ss_part, cic) > 0) {
-							if(P_EcrT->PutInfo(cic, 1)) {
-								if(pSsDerived && cic.IsThereChildren()) {
-									for(uint i = 0; i < cic.getCount(); i++) {
-										const  PPChZnPrcssr::CodeInfo * p_entry = cic.at(i);
-										if(p_entry) {
-											pSsDerived->add(p_entry->Children);
-										}
+			for(uint sbi = 0; sbi < rSetBase.L.getCount(); sbi++) {
+				const  MarkChildrenContainer::Entry * p_sb_entry = rSetBase.L.at(sbi);
+				if(p_sb_entry) {
+					for(uint ssp = 0; p_sb_entry->Children.get(&ssp, temp_buf);) {
+						/*{ // @debug
+							const  MarkChildrenContainer::Entry * p_debug_found_item = rSetBase.SearchChild(temp_buf);
+							assert(p_debug_found_item != 0);
+						}*/
+						int    gir = 0;
+						PROFILE(gir = P_EcrT->GetInfo(temp_buf, cic));
+						if(gir > 0) {
+							St.MarkInDbCount++;
+							bool do_update = false;
+							for(uint i = 0; i < cic.getCount(); i++) {
+								PPChZnPrcssr::CodeInfo * p_entry = cic.at(i);
+								if(p_entry) {
+									if(pSetDerived && p_entry->Children.IsCountGreaterThan(0)) {
+										cic.GetS(p_entry->ReqCisP, temp_buf);
+										pSetDerived->Add(temp_buf, p_entry->Children);
 									}
 								}
-								ok = 1;
-							}
-							else {
-								rLogger.LogLastError();
 							}
 						}
-						part_count = 0;
-						ss_part.Z();
+						else {
+							ss_part.add(temp_buf);
+							part_count++;
+							if(part_count >= max_items_per_query) {
+								PROFILE(ExecuteAndProcessQuery(rIfc, pInitBlock, ss_part, rSetBase, childrenPass, pSetDerived, rLogger));
+								part_count = 0;
+								ss_part.Z();
+							}
+						}
+						ss_global_iter_no++;
+						PPWaitPercent(ss_global_iter_no, ss_global_count, msg_buf);
 					}
 				}
-				{
-					//if(cic.)
-				}
-				ss_global_iter_no++;
-				PPWaitPercent(ss_global_iter_no, ss_global_count, msg_buf);
 			}
 			if(part_count) {
-				if(rIfc.GetMarkInfo(*p_iblk, ss_part, cic) > 0) {
-					if(P_EcrT->PutInfo(cic, 1)) {
-						if(pSsDerived && cic.IsThereChildren()) {
-							for(uint i = 0; i < cic.getCount(); i++) {
-								const  PPChZnPrcssr::CodeInfo * p_entry = cic.at(i);
-								if(p_entry) {
-									pSsDerived->add(p_entry->Children);
-								}
-							}
-						}
-						ok = 1;
-					}
-					else {
-						rLogger.LogLastError();
-					}
-				}
+				PROFILE(ExecuteAndProcessQuery(rIfc, pInitBlock, ss_part, rSetBase, childrenPass, pSetDerived, rLogger));
 			}
 		}
 	}
@@ -8537,24 +8888,30 @@ int	PrcssrChZnMarkInfoCollector::Run()
 			PPWaitPercent(view.GetCounter(), msg_buf);
 		}
 		if(ss_global.IsCountGreaterThan(0)) {
-			StringSet ss_inner;
+			//StringSet ss_inner;
+			MarkChildrenContainer set_inner;
 			uint   pass_no = 0;
+			ss_global.sortAndUndup();
+			MarkChildrenContainer set;
+			set.Add(P_TopLevelMarkSymb, ss_global);
 			do {
 				pass_no++;
 				//PPTXT_CHZNMARKINFCLLCTR_PASSN          "Проход #%d. Количество марок: %d" // @v12.8.8
-				const  uint ss_count = ss_global.getCount();
+				const  uint ss_count = set.GetChildrenCount();
 				PPLoadText(PPTXT_CHZNMARKINFCLLCTR_PASSN, temp_buf);
 				msg_buf.Printf(temp_buf, pass_no, ss_count);
 				logger.Log(msg_buf);
-				ss_global.sortAndUndup();
-				const  int pmsr = ProcessMarkSet(ifc, &ib, ss_global, &ss_inner, logger);
+				//ss_global.sortAndUndup();
+				const  int pmsr = ProcessMarkSet(ifc, &ib, set, (pass_no == 1), &set_inner, logger);
 				THROW(pmsr);
 				if(pmsr > 0) {
-					ss_global = ss_inner;
+					set = set_inner;
 				}
-				else
-					ss_global.Z();
-			} while(ss_global.IsCountGreaterThan(0));
+				else {
+					set.L.freeAll();
+				}
+				set_inner.L.freeAll();
+			} while(set.L.getCount());
 		}
 	}
 	CATCH

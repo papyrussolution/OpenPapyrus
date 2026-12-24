@@ -26,6 +26,10 @@ PPOptiModule::BaseExecutionBlock::BaseExecutionBlock(uint32 task) : Signature(0)
 {
 }
 
+PPOptiModule::BaseExecutionBlock::~BaseExecutionBlock()
+{
+}
+
 bool PPOptiModule::BaseExecutionBlock::SetModuleConfig(const PPOptiModule::Config & rCfg)
 {
 	bool   ok = true;
@@ -41,6 +45,10 @@ bool PPOptiModule::BaseExecutionBlock::SetModuleConfig(const PPOptiModule::Confi
 	int    ok = 1;
 	THROW(pSCtx->Serialize(dir, Signature, rBuf));
 	THROW(pSCtx->Serialize(dir, Task, rBuf));
+	// @v12.8.9 {
+	THROW(pSCtx->Serialize(dir, UedTmStart, rBuf));
+	THROW(pSCtx->Serialize(dir, UedTmEnd, rBuf));
+	// } @v12.8.9 
 	THROW(ModuleCfg.Serialize(dir, rBuf, pSCtx));
 	CATCHZOK
 	return ok;
@@ -145,6 +153,10 @@ SString & PPOptiModule::CuttingStock2D::ExecutionBlock::ToStr(SString & rBuf) co
 }
 
 PPOptiModule::BaseExecutionResult::BaseExecutionResult() : Signature(0), Task(0), Status(0), SolveTimeMSec(0)
+{
+}
+
+PPOptiModule::BaseExecutionResult::~BaseExecutionResult()
 {
 }
 

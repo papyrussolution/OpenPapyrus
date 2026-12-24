@@ -2025,6 +2025,7 @@ PPERR_CHZNMARKPMFAULT_NOTREALIZABLE "@{chznmarkpmfault}: марка не вве�
 PPERR_CHZNMARKPMFAULT_NOTVERIFIED   "@{chznmarkpmfault}: крипто-подпись не верна" // @v12.6.5
 PPERR_CHZNMARKPMFAULT_NOTVALID      "@{chznmarkpmfault}: марка не валидна" // @v12.6.5
 PPERR_CHZNMARKPMFAULT_NOTFOUND      "@{chznmarkpmfault}: марка не найдена" // @v12.6.5
+PPERR_CHZNMARKPMFAULT_UNSUPPORTEDCAT "@{chznmarkpmfault}: марка относится к категории, по которой у организации нет договора" // @v12.8.9
 PPERR_B2CCCVT_CHZNMARKPMFAULT       "Ошибка валидации одной или нескольких марок разрешительным режимом @{brand_chzn} при конвертации документа в кассовый чек"
 //
 // Decl Struc Parsing
@@ -2728,6 +2729,10 @@ TCELHLD_BILL_DESADV_IN_RECADV_REJ   "На документ, полученный
 TCELHLD_BILL_EDISTATUS_UNKN         "Неизвестный EDI-статус документа"
 TCELHLD_BILL_MARKCOUNT_OK           "Число марок выглядит адекватным общему количеству единиц товара"
 TCELHLD_BILL_MARKCOUNT_INADEQ       "Число марок в строках документа не соотносится с количеством единиц товаров"
+TCELHLD_BILL_CHZNMARKVSTATUS_NOTOWNED "В документе есть марки, которыми владеет иная организация"
+TCELHLD_BILL_CHZNMARKVSTATUS_EXPIRED  "В документе есть марки, срок годности которых истек"
+TCELHLD_BILL_CHZNMARKVSTATUS_NFOUND   "В документе есть марки для которых не найдена подробная информация"
+TCELHLD_BILL_CHZNMARKVSTATUS_UNSUPPORTEDCAT "В документе есть марки товарных категорий, для которых у организации нет действующего договора"
 
 TCELHLD_CCHECK_ORDER           "Чек заказа"
 TCELHLD_CCHECK_ZREP            "Чек Z-отчета"
@@ -5512,6 +5517,10 @@ PPTXT_BILLTOCC_DONTWROFFCHZNMARKS      "Чек будет отпечатан б�
 PPTXT_HINT_TAG_USEKEYFORSELSYMB        "Нажмите F2 для выбора предопределенного значения" // @v12.8.1
 PPTXT_HINT_TAG_USEKEYFORSELRIGHTS      "Нажмите F2 для выбора прав доступа" // @v12.8.1
 PPTXT_CHZNMARKINFCLLCTR_PASSN          "Проход #%d. Количество марок: %d" // @v12.8.8
+PPTXT_ACCANLZEXPSUBTITLE01             "Выводимые данные: БУ (данные бухгалтерского учета)" // @v12.8.9 специальный подзаговолок для регламентированного экспорта анализа счета
+PPTXT_ACCANLZEXPTOTAL01                "Обороты за период и сальдо на конец" // @v12.8.9 специальный итоговый текст для регламентированного экспорта анализа счета
+PPTXT_ACCANLZEXP_ARDBT                 "Аналитика Дт" // @v12.8.9 
+PPTXT_ACCANLZEXP_ARCRT                 "Аналитика Кт" // @v12.8.9 
 //
 // LastText
 
@@ -7688,6 +7697,8 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @turnoverrange                       "Диапазон оборотов"
 @debit                               "Дебет"
 @credit                              "Кредит"
+@debit_ss                            "Д" // @v12.8.9
+@credit_ss                           "К" // @v12.8.9
 @saldo                               "Сальдо"
 @rest                                "Остаток"
 @currentrest                         "Текущий остаток"
@@ -7695,8 +7706,10 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @outrest                             "Исходящий остаток"
 @minrest                             "Минимальный остаток"
 @saldoin                             "Входящее сальдо"
+@saldoin2                            "Сальдо на начало" // @v12.8.9
 @saldoout                            "Исходящее сальдо"
 @saldolast                           "Последнее сальдо"
+@saldo_current                       "Текущее сальдо" // @v12.8.9
 @losses                              "Потери"
 @debt                                "Долг"
 @debtgeneral                         "Общий долг"
@@ -10261,7 +10274,8 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 
 @balancetotal                             "Балансовые итоги"
 
-@accanlz                                  "Фильтр анализа счета"
+@accanlz                                  "Анализ счета"
+@accanlzcard                              "Карточка счета" // Синоним @accanlz (в терминологии 1с)
 @accanlz_addendum                         "Дополнение фильтра анализа счета" // generic
 @accanlz_kind                             "" // generig
 @accanlz_aakndgeneric                     "Анализ счета"
@@ -10322,6 +10336,8 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @accanlz_prn_acstrnovr_dro                "Опции акта сверки задолженности"
 @accanlz_prn_acstrnovr_dro_confaccdline   "Срок поступления подтверждения по акту сверки"
 @accanlz_prn_acstrnovr_dro_togglerestsign "Изменять знак остатков"
+
+@pef_accanlz_sber1c                       "Экспорт анализа счета в формате Sber (excel)" // @v12.8.9
 
 @amounttype_fdcneg                        "Уменьшает себестоимость" // Отрицательное значение суммы распределяется на себестоимость
 @amounttype_fdistribcost                  "Распределенная себестоимость"
@@ -16074,6 +16090,7 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @egaismark                                "Марка @{brand_egais}"
 @chznmark                                 "Марка @{brand_chzn}"
 @chznmarkcount                            "Число марок @{brand_chzn}" // @v12.7.11
+@chznmarkvstatus                          "Статус марок @{brand_chzn}" // @v12.8.9
 @doscanmark                               "Считайте марку сканером"
 @unmatchedmarks                           "Несопоставленные марки"
 @chznmarkpmfault                          "Ошибка валидации марки @{brand_chzn} '%s'" // Просто повторяющийся паттерн
@@ -17050,6 +17067,7 @@ IMPEXPCMD_DECLNORDER    "DECLNORDER"
 @namedfilt_viewdef_text                   "@{appellation}"
 @namedfilt_viewdef_totalfunc              "Итоговая функция"
 @namedfilt_testexport                     "Тестовый экспорт"
+@namedfilt_predefexportformat             "Предопределенный формат экспорта"
 
 @jobpool                                  "Список задач JobServer'а"
 @jobfilt                                  "Фильтр по серверным задачам"

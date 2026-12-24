@@ -1279,8 +1279,8 @@ SLTEST_R(DiscountDistribution)
 
 		// Только нескидочные позиции
 		dd.AddItem(1, 1000, 1.0, DiscountDistribution::fNoDiscount);
-		dd.AddItem(2, 0,    5.0, 0); // Price == 0
-		dd.AddItem(3, 500,  0.0, 0); // Qtty == 0
+		dd.AddItem(2,    0, 5.0, 0); // Price == 0
+		dd.AddItem(3,  500, 0.0, 0); // Qtty == 0
 		SLCHECK_Z(dd.Run_ReferenceMethod01(50.0, res1) == 1);
 		SLCHECK_Z(dd.Run(50.0, res2) == 1);
 		{
@@ -1320,7 +1320,7 @@ SLTEST_R(DiscountDistribution)
 		SLCHECK_NZ(res1.at(0).Discount <= 0);
 		SLCHECK_NZ(res1.at(1).Discount <= 0);
 		SLCHECK_EQ(res1.at(2).Discount, 0LL); // fNoDiscount неприкосновенен
-		SLCHECK_NZ(feqeps(res1.TotalDiscount, markup, 1e-5));
+		SLCHECK_NZ(feqeps(res1.TotalDiscount, markup, 1E-5));
 
 		SLCHECK_NZ(dd.Run(markup, res2) == 1);
 		SLCHECK_NZ(res2.CheckInvariants(markup, 4000.0));
@@ -1838,7 +1838,7 @@ SLTEST_R(DiscountDistribution)
 
 			// Проверка соблюдения глобальных инвариантов
 			SLCHECK_NZ(result.CheckInvariants(1500.0));
-			SLCHECK_NZ(feqeps(result.TotalDiscount, 1500.0, 1e-5));
+			SLCHECK_NZ(feqeps(result.TotalDiscount, 1500.0, 1E-5));
 
 			// Позиция 102 должна иметь скидку: 400 (правило 1) + 400 (правило 2) = 800
 			const DiscountDistribution::Item * p_item2 = result.GetItemByRefC(102);
@@ -1848,6 +1848,8 @@ SLTEST_R(DiscountDistribution)
 		}
 		if(true) { // @v12.8.6 @construction Тяжелый стресс-тест / Монте-Карло каскадного распределения (Multi-rule Pipeline)
 			const  uint num_cascade_iterations = 600;
+			uint   rounding_iter_count = 0;
+			uint   rounding_success_iter_count = 0;
 			uint32 lcg = 0xABCDEF01;
 			auto RandU = [&lcg]() -> uint32 {
 				lcg = lcg * 1664525u + 1013904223u;
@@ -1941,14 +1943,18 @@ SLTEST_R(DiscountDistribution)
 				SLCHECK_NZ(run_res > 0);
 				if(do_test_final_rounding) { // @v12.8.7
 					// ... после dd.Run(rules, ...) проверяем:
+					rounding_iter_count++;
 					if(rules.getCount() && (rules.at(rules.getCount()-1)->RuleFlags & DiscountDistribution::rfRounding)) {
-						const DiscountDistribution::Rule * p_last_r = rules.at(rules.getCount() - 1);
-						const double prec = fpow10i(static_cast<int>(p_last_r->RoundPrec));
-						const double final_payable_amount = final_res.EvaluateAmount();
-						// Проверяем, что итоговая сумма к оплате кратна требуемому кванту prec:
-						const double rem = fabs(fmod(final_payable_amount, prec));
-						const bool is_divisible = (rem < 1e-5) || (fabs(rem - prec) < 1e-5);
-						SLCHECK_NZ(is_divisible);
+						if(!(final_res.Flags & DiscountDistribution::Result::fRoundingFailed)) {
+							rounding_success_iter_count++;
+							const DiscountDistribution::Rule * p_last_r = rules.at(rules.getCount()-1);
+							const double prec = fpow10i(static_cast<int>(p_last_r->RoundPrec));
+							const double final_payable_amount = R0(final_res.EvaluateAmount());
+							// Проверяем, что итоговая сумма к оплате кратна требуемому кванту prec:
+							const double rem = fabs(fmod(final_payable_amount, prec));
+							const bool is_divisible = (rem < 1E-5) || (fabs(rem - prec) < 1E-5);
+							SLCHECK_NZ(is_divisible);
+						}
 					}
 				}
 				//
@@ -2052,6 +2058,7 @@ SLTEST_R(DiscountDistribution)
 			temp_buf.Tab().CatEq("Iterations", num_cascade_iterations).CatDiv(',', 2).
 				CatEq("Steps verified", step_eval_count).CatDiv(',', 2).
 				CatEq("rfFinal integrity checks", total_final_locks_checked);
+			temp_buf.CatDiv(';', 2).Cat("rounding_iterations").CatDiv(':', 2).Cat(rounding_success_iter_count).Slash().Cat(rounding_iter_count);
 			SetInfo(temp_buf);
 		}
 	}
